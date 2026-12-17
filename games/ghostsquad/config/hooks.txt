@@ -4,3 +4,4 @@
 0x00049770  # the game's debug print (compiled out): VC3_GAME_PRINT=1 logs it
 0x00049bc0  # the game's other debug print (compiled out)
 0x0009c9a0  # a player is hit (p, damage): outputs, infinite life
+0x0004e5d0  # the culling frustum (fov, aspect, near, far): widened in widescreen
