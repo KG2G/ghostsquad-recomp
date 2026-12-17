@@ -72,6 +72,15 @@ inline void popad(Cpu& c) {
 // --- string instructions ----------------------------------------------------
 enum Rep { kNoRep = 0, kRepE = 1, kRepNE = 2 };
 
+// Is [a, a + n) guest RAM (one of its mirrors at 0, 0x80000000, 0xF0000000)?
+inline bool ram_range(u32 a, u32 n) {
+    const u32 top = a & 0xF0000000u;
+    if (top != 0 && top != 0x80000000u && top != 0xF0000000u) return false;
+    return (a & 0x0FFFFFFFu) + u64(n) <= (128u << 20);
+}
+// A block copy (rep movs) outside guest RAM: logs the guest's registers and stack (it crashes next).
+void bad_block_copy(Cpu& c, u32 n);
+
 template <typename T>
 inline void str_movs(Cpu& c, bool rep) {
     const s32 d = c.df ? -s32(sizeof(T)) : s32(sizeof(T));
@@ -80,6 +89,7 @@ inline void str_movs(Cpu& c, bool rep) {
         // starts inside the source range (that case replicates a pattern instead).
         const u32 n = c.ecx * u32(sizeof(T));
         if (c.edi <= c.esi || c.edi - c.esi >= n) {
+            if (!ram_range(c.esi, n) || !ram_range(c.edi, n)) [[unlikely]] bad_block_copy(c, n);
             std::memmove(host_ptr(c.edi), host_ptr(c.esi), n);
             c.esi += n; c.edi += n; c.ecx = 0;
             return;

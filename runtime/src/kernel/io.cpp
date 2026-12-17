@@ -53,6 +53,7 @@ int ftruncate(int fd, long long size) { return vc3::platform::set_file_size(fd, 
 #include "io.h"
 #include "kernel.h"
 #include "objects.h"
+#include "log.h"
 
 namespace vc3::kernel {
 
@@ -490,6 +491,28 @@ KEXPORT(NtCreateFile) {
     return open_common(a[0], a[2], a[3], a[7], a[8], a[1] & (kGenericWrite | kFileWriteData | kFileAppendData));
 }
 
+// The last file reads, for crash reports (game file names only: no folders).
+namespace readlog {
+struct Read { double t0, t1; char name[40]; u64 off; u32 len, buf, got; bool unlocked; };
+std::mutex g_m;
+Read g_ring[48];
+unsigned g_n = 0;
+void dump() {
+    std::lock_guard lk(g_m);
+    std::fprintf(stderr, "[io] the last file reads (start-end s, file, offset, length, buffer, read, without the lock):\n");
+    for (unsigned i = g_n > 48 ? g_n - 48 : 0; i < g_n; ++i) {
+        const Read& r = g_ring[i % 48];
+        std::fprintf(stderr, "    %.4f-%.4f %s @%llx len %x -> %08x got %x%s\n", r.t0, r.t1, r.name, (unsigned long long)r.off, r.len,
+                     r.buf, r.got, r.unlocked ? " unlocked" : "");
+    }
+}
+void add(const Read& r) {
+    std::lock_guard lk(g_m);
+    if (g_n == 0) log::on_crash(dump);
+    g_ring[g_n++ % 48] = r;
+}
+}  // namespace readlog
+
 // NtReadFile(HANDLE, HANDLE Event, PIO_APC_ROUTINE, PVOID ApcContext, PIO_STATUS_BLOCK, PVOID Buffer, ULONG Length,
 //            PLARGE_INTEGER ByteOffset)
 KEXPORT(NtReadFile) {
@@ -518,12 +541,19 @@ KEXPORT(NtReadFile) {
         fdpool::release(f.get());
         return got;
     };
+    readlog::Read rec{};
+    rec.t0 = log::uptime();
+    std::snprintf(rec.name, sizeof rec.name, "%s", f->host.filename().string().c_str());
+    rec.off = off, rec.len = a[6], rec.buf = a[5], rec.unlocked = unlock && a[6] >= 32768;
     if (unlock && a[6] >= 32768) {
         sched::Unlocked unlocked;
         n = do_read();
     } else {
         n = do_read();
     }
+    rec.t1 = log::uptime();
+    rec.got = n > 0 ? u32(n) : 0;
+    readlog::add(rec);
     sched::g_io_ns += uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
     const u32 status = n < 0 ? STATUS_UNSUCCESSFUL : (n == 0 && a[6] ? STATUS_END_OF_FILE : STATUS_SUCCESS);
     if (n > 0) f->pos = off + u64(n);
