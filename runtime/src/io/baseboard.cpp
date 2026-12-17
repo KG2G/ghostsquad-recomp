@@ -476,6 +476,11 @@ protected:
     }
 
     int bulk(int ep, usb::Pid pid, uint8_t* buf, int len) override {
+        if (trace() && pid == usb::Pid::Out && len > 0) {
+            std::fprintf(stderr, "[an2131sc] EP%d out:", ep);
+            for (int i = 0; i < len; ++i) std::fprintf(stderr, " %02x", buf[i]);
+            std::fprintf(stderr, "\n");
+        }
         Endpoint* e = ep == 1 ? &ep1_ : ep == 3 ? &ep3_ : nullptr;
         if (pid == usb::Pid::In && e) {
             const int n = std::min<int>(len, int(std::min(e->remain, e->data.size() - e->pos)));
