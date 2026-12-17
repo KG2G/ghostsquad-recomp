@@ -142,6 +142,11 @@ const std::vector<Option> kOptions = {
      "The magazine never runs out (no reloading needed).", {{"0", "Off"}, {"1", "On"}}, "0"},
     {"cheat_lives", "VC3_CHEAT_LIVES", "Cheats", "Infinite life",
      "Getting hit doesn't cost any life.", {{"0", "Off"}, {"1", "On"}}, "0"},
+    {"cheat_turbo", "VC3_CHEAT_TURBO", "Cheats", "Turbo fire",
+     "Rapid fire with the weapons that fire once (or one burst) per pull: handguns, shotguns, burst rifles; the "
+     "automatic weapons fire as usual. Hold the trigger: holding the trigger keeps firing. Turbo button: the trigger "
+     "works as usual, and holding each player's Turbo button (Controls page) keeps firing.",
+     {{"0", "Off"}, {"1", "Hold the trigger"}, {"2", "Turbo button"}}, "0"},
     {"cheat_fast_forward", "VC3_CHEAT_FAST_FORWARD", "Cheats", "Fast-forward",
      "While its key (Tab unless changed, next to this) is held, the game runs this many times as fast -- to "
      "get through a section quickly. Sound and music don't keep up while it's held.",
