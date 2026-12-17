@@ -27,6 +27,7 @@
 #include "updater.h"
 #include "io/input.h"
 #include "settings.h"
+#include "theme.h"
 
 namespace vc3::launcher {
 namespace {
@@ -63,23 +64,15 @@ void style(float scale) {
     s.FramePadding = ImVec2(12, 8);
     s.ItemSpacing = ImVec2(12, 10);
     s.WindowPadding = ImVec2(28, 24);
-    ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.07f, 0.10f, 1.0f);
-    c[ImGuiCol_FrameBg] = ImVec4(0.13f, 0.15f, 0.21f, 1.0f);
-    c[ImGuiCol_FrameBgHovered] = ImVec4(0.19f, 0.22f, 0.31f, 1.0f);
-    c[ImGuiCol_Header] = ImVec4(0.75f, 0.10f, 0.12f, 0.55f);
-    c[ImGuiCol_HeaderHovered] = ImVec4(0.85f, 0.15f, 0.17f, 0.75f);
-    c[ImGuiCol_Button] = ImVec4(0.16f, 0.19f, 0.27f, 1.0f);
-    c[ImGuiCol_ButtonHovered] = ImVec4(0.24f, 0.28f, 0.40f, 1.0f);
-    c[ImGuiCol_NavCursor] = ImVec4(1.0f, 0.75f, 0.20f, 1.0f);
+    theme::colors(s);
     s.ScaleAllSizes(scale);
 }
 
 // ---------------------------------------------------------------- game art
 // The background and the title logo come from the installed game itself (work/fs/media/spr_title.xts,
 // the title screen's sprites: an XPR0 texture bundle after a small sprite table), read at run time --
-// nothing of the game is in this program. The 512x512 R5G6B5 picture is the blue VC3 emblem, the
-// 512x128 A8R8G8B8 one the "VIRTUA COP 3" logo; both swizzled and stored upside down. Without an
+// nothing of the game is in this program. Texture 2 (512x512 DXT1) is the briefing's world map, texture 6
+// (512x512 DXT5) holds the "GHOST SQUAD" logo in its lower part; both stored upside down. Without an
 // install (or with other data) the launcher keeps its plain look.
 struct Art {
     SDL_Texture* bg = nullptr;
@@ -89,13 +82,46 @@ struct Art {
     bool stale = false;  // the install folder changed: read again
 } g_art;
 
-uint32_t swizzle(uint32_t x, uint32_t y, uint32_t lw, uint32_t lh) {
-    uint32_t o = 0, b = 0;
-    for (uint32_t i = 0; i < std::max(lw, lh); ++i) {
-        if (i < lw) o |= ((x >> i) & 1u) << b++;
-        if (i < lh) o |= ((y >> i) & 1u) << b++;
-    }
-    return o;
+// DXT1 / DXT5 (block-linear, not swizzled) to RGBA, rows flipped (the textures are stored upside down).
+std::vector<uint8_t> decode_dxt(const uint8_t* p, uint32_t w, uint32_t h, bool dxt5) {
+    std::vector<uint8_t> out(size_t(w) * h * 4);
+    auto c565 = [](uint32_t v, uint8_t* c) {
+        c[0] = uint8_t(((v >> 11) & 31) * 255 / 31), c[1] = uint8_t(((v >> 5) & 63) * 255 / 63), c[2] = uint8_t((v & 31) * 255 / 31);
+    };
+    for (uint32_t by = 0; by < h; by += 4)
+        for (uint32_t bx = 0; bx < w; bx += 4) {
+            uint8_t alpha[16];
+            std::fill(alpha, alpha + 16, uint8_t(255));
+            if (dxt5) {
+                const uint32_t a0 = p[0], a1 = p[1];
+                uint64_t bits = 0;
+                for (int i = 0; i < 6; ++i) bits |= uint64_t(p[2 + i]) << (8 * i);
+                uint8_t al[8] = {uint8_t(a0), uint8_t(a1)};
+                for (int i = 0; i < 6; ++i)
+                    al[2 + i] = a0 > a1 ? uint8_t(((6 - i) * a0 + (i + 1) * a1) / 7)
+                              : i < 4   ? uint8_t(((4 - i) * a0 + (i + 1) * a1) / 5)
+                                        : uint8_t(i == 4 ? 0 : 255);
+                for (int k = 0; k < 16; ++k) alpha[k] = al[(bits >> (3 * k)) & 7];
+                p += 8;
+            }
+            const uint32_t c0 = p[0] | (p[1] << 8), c1 = p[2] | (p[3] << 8);
+            const uint32_t idx = p[4] | (p[5] << 8) | (p[6] << 16) | (uint32_t(p[7]) << 24);
+            uint8_t col[4][3];
+            c565(c0, col[0]), c565(c1, col[1]);
+            const bool four = c0 > c1 || dxt5;
+            for (int c = 0; c < 3; ++c) {
+                col[2][c] = four ? uint8_t((2 * col[0][c] + col[1][c]) / 3) : uint8_t((col[0][c] + col[1][c]) / 2);
+                col[3][c] = four ? uint8_t((col[0][c] + 2 * col[1][c]) / 3) : 0;
+            }
+            for (int k = 0; k < 16; ++k) {
+                const uint32_t x = bx + uint32_t(k % 4), y = by + uint32_t(k / 4), i = (idx >> (2 * k)) & 3;
+                uint8_t* o = out.data() + (size_t(h - 1 - y) * w + x) * 4;
+                o[0] = col[i][0], o[1] = col[i][1], o[2] = col[i][2];
+                o[3] = !four && i == 3 ? 0 : alpha[k];
+            }
+            p += 8;
+        }
+    return out;
 }
 
 // The 512x512 background, shown at about twice that: a sharper 2x upscale than the renderer's linear
@@ -165,36 +191,26 @@ void load_art(SDL_Renderer* ren) {
     while (base + 12 <= d.size() && std::memcmp(d.data() + base, "XPR0", 4) != 0) base += 4;
     if (base + 12 > d.size()) return;
     const size_t hdr = rd(base + 8);
-    for (size_t off = base + 12; off + 20 <= base + hdr && off + 20 <= d.size(); off += 20) {
+    int index = 0;
+    for (size_t off = base + 12; off + 20 <= base + hdr && off + 20 <= d.size(); off += 20, ++index) {
         const uint32_t common = rd(off);
         if (common == 0xffffffffu || (common & 0x00070000u) != 0x00040000u) break;  // not a texture: end
         const uint32_t fmt = rd(off + 12), cf = (fmt >> 8) & 0xff, lw = (fmt >> 20) & 15, lh = (fmt >> 24) & 15;
-        const uint32_t w = 1u << lw, h = 1u << lh, bpp = cf == 6 ? 4 : 2;
-        const bool is_bg = cf == 5 && w == 512 && h == 512 && !g_art.bg;
-        const bool is_logo = cf == 6 && w == 512 && h == 128 && !g_art.logo;
+        const uint32_t w = 1u << lw, h = 1u << lh;
+        const bool is_bg = index == 2 && cf == 0x0C && w == 512 && h == 512 && !g_art.bg;     // DXT1: the world map
+        const bool is_logo = index == 6 && cf == 0x0F && w == 512 && h == 512 && !g_art.logo;  // DXT5: the logo sheet
         const size_t px = base + hdr + rd(off + 4);
-        if ((!is_bg && !is_logo) || px + size_t(w) * h * bpp > d.size()) continue;
-        std::vector<uint8_t> rgba(size_t(w) * h * 4);
-        int x0 = int(w), y0 = int(h), x1 = -1, y1 = -1;  // the logo's visible part
-        for (uint32_t y = 0; y < h; ++y)
-            for (uint32_t x = 0; x < w; ++x) {
-                const uint8_t* s = d.data() + px + size_t(swizzle(x, y, lw, lh)) * bpp;
-                uint8_t* o = rgba.data() + (size_t(h - 1 - y) * w + x) * 4;  // (upside down)
-                if (bpp == 4) {
-                    o[0] = s[2], o[1] = s[1], o[2] = s[0], o[3] = s[3];
-                    if (s[3] > 8) {
-                        x0 = std::min(x0, int(x)), x1 = std::max(x1, int(x));
-                        y0 = std::min(y0, int(h - 1 - y)), y1 = std::max(y1, int(h - 1 - y));
-                    }
-                } else {
-                    const uint32_t v = s[0] | (s[1] << 8);
-                    o[0] = uint8_t(((v >> 11) & 31) * 255 / 31), o[1] = uint8_t(((v >> 5) & 63) * 255 / 63);
-                    o[2] = uint8_t((v & 31) * 255 / 31), o[3] = 255;
-                }
-            }
+        if ((!is_bg && !is_logo) || px + (is_logo ? size_t(w) * h : size_t(w) * h / 2) > d.size()) continue;
+        std::vector<uint8_t> rgba = decode_dxt(d.data() + px, w, h, is_logo);
         int tx = 0, ty = 0, tw = int(w), th = int(h);
-        if (is_logo) {
+        if (is_logo) {  // the green logo: the opaque part of the lower 60% (a red blurred copy sits above it)
+            int x0 = int(w), y0 = int(h), x1 = -1, y1 = -1;
+            for (int y = int(h) * 2 / 5; y < int(h); ++y)
+                for (int x = 0; x < int(w); ++x)
+                    if (rgba[(size_t(y) * w + size_t(x)) * 4 + 3] > 100)
+                        x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
             if (x1 < x0 || y1 < y0) continue;
+            x0 = std::max(0, x0 - 4), y0 = std::max(0, y0 - 4), x1 = std::min(int(w) - 1, x1 + 4), y1 = std::min(int(h) - 1, y1 + 4);
             tx = x0, ty = y0, tw = x1 - x0 + 1, th = y1 - y0 + 1;
         }
         int stride = int(w);
@@ -222,7 +238,7 @@ void draw_background(SDL_Renderer* ren) {
     const SDL_FRect dst{(float(ow) - side) / 2, (float(oh) - side) / 2, side, side};
     SDL_RenderTexture(ren, g_art.bg, nullptr, &dst);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(ren, 6, 8, 14, 175);
+    SDL_SetRenderDrawColor(ren, 4, 10, 5, 170);
     SDL_RenderFillRect(ren, nullptr);
 }
 
@@ -455,7 +471,7 @@ void controls_page(float label_w) {
             return slot >= 1 && slot <= int(g_pads.size()) && SDL_GetGamepadType(g_pads[size_t(slot - 1)]) != SDL_GAMEPAD_TYPE_PS5;
         }();
         for (const char* what : {"mouse_sensitivity", "pad_mode", "pad_sensitivity", "pad_deadzone", "pad_curve", "gyro", "gyro_sensitivity",
-                                 "rumble", "adaptive_triggers"}) {
+                                 "rumble"}) {  // (adaptive triggers: VC3's weapon table, not set up for Ghost Squad yet)
             const bool feel = !std::strcmp(what, "rumble") || !std::strcmp(what, "adaptive_triggers");  // (the gamepad: always)
             if (!std::strcmp(what, "adaptive_triggers") && no_dualsense) continue;
             if (feel && std::atoi(pad.c_str()) == 0) continue;  // (no gamepad)
@@ -1474,11 +1490,11 @@ bool run() {
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
 
         if (g_art.logo) {  // the game's own logo (see load_art)
-            const float lh = ImGui::GetFontSize() * 3.0f;
+            const float lh = ImGui::GetFontSize() * 5.0f;
             ImGui::Image(ImTextureID(intptr_t(g_art.logo)), ImVec2(lh * float(g_art.logo_w) / float(g_art.logo_h), lh));
         } else {
             ImGui::SetWindowFontScale(1.6f);
-            ImGui::TextColored(ImVec4(0.95f, 0.25f, 0.25f, 1.0f), "VIRTUA COP 3");
+            ImGui::TextColored(theme::kAccent, "GHOST SQUAD");
             ImGui::SetWindowFontScale(1.0f);
         }
         {  // the version, in the top right corner
@@ -1495,8 +1511,15 @@ bool run() {
         const float footer = ImGui::GetFrameHeightWithSpacing() * 2 + ImGui::GetTextLineHeightWithSpacing() * 2;
         // LB / RB: the tab before / after (going round); Start: focus on PLAY.
         constexpr int kTabCount = 7;  // the settings pages, Controls, Netplay, Game files
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) g_tab_want = (g_tab_cur + 1) % kTabCount;
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) g_tab_want = (g_tab_cur + kTabCount - 1) % kTabCount;
+        // Netplay (tab 5) is hidden for now: Ghost Squad's netplay isn't set up yet (its lobby settings are VC3's).
+        constexpr bool kNetplayTab = false;
+        auto step_tab = [&](int d) {
+            int t = (g_tab_cur + d + kTabCount) % kTabCount;
+            if (!kNetplayTab && t == 5) t = (t + d + kTabCount) % kTabCount;
+            return t;
+        };
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) g_tab_want = step_tab(1);
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) g_tab_want = step_tab(-1);
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) g_focus_play = true;
         // (the tab switched to also gets the keyboard / gamepad focus, with the focus frame shown)
         auto tab_flags = [](int i) {
@@ -1649,7 +1672,7 @@ bool run() {
             ImGui::EndChild();
             ImGui::EndTabItem();
         }
-        {
+        if (kNetplayTab) {
             // (VC3_NETPLAY_PAGE: back from a netplay game -- this tab first)
             static const bool np_first = std::getenv("VC3_NETPLAY_PAGE") || (std::getenv("VC3_LAUNCHER_TAB") && !std::strcmp(std::getenv("VC3_LAUNCHER_TAB"), "netplay"));
             const bool np_open = ImGui::BeginTabItem("Netplay", nullptr, (np_first && ImGui::GetFrameCount() < 3 ? ImGuiTabItemFlags_SetSelected : 0) | tab_flags(5));
@@ -1717,8 +1740,8 @@ bool run() {
 
         ImGui::Spacing();
         const float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2;
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.70f, 0.10f, 0.12f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.85f, 0.15f, 0.17f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::kPlay);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::kPlayHover);
         if (ImGui::IsWindowAppearing() || g_focus_play) {
             ImGui::SetKeyboardFocusHere();
             if (g_focus_play) ImGui::SetNavCursorVisible(true);  // (Start: show where the focus went)

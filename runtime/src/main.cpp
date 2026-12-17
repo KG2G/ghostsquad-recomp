@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
         std::string why;
         install::installed(&why);
         std::fprintf(stderr, "%s. Start without --no-launcher to import them, or:\n"
-                             "  vc3 --install <vcop3.zip> <gdx-0003b.chd>\n", why.c_str());
+                             "  vc3 --install <ghostsqu.zip> <gdx-0012a.chd>\n", why.c_str());
         return 1;
     }
     auto xbe = Xbe::load(xbe_path, err);

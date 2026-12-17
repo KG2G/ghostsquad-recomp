@@ -34,9 +34,6 @@ const std::vector<Option> kOptions = {
      "Widescreen shows more of the 3D scene at the sides; aiming stays exact. Match display "
      "uses your screen's shape (16:9, 16:10 on the Steam Deck, ultrawide; 4:3 on 4:3 screens).",
      {{"auto", "Match display"}, {"0", "4:3 (original)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}}, "auto"},
-    {"wide_hud", "VC3_WIDE_HUD", "Graphics", "HUD in widescreen",
-     "Move the score, ammo and lives panels out to the screen edges in widescreen.",
-     {{"1", "At the edges"}, {"0", "In the 4:3 area"}}, "1"},
     // (Aiming covers the whole widescreen picture, side areas included. VC3_WIDE_AIM=0, testing: only the
     // 4:3 area, as on the arcade -- io/jvs.cpp.)
     {"anisotropic", "VC3_ANISOTROPIC", "Graphics", "Anisotropic filtering",
@@ -46,13 +43,6 @@ const std::vector<Option> kOptions = {
      "Smooths jagged edges of the finished picture. Higher presets find more edges and cost a "
      "little more GPU time.",
      {{"off", "Off"}, {"low", "Low"}, {"medium", "Medium"}, {"high", "High"}, {"ultra", "Ultra"}}, "off"},
-    {"haze", "VC3_HAZE", "Graphics", "Haze / blur effect",
-     "The heat haze in section 2 of the normal mission and the blur in section 2 of the hard mission. "
-     "On is arcade accurate.",
-     {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"arcade_timing", "VC3_ARCADE_TIMING", "Graphics", "Arcade scene timing",
-     "Some scenes run at the arcade's frame rate, so their timing matches the arcade. Off keeps them at 60. On is arcade accurate.",
-     {{"0", "Off"}, {"1", "On"}}, "0"},
     {"shader_cache", "VC3_SHADER_CACHE", "Graphics", "Shader cache",
      "On: shaders the game has used are kept on disk (about 50 MB in work/shadercache) and built at "
      "startup, so play is smooth. Off: nothing is kept; every shader is built the first time it is "
@@ -92,16 +82,13 @@ const std::vector<Option> kOptions = {
      "a light gun player without one and a gamepad player with one.",
      {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"off", "Off"}}, "on"},
     {"crosshair_style", "VC3_CROSSHAIR_STYLE", "Display", "Crosshair style",
-     "Standard: a crosshair in each player's color.\nGame cursor: the game's own aiming rings from its menus "
-     "(player 1 cyan, player 2 red).\nCustom: an image of your own for each player.",
-     {{"standard", "Standard"}, {"game", "Game cursor"}, {"custom", "Custom"}}, "standard"},
+     "Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.",
+     {{"standard", "Standard"}, {"custom", "Custom"}}, "standard"},
     {"crosshair_color_p1", "VC3_CROSSHAIR_COLOR_P1", "Display", "P1 crosshair color",
-     "Player 1's crosshair. (In the game itself player 1's shots and sparks are blue, player 2's red.) "
-     "A custom crosshair image is shown in its own colors.",
+     "Player 1's crosshair. A custom crosshair image is shown in its own colors.",
      {{"ff2828", "Red"}, {"288cff", "Blue"}, {"28dc3c", "Green"}, {"ffdc28", "Yellow"}, {"ff8c1e", "Orange"}, {"b450ff", "Purple"}, {"ff64c8", "Pink"}, {"28e6e6", "Cyan"}, {"ffffff", "White"}}, "ff2828"},
     {"crosshair_color_p2", "VC3_CROSSHAIR_COLOR_P2", "Display", "P2 crosshair color",
-     "Player 2's crosshair. (In the game itself player 1's shots and sparks are blue, player 2's red.) "
-     "A custom crosshair image is shown in its own colors.",
+     "Player 2's crosshair. A custom crosshair image is shown in its own colors.",
      {{"ff2828", "Red"}, {"288cff", "Blue"}, {"28dc3c", "Green"}, {"ffdc28", "Yellow"}, {"ff8c1e", "Orange"}, {"b450ff", "Purple"}, {"ff64c8", "Pink"}, {"28e6e6", "Cyan"}, {"ffffff", "White"}}, "288cff"},
     {"crosshair_size", "VC3_CROSSHAIR_SIZE", "Display", "Crosshair size",
      "Relative to the window's height (the screen's when fullscreen); 100% is 5% of it across.",
@@ -136,71 +123,10 @@ const std::vector<Option> kOptions = {
      "and you choose whether to update (only the program is replaced: the installed game, settings and "
      "saves stay as they are).",
      {{"1", "On"}, {"0", "Off"}}, "0"},  // (off until Ghost Squad has releases)
-    {"freeplay", "VC3_FREEPLAY", "Game", "Free play",
-     "Start and continue without coins (the game shows FREEPLAY instead of the credits).",
-     {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
-    // Difficulty presets: each sets the four settings below it (settings.cpp kPresets); those show only for Custom.
-    {"difficulty_preset", nullptr, "Game", "Difficulty",
-     "Sets enemy reaction time, lives, enemy size and aim forgiveness at once:\n"
-     "Very easy: slowest enemies, 5 lives, biggest enemies, most forgiving aim.\n"
-     "Easy: slower enemies, 4 lives, bigger enemies, forgiving aim.\n"
-     "Normal: the game's factory settings.\n"
-     "Hard: faster enemies, smaller enemies, stricter aim.\n"
-     "Very hard: fastest enemies, 2 lives, smaller enemies, very strict aim.\n"
-     "Impossible: fastest enemies, 1 life, smallest enemies, exact aim.\n"
-     "Custom: shows those four settings, to set each yourself (from the test menu's DIFFICULTY, LIFE, COLLISION and "
-     "GUN LOOSENESS).",
-     {{"very_easy", "Very easy"}, {"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"}, {"very_hard", "Very hard"},
-      {"impossible", "Impossible"}, {"custom", "Custom"}}, "normal"},
-    {"difficulty", "VC3_DIFFICULTY", "Game", "Enemy reaction time",
-     "How quickly enemies shoot at you.\nTest menu: DIFFICULTY (Very slow = VERY EASY, Normal = NORMAL, Very fast = "
-     "VERY HARD).\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"0", "Very slow"}, {"1", "Slow"}, {"2", "Normal (factory)"}, {"3", "Fast"}, {"4", "Very fast"}}, "menu"},
-    {"life", "VC3_LIFE", "Game", "Lives",
-     "Lives per credit.\nTest menu: LIFE.\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3 (factory)"}, {"4", "4"}, {"5", "5"}, {"6", "6"}, {"7", "7"}, {"8", "8"}, {"9", "9"}}, "menu"},
-    {"collision", "VC3_COLLISION", "Game", "Enemy size (hit area)",
-     "How big the enemies are to hit. 1 = smallest, 3 = factory, 5 = biggest.\nTest menu: COLLISION.\n"
-     "Test menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3 (factory)"}, {"4", "4"}, {"5", "5"}}, "menu"},
-    {"gun_looseness", "VC3_GUN_LOOSENESS", "Game", "Aim forgiveness",
-     "How far your shot can miss the enemy and still hit. 0 = exact, 5 = factory, 9 = very forgiving."
-     "\nTest menu: GUN LOOSENESS.\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5 (factory)"}, {"6", "6"}, {"7", "7"}, {"8", "8"}, {"9", "9"}}, "menu"},
-    {"advertise_sound", "VC3_ADVERTISE_SOUND", "Game", "Attract mode sound",
-     "Sound during the attract demo.\nTest menu: ADVERTISE SOUND.\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"1", "On (factory)"}, {"0", "Off"}}, "menu"},
-    {"region", "VC3_REGION", "Game", "Region",
-     "Which version of the game: Japan or export."
-     "\nTest menu: LANGUAGE.\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"1", "Export (English subtitles and screens)"},
-      {"0", "Japan (Japanese subtitles and screens)"}}, "1"},
-    {"cheat_ammo", "VC3_CHEAT_AMMO", "Cheats", "Infinite ammo",
-     "The magazine never runs out (no reloading needed); special weapons keep their ammo.",
-     {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"cheat_lives", "VC3_CHEAT_LIVES", "Cheats", "Infinite lives",
-     "Getting hit doesn't cost a life.", {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"cheat_slowmo", "VC3_CHEAT_SLOWMO", "Cheats", "Infinite E.S. slow motion",
-     "The E.S. gauge (pedal slow motion) never runs down.", {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"cheat_final", "VC3_CHEAT_FINAL", "Cheats", "Start at the final stage",
-     "After you press Start, the game goes straight to the final stage (no mission select).", {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"cheat_turbo", "VC3_CHEAT_TURBO", "Cheats", "Turbo fire",
-     "Rapid fire with the guns that fire once per pull (handgun, shotgun, magnum, missile launcher); the machine "
-     "guns fire as usual. Hold the trigger: holding the trigger keeps firing. Turbo button: the trigger fires "
-     "once per pull as usual, and holding each player's Turbo button (set below) keeps firing. "
-     "Reloading is still up to you.",
-     {{"0", "Off"}, {"1", "Hold the trigger"}, {"2", "Turbo button"}}, "0"},
     {"cheat_fast_forward", "VC3_CHEAT_FAST_FORWARD", "Cheats", "Fast-forward",
      "While its key (Tab unless changed, next to this) is held, the game runs this many times as fast -- to "
      "get through a section quickly. Sound and music don't keep up while it's held.",
      {{"0", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}}, "0"},
-    {"cheat_weapon", "VC3_CHEAT_WEAPON", "Cheats", "Weapon",
-     "Start every mission with this weapon. Press the Change weapon button to switch to the handgun, or to get it "
-     "back after picking up another weapon.\nAll weapons: press the Change weapon button to step through every weapon.",
-     // value = the game's weapon type + 1 (hooks.cpp)
-     {{"0", "Off"}, {"3", "G36C assault rifle"}, {"4", "MP7 machine gun"}, {"5", "M4 shotgun"},
-      {"6", "M629 magnum"}, {"11", "LMG249 machine gun"}, {"10", "SAM-92A missile launcher"},
-      {"99", "All weapons"}}, "0"},
     // Controls (the launcher's Controls page; see io/input.h for the formats).
     {"input_api", nullptr, "Controls", "Controller API",
      "Windows: which system API reads controllers (Auto lets SDL choose per device). Linux always uses evdev.",
@@ -277,16 +203,10 @@ const std::vector<Option> kOptions = {
      "Pulling the trigger with the aim off the screen (at its edge or past it) reloads, as on the arcade cabinet; "
      "the reload button still works too. For light guns, and for any other way of aiming.",
      {{"0", "Off"}, {"1", "On"}}, "1"},
-    {"calibration", "VC3_CALIBRATION", "Controls", "Aim calibration at game start",
-     "Shows the game's aim calibration screen when a game starts: shoot the middle of the target (Start skips it). "
-     "The result is saved and kept for later games; Reset P1 aim / Reset P2 aim go back to default aim. "
-     "Generally not needed: aiming devices are calibrated by their own software and drivers."
-     "\nTest menu: CALIBRATION. Not in netplay.",
-     {{"0", "No"}, {"1", "Yes"}}, "0"},
     {"outputs", "VC3_OUTPUTS", "Controls", "Recoil / lamp outputs",
      "Sends the game's outputs the way MAME does, for MAMEHooker, QMamehook and similar tools (gun "
      "recoil, rumble, lamps): P1/P2_CtmRecoil at each shot, _Ammo, _Clip, _Life, _Damaged when hit, "
-     "_LmpStart, under the game name \"vcop3\". Windows: MAME's window messages; all systems: TCP "
+     "_LmpStart, under the game name \"ghostsqu\". Windows: MAME's window messages; all systems: TCP "
      "port 8000, reachable from this PC only.",
      {{"1", "On"}, {"0", "Off"}}, "1"},
     {"recoil_ms", "VC3_RECOIL_MS", "Controls", "Recoil pulse length",

@@ -24,6 +24,7 @@
 #include "io/jvs.h"
 #include "pause.h"
 #include "settings.h"
+#include "theme.h"
 
 namespace vc3::pause_menu {
 
@@ -75,13 +76,12 @@ struct Category {
     std::vector<const char*> keys;
 };
 const Category kCategories[] = {
-    {"Graphics", {"wide_hud", "haze", "arcade_timing"}},
     {"Display", {"fullscreen", "gamma", "contrast", "brightness", "vsync", "crosshair", "crosshair_style", "crosshair_color_p1", "crosshair_color_p2", "crosshair_size"}},
     {"Sound", {"volume", "music_volume", "sfx_volume"}},
     {"Controls", {"offscreen_reload", "pad_join", "p1_aim", "p1_pad", "p1_pad_mode", "p1_pad_sensitivity", "p1_pad_deadzone", "p1_pad_curve", "p1_gyro",
-                  "p1_gyro_sensitivity", "p1_mouse_sensitivity", "p1_rumble", "p1_adaptive_triggers", "p2_aim", "p2_pad", "p2_pad_mode",
+                  "p1_gyro_sensitivity", "p1_mouse_sensitivity", "p1_rumble", "p2_aim", "p2_pad", "p2_pad_mode",
                   "p2_pad_sensitivity", "p2_pad_deadzone", "p2_pad_curve", "p2_gyro", "p2_gyro_sensitivity",
-                  "p2_mouse_sensitivity", "p2_rumble", "p2_adaptive_triggers"}},
+                  "p2_mouse_sensitivity", "p2_rumble"}},
 };
 
 void destroy() {
@@ -108,17 +108,7 @@ void style(float scale) {  // the launcher's look
     s.ItemSpacing = ImVec2(12, 10);
     s.WindowPadding = ImVec2(28, 24);
     s.WindowBorderSize = 2;
-    ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = ImVec4(0.06f, 0.07f, 0.10f, 1.0f);
-    c[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.09f, 0.13f, 1.0f);
-    c[ImGuiCol_Border] = ImVec4(0.75f, 0.10f, 0.12f, 1.0f);
-    c[ImGuiCol_FrameBg] = ImVec4(0.13f, 0.15f, 0.21f, 1.0f);
-    c[ImGuiCol_FrameBgHovered] = ImVec4(0.19f, 0.22f, 0.31f, 1.0f);
-    c[ImGuiCol_Header] = ImVec4(0.75f, 0.10f, 0.12f, 0.55f);
-    c[ImGuiCol_HeaderHovered] = ImVec4(0.85f, 0.15f, 0.17f, 0.75f);
-    c[ImGuiCol_Button] = ImVec4(0.16f, 0.19f, 0.27f, 1.0f);
-    c[ImGuiCol_ButtonHovered] = ImVec4(0.24f, 0.28f, 0.40f, 1.0f);
-    c[ImGuiCol_NavCursor] = ImVec4(1.0f, 0.75f, 0.20f, 1.0f);
+    theme::colors(s);
     s.ScaleAllSizes(scale);
 }
 
