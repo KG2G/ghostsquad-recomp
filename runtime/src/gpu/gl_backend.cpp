@@ -1466,7 +1466,42 @@ struct RecentSpark { float x, y; u64 epoch; };
 std::vector<RecentSpark> g_recent_sparks;
 RecentSpark g_mag_fall{0, 0, 0};  // where/when the magazine last started falling out
 
+// Ghost Squad's HUD (game data: content hashes of its textures). Each player's panels sit in their corners of the 4:3
+// screen -- life / GS gauges and name top left, weapon and ammo bottom left; player 2 the same on the right ("PRESS
+// START BUTTON" and the IC card notice while not playing) -- the mission level, credits and messages in the middle.
+// A piece moves out to its edge when it lies wholly in a corner band; the textures also draw the card screens and
+// the name entry (shootable items: they must stay), so only while the gameplay life panel is on screen -- except the
+// players' status lines, at the edges everywhere.
+constexpr u64 kGsHudTextures[] = {
+    0x1db1ceec07dc53b7ull,  // panel atlas (life panel, mission level box parts)
+    0xdf57be6d336d659cull,  // panel atlas 2
+    0x1cbcbf5d827349ebull,  // panel atlas 3 (icons, ammo digits)
+    0x259a482c05aad375ull,  // GS gauge
+    0x0187d5a8cac7dde7ull,  // score digits
+    0xcb69e3a8088bcee6ull,  // "PRESS START BUTTON" of a free player slot
+    0x72f260380d5c0badull,  // IC card notice
+};
+constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull;
+u64 g_gs_life_epoch = ~0ull;
+bool gs_hud(const DrawState& d) {
+    const u64 h = g_draw_tex0_hash;
+    if (std::find(std::begin(kGsHudTextures), std::end(kGsHudTextures), h) == std::end(kGsHudTextures)) return false;
+    // The life panel: ~170 x 70 in a top corner.
+    if (h == kGsLifePanel && d.by0 < 30.0f && d.by1 < 100.0f && d.bx1 - d.bx0 > 140.0f && (d.bx0 < 30.0f || d.bx1 > 610.0f))
+        g_gs_life_epoch = g_epoch;
+    // Each player's status line (bottom corner: PRESS START BUTTON, the card notices) moves out on every screen.
+    const bool status_line = (h == 0xcb69e3a8088bcee6ull || h == 0x72f260380d5c0badull) && d.by0 >= 420.0f;
+    if (!status_line && (g_gs_life_epoch == ~0ull || g_gs_life_epoch + 1 < g_epoch)) return false;
+    const bool band = d.by1 <= 100.0f || d.by0 >= 390.0f;
+    const float side = !band ? 0.0f : d.bx1 <= 250.0f ? -1.0f : d.bx0 >= 390.0f ? 1.0f : 0.0f;
+    if (side == 0.0f) return false;
+    g_hud_sides.assign(g_draw_vertices, side);
+    return true;
+}
+bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
+
 bool hud_enabled(const DrawState& d) {
+    if (g_gs_rules) return g_wide_hud && !d.full_screen_2d && d.flat2d && g_draw_vertices > 0 && gs_hud(d);
     // VC3_TRACE_HUD_TEX=1 (testing): each texture drawn flat in 2D during gameplay, with where (up to 12
     // places per texture) -- to find HUD pieces missing from kHudTextures.
     if (static const bool tr = std::getenv("VC3_TRACE_HUD_TEX") != nullptr;
@@ -2137,7 +2172,7 @@ void trace_draw() {
         for (float sd : g_hud_sides) l += sd < -0.5f, r += sd > 0.5f && sd < 1.5f, c += sd > 1.5f;
         std::fprintf(log, " hud L%d R%d clip%d", l, r, c);
     }
-    std::fprintf(log, " vb %08x", g_trace_vb);
+    std::fprintf(log, " vb %08x h0 %016llx%s", g_trace_vb, (unsigned long long)g_draw_tex0_hash, d.flat2d ? " flat2d" : "");
     if (static const bool nr = std::getenv("VC3_DRAW_TRACE_LITE") && std::getenv("VC3_DRAW_TRACE_LITE")[0] == '2'; nr && trace_lite()) {
         std::fprintf(log, "\n");  // VC3_DRAW_TRACE_LITE=2: the draw list only (no readbacks: full speed)
         ++n;
@@ -3698,7 +3733,7 @@ void configure() {
             g_scale = n >= 1 && n <= 8 ? n : 1;
         }
     }
-    g_wide_hud = std::getenv("VC3_WIDE_HUD") && !std::strcmp(std::getenv("VC3_WIDE_HUD"), "1");  // (VC3's HUD rules: off for Ghost Squad)
+    g_wide_hud = !(std::getenv("VC3_WIDE_HUD") && !std::strcmp(std::getenv("VC3_WIDE_HUD"), "0"));
     g_haze = std::getenv("VC3_HAZE") && !std::strcmp(std::getenv("VC3_HAZE"), "1");
 }
 bool shared() { return g_shared; }

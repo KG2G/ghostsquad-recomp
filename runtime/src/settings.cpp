@@ -34,6 +34,9 @@ const std::vector<Option> kOptions = {
      "Widescreen shows more of the 3D scene at the sides; aiming stays exact. Match display "
      "uses your screen's shape (16:9, 16:10 on the Steam Deck, ultrawide; 4:3 on 4:3 screens).",
      {{"auto", "Match display"}, {"0", "4:3 (original)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}}, "auto"},
+    {"wide_hud", "VC3_WIDE_HUD", "Graphics", "HUD in widescreen",
+     "Move each player's life, ammo and weapon panels out to the screen edges in widescreen.",
+     {{"1", "At the edges"}, {"0", "In the 4:3 area"}}, "1"},
     // (Aiming covers the whole widescreen picture, side areas included. VC3_WIDE_AIM=0, testing: only the
     // 4:3 area, as on the arcade -- io/jvs.cpp.)
     {"anisotropic", "VC3_ANISOTROPIC", "Graphics", "Anisotropic filtering",

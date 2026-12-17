@@ -77,6 +77,7 @@ struct Category {
     std::vector<const char*> keys;
 };
 const Category kCategories[] = {
+    {"Graphics", {"wide_hud"}},
     {"Display", {"fullscreen", "gamma", "contrast", "brightness", "vsync", "crosshair", "crosshair_style", "crosshair_color_p1", "crosshair_color_p2", "crosshair_size"}},
     {"Sound", {"volume", "music_volume", "sfx_volume"}},
     {"Controls", {"offscreen_reload", "pad_join", "p1_aim", "p1_pad", "p1_pad_mode", "p1_pad_sensitivity", "p1_pad_deadzone", "p1_pad_curve", "p1_gyro",
