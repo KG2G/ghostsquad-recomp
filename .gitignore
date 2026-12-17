@@ -1,0 +1,36 @@
+# Copyrighted game data — never commit
+/vcop3/
+*.chd
+*.zip
+*.7z
+*.xbe
+*.iso
+*.gdi
+*.cue
+*.img
+/work/
+
+# Build / generated output
+/build/
+/generated/
+__pycache__/
+/tests/.venv/
+/build-appimage/
+/build-windows/
+/dist/
+vc3.log
+vc3.prev.log
+vc3.crash.log
+vc3.pictures.csv
+vc3.frames.csv
+
+# Ghost Squad game data / local-only files — never commit
+/ghostsqu/
+*.pic
+*.data
+/.claude/
+DEVNOTES.md
+CLAUDE.local.md
+gs.log
+gs.prev.log
+gs.crash.log

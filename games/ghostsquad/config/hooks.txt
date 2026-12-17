@@ -1,0 +1,3 @@
+# Guest functions whose generated code calls vc3::guest_hook(c, entry) on entry
+# (games/ghostsquad/hooks.cpp). Regenerate with --hooks-file after editing.
+0x000e98b7  # XAPI start-up: kernel patches + GDT code segment from the kernel PE header: skipped
