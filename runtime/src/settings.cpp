@@ -135,7 +135,7 @@ const std::vector<Option> kOptions = {
      "When the program starts, look on GitHub for a newer version. If there is one, its changes are shown "
      "and you choose whether to update (only the program is replaced: the installed game, settings and "
      "saves stay as they are).",
-     {{"1", "On"}, {"0", "Off"}}, "1"},
+     {{"1", "On"}, {"0", "Off"}}, "0"},  // (off until Ghost Squad has releases)
     {"freeplay", "VC3_FREEPLAY", "Game", "Free play",
      "Start and continue without coins (the game shows FREEPLAY instead of the credits).",
      {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
@@ -512,7 +512,7 @@ bool save() {
     const std::string p = file_path();
     std::ofstream f(p);
     if (!f) return false;
-    f << "# Virtua Cop 3 (recomp) settings - edited by the launcher\n";
+    f << "# Ghost Squad (recomp) settings - edited by the launcher\n";
     for (const auto& o : kOptions) f << o.key << " = " << g_values[o.key] << "\n";
     return bool(f);
 }

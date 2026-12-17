@@ -701,8 +701,8 @@ void game_files_page(SDL_Window* win, float label_w) {
     if (ok) ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "Game files installed and verified.");
     else ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s.", why.empty() ? "Installing" : why.c_str());
     ImGui::Spacing();
-    ImGui::TextWrapped("Virtua Cop 3 needs a dump of the game you legally own: the vcop3 zip with the "
-                       "security chip data (317-0354-com.data) and the GD-ROM image gdx-0003b.chd. They are "
+    ImGui::TextWrapped("Ghost Squad needs a dump of the game you legally own: the ghostsqu zip with the "
+                       "security chip data (317-0398-com.pic) and the GD-ROM image gdx-0012a.chd. They are "
                        "checked by SHA-1, then the game is built and unpacked (about 500 MB).");
     ImGui::Spacing();
     ImGui::AlignTextToFramePadding();
@@ -716,13 +716,13 @@ void game_files_page(SDL_Window* win, float label_w) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         tooltip("Fill in the files if they are in the program's folder.");
     ImGui::Spacing();
-    static const SDL_DialogFileFilter kZip[] = {{"vcop3 zip or PIC data", "zip;data"}, {"All files", "*"}};
+    static const SDL_DialogFileFilter kZip[] = {{"ghostsqu zip or PIC data", "zip;pic"}, {"All files", "*"}};
     static const SDL_DialogFileFilter kChd[] = {{"GD-ROM image (CHD)", "chd"}, {"All files", "*"}};
     for (int i = 0; i < 2; ++i) {
         ImGui::PushID(i);
         std::string& path = i == 0 ? g_files.pic : g_files.chd;
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(i == 0 ? "vcop3.zip" : "gdx-0003b.chd");
+        ImGui::TextUnformatted(i == 0 ? "ghostsqu.zip" : "gdx-0012a.chd");
         ImGui::SameLine(label_w);
         const float bw = ImGui::CalcTextSize("Browse...").x + ImGui::GetStyle().FramePadding.x * 2;
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - bw - ImGui::GetStyle().ItemSpacing.x);
@@ -1330,7 +1330,7 @@ bool run() {
         std::fprintf(stderr, "[launcher] display %dx%d usable: window %dx%d, UI %.0f%%%s\n", area.w, area.h, win_w, win_h,
                      ui * 100 / scale, fill ? ", scrolls" : "");
     }
-    SDL_Window* win = SDL_CreateWindow("Virtua Cop 3 (recomp) - Launcher", win_w, win_h,
+    SDL_Window* win = SDL_CreateWindow("Ghost Squad (recomp) - Launcher", win_w, win_h,
                                        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (win && fill && !std::getenv("VC3_LAUNCHER_DISPLAY")) SDL_MaximizeWindow(win);  // all of a small screen
     if (!win) {

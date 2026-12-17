@@ -277,7 +277,7 @@ void move_to(const std::string& dir) {
 }
 
 void header() {
-    std::fprintf(stderr, "[log] vcop3-recomp %s, %s\n", VC3_VERSION, 
+    std::fprintf(stderr, "[log] ghostsquad-recomp %s, %s\n", VC3_VERSION, 
 #ifdef _WIN32
                  "Windows build"
 #else
