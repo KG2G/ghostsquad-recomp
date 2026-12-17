@@ -253,7 +253,7 @@ void draw_background(SDL_Renderer* ren) {
     const SDL_FRect dst{(float(ow) - side) / 2, (float(oh) - side) / 2, side, side};
     SDL_RenderTexture(ren, g_art.bg, nullptr, &dst);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(ren, 4, 10, 5, 170);
+    SDL_SetRenderDrawColor(ren, 8, 9, 7, 160);  // (neutral: the emblem keeps its red)
     SDL_RenderFillRect(ren, nullptr);
 }
 
@@ -1797,7 +1797,10 @@ bool run() {
         ImGui::EndDisabled();
         ImGui::PopStyleColor(2);
         ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.62f, 0.13f, 0.12f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::kRed);
         if (ImGui::Button("Quit", ImVec2(bw, 0))) done = true;
+        ImGui::PopStyleColor(2);
         ImGui::Spacing();
         if (g_just_installed && ready)
             ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "Installed. Check the settings, then press PLAY.");
