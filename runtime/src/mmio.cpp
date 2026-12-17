@@ -293,7 +293,21 @@ void register_range(uint32_t base, uint32_t size, const char* name, ReadFn rd, W
     g_ranges.push_back(Range{base, size, name, rd, wr, ctx});
 }
 
+// The flash ROM's mirror at the top of the address space (0xFF000000-0xFFFFFFFF on the Chihiro): readable there,
+// so a game reading it by accident goes on. Ghost Squad's heap free, given a null pointer, reads the block header at
+// 0xFFFFFFE8 and leaves when the magic doesn't match. Reads 0, writes are ignored (logged once).
+static uint32_t flash_read(void*, uint32_t addr, unsigned) {
+    static std::atomic<bool> told{false};
+    if (!told.exchange(true)) std::fprintf(stderr, "[mmio] read of the flash ROM area at %08x (reads 0)\n", addr);
+    return 0;
+}
+static void flash_write(void*, uint32_t addr, uint32_t, unsigned) {
+    static std::atomic<bool> told{false};
+    if (!told.exchange(true)) std::fprintf(stderr, "[mmio] write to the flash ROM area at %08x (ignored)\n", addr);
+}
+
 void install() {
+    register_range(0xFF000000u, 0x01000000u, "flash", flash_read, flash_write);
     ZydisDecoderInit(&g_dec, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
 #ifdef _WIN32
     AddVectoredExceptionHandler(1, veh);
