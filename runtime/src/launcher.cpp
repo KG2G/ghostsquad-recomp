@@ -208,8 +208,8 @@ std::vector<uint8_t> xpr_texture(const char* path, int want, uint32_t want_cf, u
 void load_art(SDL_Renderer* ren) {
     g_art.tried = true;
     uint32_t w = 0, h = 0;
-    // The background: Mission 1's briefing desk (the Grand Villa's blueprint, a pistol, photos).
-    std::vector<uint8_t> bg = xpr_texture("work/fs/media/spr_game_mission1.xts", 2, 0x0C, w, h);
+    // The background: the G.H.O.S.T. emblem on brushed steel (the attract mode's).
+    std::vector<uint8_t> bg = xpr_texture("work/fs/media/spr_advertise.xts", 1, 0x0C, w, h);
     if (!bg.empty() && w == 512 && h == 512) {
         bg = upscale2x(bg, int(w), int(h));
         if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(w) * 2, int(h) * 2)) {
