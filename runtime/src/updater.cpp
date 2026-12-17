@@ -42,8 +42,8 @@ std::string current_version() {
 
 namespace {
 namespace fs = std::filesystem;
-constexpr const char* kRepo = "KG2G/vcop3-recomp";
-const std::string kUserAgent = std::string("vcop3-recomp/") + VC3_VERSION;
+constexpr const char* kRepo = "KG2G/ghostsquad-recomp";  // (no releases yet: the check finds none)
+const std::string kUserAgent = std::string("ghostsquad-recomp/") + VC3_VERSION;
 
 // ---------------------------------------------------------------- a small JSON reader
 struct Json {

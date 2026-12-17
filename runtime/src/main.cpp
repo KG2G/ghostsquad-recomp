@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
             }
             std::fprintf(stderr, "[main] window %dx%d\n", ww, wh);
         }
-        win = SDL_CreateWindow("Virtua Cop 3 (recomp)", ww, wh,
+        win = SDL_CreateWindow("Ghost Squad (recomp)", ww, wh,
                                SDL_WINDOW_RESIZABLE | (vulkan ? SDL_WINDOW_VULKAN : SDL_WINDOW_OPENGL));
         if (vulkan && (!win || !gpu::init(win))) {
             // No usable Vulkan: a Vulkan window can't host GL, so start over with OpenGL
@@ -254,7 +254,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "[main] Vulkan unavailable (%s), using OpenGL\n", SDL_GetError());
             if (win) SDL_DestroyWindow(win);
             platform::set_env("VC3_RENDERER", "opengl");
-            win = SDL_CreateWindow("Virtua Cop 3 (recomp)", ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
+            win = SDL_CreateWindow("Ghost Squad (recomp)", ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
             if (win && !gpu::init(win)) win = nullptr;
         } else if (win && !vulkan && !gpu::init(win)) {
             win = nullptr;
@@ -432,19 +432,19 @@ int main(int argc, char** argv) {
             if (dev_keys && e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_F6) {
                 const bool off = gpu::pgraph::glb::toggle_no_depth_test();
                 std::fprintf(stderr, "[debug] depth test %s (F6)\n", off ? "OFF" : "on");
-                SDL_SetWindowTitle(win, off ? "Virtua Cop 3 (recomp) - depth test OFF (F6)" : "Virtua Cop 3 (recomp)");
+                SDL_SetWindowTitle(win, off ? "Ghost Squad (recomp) - depth test OFF (F6)" : "Ghost Squad (recomp)");
             }
             // F7 (developer): alpha test off / on, for telling a surface discarded by its alpha.
             if (dev_keys && e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_F7) {
                 const bool off = gpu::pgraph::glb::toggle_no_alpha_test();
                 std::fprintf(stderr, "[debug] alpha test %s (F7)\n", off ? "OFF" : "on");
-                SDL_SetWindowTitle(win, off ? "Virtua Cop 3 (recomp) - alpha test OFF (F7)" : "Virtua Cop 3 (recomp)");
+                SDL_SetWindowTitle(win, off ? "Ghost Squad (recomp) - alpha test OFF (F7)" : "Ghost Squad (recomp)");
             }
             // F8 (developer): face culling off / on, for telling a wrongly culled surface.
             if (dev_keys && e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_F8) {
                 const bool off = gpu::pgraph::glb::toggle_no_cull();
                 std::fprintf(stderr, "[debug] face culling %s (F8)\n", off ? "OFF" : "on");
-                SDL_SetWindowTitle(win, off ? "Virtua Cop 3 (recomp) - face culling OFF (F8)" : "Virtua Cop 3 (recomp)");
+                SDL_SetWindowTitle(win, off ? "Ghost Squad (recomp) - face culling OFF (F8)" : "Ghost Squad (recomp)");
             }
             gpu::to_screen_coords(e);
             io::input::handle_event(e);
@@ -469,17 +469,17 @@ int main(int argc, char** argv) {
             if (total > 0 && done < total && done != last) {
                 last = done;
                 shown = true;
-                const std::string t = "Virtua Cop 3 (recomp) - compiling shaders " + std::to_string(done) + "/" + std::to_string(total);
+                const std::string t = "Ghost Squad (recomp) - compiling shaders " + std::to_string(done) + "/" + std::to_string(total);
                 SDL_SetWindowTitle(win, t.c_str());
             } else if (shown && (total == 0 || done >= total)) {
                 shown = false;
-                SDL_SetWindowTitle(win, "Virtua Cop 3 (recomp)");
+                SDL_SetWindowTitle(win, "Ghost Squad (recomp)");
             }
             // A newer version was found (launcher skipped): say so in the title, once.
             static bool update_noted = false;
             if (!update_noted && !shown && updater::state() == updater::State::kAvailable) {
                 update_noted = true;
-                const std::string t = "Virtua Cop 3 (recomp) - version " + updater::latest_version() +
+                const std::string t = "Ghost Squad (recomp) - version " + updater::latest_version() +
                                       " is available: start with the launcher to update";
                 SDL_SetWindowTitle(win, t.c_str());
             }
@@ -490,7 +490,7 @@ int main(int argc, char** argv) {
             static Uint64 last_title = 0;
             if (SDL_GetTicks() - last_title > 1000) {
                 last_title = SDL_GetTicks();
-                SDL_SetWindowTitle(win, ("Virtua Cop 3 (recomp) - " + netplay::title_note()).c_str());
+                SDL_SetWindowTitle(win, ("Ghost Squad (recomp) - " + netplay::title_note()).c_str());
             }
             if (const std::string why = netplay::sync_end_message(); !why.empty() && running) {
                 running = false;  // (back to the lobby below)

@@ -31,7 +31,7 @@ const char* const kNames[kCount] = {"P1_LmpStart", "P2_LmpStart", "P1_CtmRecoil"
                                     "P2_Ammo",     "P1_Clip",     "P2_Clip",      "P1_Life",      "P2_Life",
                                     "P1_Damaged",  "P2_Damaged",  "Lamp2",        "Lamp3",        "Lamp5",
                                     "Lamp6"};
-constexpr const char* kGame = "vcop3";  // MAME's name for Virtua Cop 3: the profile tools look up
+constexpr const char* kGame = "ghostsqu";  // MAME's name for Ghost Squad: the profile tools look up
 constexpr int kFirstItemId = 12345;     // Windows: item ids as MAME numbers them (0 = game name, 1 = pause)
 
 std::mutex g_mu;  // everything below
