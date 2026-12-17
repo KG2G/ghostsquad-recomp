@@ -226,7 +226,15 @@ KEXPORT(NtProtectVirtualMemory) {
 // MmAllocateContiguousMemoryEx(SIZE NumberOfBytes, ULONG_PTR Lowest, ULONG_PTR Highest, ULONG_PTR Alignment, ULONG Protect)
 static u32 alloc_contiguous(u32 bytes, u32 lowest, u32 highest, u32 align, u32 protect) {
     const u32 p = alloc_pages(bytes, lowest, highest, align ? align : kPage, true);
-    if (!p) return 0;
+    if (!p) {
+        std::lock_guard lk(g_lock);
+        u32 free_pages = 0, run = 0, best = 0, pool_used = 0;
+        for (bool u : g_used) { free_pages += !u; run = u ? 0 : run + 1; best = std::max(best, run); }
+        for (const auto& [a, n] : g_pool_used) pool_used += n;
+        std::fprintf(stderr, "[mm] contiguous memory: no room for %u bytes (%u KB free, largest free block %u KB; "
+                     "kernel pool %u KB used)\n", bytes, free_pages * 4, best * 4, pool_used / 1024);
+        return 0;
+    }
     std::lock_guard lk(g_lock);
     g_regions[p] = Region{round_page(bytes), protect, Region::Contiguous};
     return 0x80000000u | p;
