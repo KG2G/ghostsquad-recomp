@@ -69,10 +69,9 @@ void style(float scale) {
 }
 
 // ---------------------------------------------------------------- game art
-// The background and the title logo come from the installed game itself (work/fs/media/spr_title.xts,
-// the title screen's sprites: an XPR0 texture bundle after a small sprite table), read at run time --
-// nothing of the game is in this program. Texture 2 (512x512 DXT1) is the briefing's world map, texture 6
-// (512x512 DXT5) holds the "GHOST SQUAD" logo in its lower part; both stored upside down. Without an
+// The background and the title logo come from the installed game itself (work/fs/media/*.xts, sprite
+// files: an XPR0 texture bundle after a small sprite table), read at run time -- nothing of the game is in
+// this program (see load_art). The textures are stored upside down. Without an
 // install (or with other data) the launcher keeps its plain look.
 struct Art {
     SDL_Texture* bg = nullptr;
@@ -173,11 +172,12 @@ std::vector<uint8_t> upscale2x(const std::vector<uint8_t>& src, int w, int h) {
     return out;
 }
 
-void load_art(SDL_Renderer* ren) {
-    g_art.tried = true;
-    std::FILE* f = std::fopen("work/fs/media/spr_title.xts", "rb");
-    if (!f) return;
+// One texture of an XPR0 bundle (a game .xts file): DXT1 (0x0C) / DXT5 (0x0F), 2^n x 2^n. Decoded to RGBA (rows
+// flipped), or empty if the file, the texture or its format isn't as expected.
+std::vector<uint8_t> xpr_texture(const char* path, int want, uint32_t want_cf, uint32_t& w, uint32_t& h) {
     std::vector<uint8_t> d;
+    std::FILE* f = std::fopen(path, "rb");
+    if (!f) return {};
     uint8_t buf[65536];
     for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) d.insert(d.end(), buf, buf + n);
     std::fclose(f);
@@ -189,39 +189,54 @@ void load_art(SDL_Renderer* ren) {
     };
     size_t base = 0;
     while (base + 12 <= d.size() && std::memcmp(d.data() + base, "XPR0", 4) != 0) base += 4;
-    if (base + 12 > d.size()) return;
+    if (base + 12 > d.size()) return {};
     const size_t hdr = rd(base + 8);
     int index = 0;
     for (size_t off = base + 12; off + 20 <= base + hdr && off + 20 <= d.size(); off += 20, ++index) {
         const uint32_t common = rd(off);
         if (common == 0xffffffffu || (common & 0x00070000u) != 0x00040000u) break;  // not a texture: end
-        const uint32_t fmt = rd(off + 12), cf = (fmt >> 8) & 0xff, lw = (fmt >> 20) & 15, lh = (fmt >> 24) & 15;
-        const uint32_t w = 1u << lw, h = 1u << lh;
-        const bool is_bg = index == 2 && cf == 0x0C && w == 512 && h == 512 && !g_art.bg;     // DXT1: the world map
-        const bool is_logo = index == 6 && cf == 0x0F && w == 512 && h == 512 && !g_art.logo;  // DXT5: the logo sheet
-        const size_t px = base + hdr + rd(off + 4);
-        if ((!is_bg && !is_logo) || px + (is_logo ? size_t(w) * h : size_t(w) * h / 2) > d.size()) continue;
-        std::vector<uint8_t> rgba = decode_dxt(d.data() + px, w, h, is_logo);
-        int tx = 0, ty = 0, tw = int(w), th = int(h);
-        if (is_logo) {  // the green logo: the opaque part of the lower 60% (a red blurred copy sits above it)
-            int x0 = int(w), y0 = int(h), x1 = -1, y1 = -1;
-            for (int y = int(h) * 2 / 5; y < int(h); ++y)
-                for (int x = 0; x < int(w); ++x)
-                    if (rgba[(size_t(y) * w + size_t(x)) * 4 + 3] > 100)
-                        x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
-            if (x1 < x0 || y1 < y0) continue;
-            x0 = std::max(0, x0 - 4), y0 = std::max(0, y0 - 4), x1 = std::min(int(w) - 1, x1 + 4), y1 = std::min(int(h) - 1, y1 + 4);
-            tx = x0, ty = y0, tw = x1 - x0 + 1, th = y1 - y0 + 1;
+        if (index != want) continue;
+        const uint32_t fmt = rd(off + 12), cf = (fmt >> 8) & 0xff;
+        w = 1u << ((fmt >> 20) & 15), h = 1u << ((fmt >> 24) & 15);
+        const size_t px = base + hdr + rd(off + 4), size = cf == 0x0F ? size_t(w) * h : size_t(w) * h / 2;
+        if (cf != want_cf || w > 1024 || h > 1024 || px + size > d.size()) return {};
+        return decode_dxt(d.data() + px, w, h, cf == 0x0F);
+    }
+    return {};
+}
+
+void load_art(SDL_Renderer* ren) {
+    g_art.tried = true;
+    uint32_t w = 0, h = 0;
+    // The background: Mission 1's briefing desk (the Grand Villa's blueprint, a pistol, photos).
+    std::vector<uint8_t> bg = xpr_texture("work/fs/media/spr_game_mission1.xts", 2, 0x0C, w, h);
+    if (!bg.empty() && w == 512 && h == 512) {
+        bg = upscale2x(bg, int(w), int(h));
+        if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(w) * 2, int(h) * 2)) {
+            SDL_UpdateTexture(t, nullptr, bg.data(), int(w) * 2 * 4);
+            SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+            g_art.bg = t;
         }
-        int stride = int(w);
-        if (is_bg) rgba = upscale2x(rgba, int(w), int(h)), tw = th = stride = int(w) * 2;
-        SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, tw, th);
-        if (!t) continue;
-        SDL_UpdateTexture(t, nullptr, rgba.data() + (size_t(ty) * stride + tx) * 4, stride * 4);
-        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-        if (is_bg) g_art.bg = t;
-        else g_art.logo = t, g_art.logo_w = tw, g_art.logo_h = th;
+    }
+    // The logo: the green "GHOST SQUAD" in the lower part of the title's logo sheet (a red blurred copy sits above it).
+    std::vector<uint8_t> lg = xpr_texture("work/fs/media/spr_title.xts", 6, 0x0F, w, h);
+    if (!lg.empty() && w == 512 && h == 512) {
+        int x0 = int(w), y0 = int(h), x1 = -1, y1 = -1;
+        for (int y = int(h) * 2 / 5; y < int(h); ++y)
+            for (int x = 0; x < int(w); ++x)
+                if (lg[(size_t(y) * w + size_t(x)) * 4 + 3] > 100)
+                    x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+        if (x1 >= x0 && y1 >= y0) {
+            x0 = std::max(0, x0 - 4), y0 = std::max(0, y0 - 4), x1 = std::min(int(w) - 1, x1 + 4), y1 = std::min(int(h) - 1, y1 + 4);
+            const int tw = x1 - x0 + 1, th = y1 - y0 + 1;
+            if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, tw, th)) {
+                SDL_UpdateTexture(t, nullptr, lg.data() + (size_t(y0) * w + size_t(x0)) * 4, int(w) * 4);
+                SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+                SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+                g_art.logo = t, g_art.logo_w = tw, g_art.logo_h = th;
+            }
+        }
     }
     std::fprintf(stderr, "[launcher] game art: background %s, logo %s\n", g_art.bg ? "yes" : "no",
                  g_art.logo ? "yes" : "no");
