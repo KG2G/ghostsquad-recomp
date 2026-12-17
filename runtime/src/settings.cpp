@@ -123,6 +123,25 @@ const std::vector<Option> kOptions = {
      "and you choose whether to update (only the program is replaced: the installed game, settings and "
      "saves stay as they are).",
      {{"1", "On"}, {"0", "Off"}}, "0"},  // (off until Ghost Squad has releases)
+    // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
+    {"freeplay", "VC3_FREEPLAY", "Game", "Free play",
+     "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
+    {"difficulty", "VC3_DIFFICULTY", "Game", "Difficulty",
+     "How tough the enemies are.\nTest menu: GAME ASSIGNMENTS > DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.",
+     {{"menu", "Test menu selection"}, {"0", "Easy"}, {"1", "Normal (factory)"}, {"2", "Hard"}}, "menu"},
+    {"life", "VC3_LIFE", "Game", "Life",
+     "The life gauge you start with.\nTest menu: GAME ASSIGNMENTS > LIFE.\nTest menu selection: whatever is set in the game's test menu.",
+     {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4 (factory)"}, {"5", "5"}, {"6", "6"}, {"7", "7"}, {"8", "8"}, {"9", "9"}}, "menu"},
+    {"advertise_sound", "VC3_ADVERTISE_SOUND", "Game", "Attract mode sound",
+     "Sound during the attract demo.\nTest menu: GAME ASSIGNMENTS > ADVERTISE SOUND.\nTest menu selection: whatever is set in the game's test menu.",
+     {{"menu", "Test menu selection"}, {"1", "On (factory)"}, {"0", "Off"}}, "menu"},
+    {"region", "VC3_REGION", "Game", "Language",
+     "The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.",
+     {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
+    {"cheat_ammo", "VC3_CHEAT_AMMO", "Cheats", "Infinite ammo",
+     "The magazine never runs out (no reloading needed).", {{"0", "Off"}, {"1", "On"}}, "0"},
+    {"cheat_lives", "VC3_CHEAT_LIVES", "Cheats", "Infinite life",
+     "Getting hit doesn't cost any life.", {{"0", "Off"}, {"1", "On"}}, "0"},
     {"cheat_fast_forward", "VC3_CHEAT_FAST_FORWARD", "Cheats", "Fast-forward",
      "While its key (Tab unless changed, next to this) is held, the game runs this many times as fast -- to "
      "get through a section quickly. Sound and music don't keep up while it's held.",

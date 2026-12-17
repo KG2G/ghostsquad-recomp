@@ -1,7 +1,9 @@
 // Ghost Squad: hooks into lifted guest functions (config/hooks.txt) and per-vblank game patches.
-// No game-specific patches yet; only the generic developer tools (RAM poke / watch / dump).
+// Game options, cheats, outputs; developer tools (RAM poke / watch / dump, game debug prints).
 #include <algorithm>
+#include <iterator>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,6 +18,8 @@
 #include "kernel/ps.h"
 #include "scheduler.h"
 #include "platform.h"
+#include "io/input.h"
+#include "io/outputs.h"
 
 namespace vc3 {
 
@@ -23,8 +27,39 @@ void request_scene_skip() {}
 
 std::atomic<unsigned long> g_vblanks{0};  // per_vblank calls (for logs)
 
-// Not known yet for Ghost Squad: treat both players as in a game (crosshairs always shown).
-bool player_in_game(int) { return true; }
+// ---- The players (RAM map; see also game_state.cpp).
+// 0x465A20 + p*0x1AC: player record. +0x08 state byte (0 not playing, 2 playing, 8 continue), +0x20 / +0x22 life
+// at the start / maximum (words, from the LIFE setting: 25 per step), +0x24 damage taken (word), +0x30 score,
+// +0xF4 the player object: +0xB8 life now, +0xC0 maximum.
+// Weapons: task 3's data (task list from 0x451030: id at +0 and +4, data at +0x10, next at +0x38) + p*0x31C + 0x18:
+// +0x20 the weapon in hand, +0x24 the weapons (0x24 each): +0 its parameters (table 0x244000, 0x64 each; +4 the
+// magazine size), +0x0C rounds in the magazine.
+// fn_0009c9a0(p, damage): a hit (life -= damage, damage taken += damage).
+namespace {
+constexpr uint32_t kPlayers = 0x465A20, kPlayerStride = 0x1AC;
+constexpr int kMaxPlayers = 2;
+
+bool ram_addr(uint32_t a) { return a >= 0x1000 && a < 0x08000000; }
+int player_state(int p) { return rd<uint8_t>(kPlayers + uint32_t(p) * kPlayerStride + 0x08); }
+uint32_t player_object(int p) {
+    const uint32_t o = rd<uint32_t>(kPlayers + uint32_t(p) * kPlayerStride + 0xF4);
+    return ram_addr(o) ? o : 0;
+}
+uint32_t task_data(uint32_t id) {
+    for (uint32_t t = 0x451030, n = 0; ram_addr(t) && n < 512; t = rd<uint32_t>(t + 0x38), ++n)
+        if (rd<uint32_t>(t) == id && rd<uint32_t>(t + 4) == id) return rd<uint32_t>(t + 0x10);
+    return 0;
+}
+// The weapon in player p's hands (0 when none).
+uint32_t player_weapon(int p) {
+    const uint32_t d = task_data(3);
+    if (!ram_addr(d)) return 0;
+    const uint32_t b = d + uint32_t(p) * 0x31C + 0x18, w = rd<uint32_t>(b + 0x20);
+    return w >= b + 0x24 && w < b + 0x31C && ram_addr(rd<uint32_t>(w)) ? w : 0;
+}
+}  // namespace
+
+bool player_in_game(int p) { return p >= 0 && p < kMaxPlayers && (player_state(p) == 2 || player_state(p) == 8); }
 
 namespace {
 std::vector<uint32_t> hex_list(const char* env) {
@@ -39,9 +74,129 @@ std::vector<uint32_t> hex_list(const char* env) {
 }
 }  // namespace
 
+// The launcher's game options, written over the game's own settings every vblank (they apply while playing; the
+// test menu still shows -- and keeps -- its own values when those options are left at "Test menu selection").
+//   0x447258: the game settings (test menu GAME ASSIGNMENTS): +0 difficulty (0 easy, 1 normal, 2 hard), +1 lives,
+//             +2 attract mode sound (0/1), +4 language (0 Japanese, 1 English), +5 calibration, +0x0B cabinet type,
+//             +0x0C reaction, +0x0D card.
+//   0x4472D8 / 0x4B9E80: the system's coin settings (+7: free play), the second the copy the credit code reads.
+void apply_game_options() {
+    struct Opt { const char* env; uint32_t addr; int lo, hi; };
+    static const Opt kOpts[] = {
+        {"VC3_DIFFICULTY", 0x447258, 0, 2}, {"VC3_LIFE", 0x447259, 1, 9},
+        {"VC3_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"VC3_REGION", 0x44725C, 0, 1},
+    };
+    static int values[std::size(kOpts)];
+    static const bool parsed = [] {
+        for (size_t i = 0; i < std::size(kOpts); ++i) {
+            const char* e = std::getenv(kOpts[i].env);
+            values[i] = e && *e >= '0' && *e <= '9' ? std::clamp(std::atoi(e), kOpts[i].lo, kOpts[i].hi) : -1;  // (-1: "menu")
+        }
+        return true;
+    }();
+    (void)parsed;
+    for (size_t i = 0; i < std::size(kOpts); ++i)
+        if (values[i] >= 0 && rd<uint8_t>(kOpts[i].addr) != values[i]) wr<uint8_t>(kOpts[i].addr, uint8_t(values[i]));
+    static const bool freeplay = std::getenv("VC3_FREEPLAY") && !std::strcmp(std::getenv("VC3_FREEPLAY"), "1");
+    if (freeplay) {
+        if (rd<uint8_t>(0x4472DF) != 1) wr<uint8_t>(0x4472DF, 1);
+        if (rd<uint8_t>(0x4B9E87) != 1) wr<uint8_t>(0x4B9E87, 1);
+    }
+}
+
+namespace {
+int cheat_setting(const char* env) {
+    const char* e = std::getenv(env);
+    return e ? std::atoi(e) : 0;
+}
+
+// Outputs for recoil / force-feedback tools (io/outputs.h), from the game's own data each vblank: a shot is the
+// magazine going down with the same weapon in hand; a hit, fn_0009c9a0 (hooked). Pulses stay on a few vblanks; a
+// shot while one is on turns it off for one vblank first, so every shot is its own pulse.
+struct OutPlayer {
+    uint32_t weapon = 0;
+    int mag = -1;
+    int recoil = 0, damaged = 0;  // vblanks left on
+    bool recoil_again = false, hit = false;
+};
+OutPlayer g_out[kMaxPlayers];
+int pulse_vblanks(const char* env, int def_ms) {
+    const char* e = std::getenv(env);
+    const int ms = e && std::atoi(e) > 0 ? std::atoi(e) : def_ms;
+    return std::clamp(int(std::lround(ms * 60.0 / 1000.0)), 1, 600);
+}
+
+void game_outputs() {
+    namespace o = io::outputs;
+    static const int kRecoilVblanks = pulse_vblanks("VC3_RECOIL_MS", 50), kDamageVblanks = pulse_vblanks("VC3_DAMAGE_MS", 250);
+    static const bool trace = std::getenv("VC3_TRACE_OUTPUTS") != nullptr;
+    for (int p = 0; p < kMaxPlayers; ++p) {
+        OutPlayer& s = g_out[p];
+        const auto id = [p](o::Id p1) { return o::Id(p1 + p); };  // P1_x, P2_x are next to each other
+        const bool playing = player_state(p) == 2;
+        const uint32_t w = playing ? player_weapon(p) : 0, obj = playing ? player_object(p) : 0;
+        const int mag = w ? std::max(rd<int32_t>(w + 0x0C), 0) : 0;
+        const int life = obj ? std::max(rd<int32_t>(obj + 0xB8), 0) : 0;
+        const bool shot = w && w == s.weapon && s.mag >= 0 && mag < s.mag && s.mag - mag <= 3;
+        const bool hit = s.hit;
+        s.hit = false;
+        s.weapon = w;
+        if (shot) {
+            if (s.recoil > 0) s.recoil_again = true, s.recoil = 0;
+            else s.recoil = kRecoilVblanks;
+        } else if (s.recoil > 0) --s.recoil;
+        else if (s.recoil_again) s.recoil_again = false, s.recoil = kRecoilVblanks;
+        if (hit) s.damaged = kDamageVblanks;
+        else if (s.damaged > 0) --s.damaged;
+        if (shot) io::input::rumble(p, 0.25f, 0.55f, 80);
+        if (hit) io::input::rumble(p, 0.9f, 0.6f, 250);
+        o::set(id(o::P1_CtmRecoil), s.recoil > 0);
+        o::set(id(o::P1_Damaged), s.damaged > 0);
+        o::set(id(o::P1_Ammo), mag);
+        o::set(id(o::P1_Clip), mag > 0);
+        o::set(id(o::P1_Life), life);
+        if (trace && shot) std::fprintf(stderr, "[outputs] P%d shot (%d left)\n", p + 1, mag);
+        if (trace && hit) std::fprintf(stderr, "[outputs] P%d hit (life %d)\n", p + 1, life);
+    }
+}
+// The magazines as the next vblank starts from (after infinite ammo refilled them).
+void remember_outputs() {
+    for (int p = 0; p < kMaxPlayers; ++p) {
+        const uint32_t w = g_out[p].weapon;
+        g_out[p].mag = w && w == player_weapon(p) ? rd<int32_t>(w + 0x0C) : -1;
+    }
+}
+
+// Infinite ammo (setting cheat_ammo): the magazine of the weapon in hand stays full. (Infinite life: the hook on
+// fn_0009c9a0.)
+void cheats() {
+    static const bool ammo = cheat_setting("VC3_CHEAT_AMMO") != 0;
+    if (!ammo) return;
+    for (int p = 0; p < kMaxPlayers; ++p) {
+        if (player_state(p) != 2) continue;
+        const uint32_t w = player_weapon(p);
+        if (!w) continue;
+        const int size = rd<int32_t>(rd<uint32_t>(w) + 4);
+        if (size > 0 && size < 1000 && rd<int32_t>(w + 0x0C) < size) wr<int32_t>(w + 0x0C, size);
+    }
+}
+
+// fn_0009c9a0(p, damage): player p is hit. Infinite life (setting cheat_lives): no damage.
+void player_hit(Cpu& c) {
+    static const bool lives = cheat_setting("VC3_CHEAT_LIVES") != 0;
+    const uint32_t p = rd<uint32_t>(c.esp + 4);
+    if (p < uint32_t(kMaxPlayers) && rd<int32_t>(c.esp + 8) > 0) g_out[p].hit = true;
+    if (lives) wr<int32_t>(c.esp + 8, 0);
+}
+}  // namespace
+
 void per_vblank() {
     const unsigned long vb = g_vblanks.fetch_add(1, std::memory_order_relaxed) + 1;
     game::progress_tick(vb);
+    apply_game_options();
+    game_outputs();
+    cheats();
+    remember_outputs();
     // Open files: a line each time a new hundred is passed (a leak shows as a climbing count; at the system's limit,
     // often 1024 for desktop apps, files fail to open and the game crashes).
     if (vb % 60 == 0) {
@@ -143,6 +298,7 @@ void game_print(Cpu& c) {
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
+        case 0x0009c9a0: player_hit(c); return false;
         case 0x000e98b7:
             // XAPI start-up (XDK 5788): patches kernel code by kernel version and, without a debug monitor,
             // narrows the GDT code segment to the kernel's INIT section, found through the kernel image's PE

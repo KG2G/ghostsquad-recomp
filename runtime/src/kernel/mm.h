@@ -8,7 +8,8 @@
 // Fixed layout:
 //   0x00000000 - 0x0000FFFF   reserved (null page)
 //   0x00010000 - image end    XBE
-//   0x07600000 - 0x07DFFFFF   kernel pool (ExAllocatePool, kernel objects)
+//   0x07C00000 - 0x07DFFFFF   kernel pool (ExAllocatePool, kernel objects; ~0.4 MB used in game. Was 8 MB:
+//                             Ghost Squad ran out of contiguous memory loading a costume model)
 //   0x07E00000 - 0x07EFFFFF   kernel data exports
 //   0x07FF0000 - 0x07FFFFFF   NV2A instance memory (MmClaimGpuInstanceMemory)
 #pragma once
@@ -17,7 +18,7 @@
 namespace vc3::kernel::mm {
 
 constexpr uint32_t kPage = 0x1000;
-constexpr uint32_t kPoolBase = 0x07600000, kPoolEnd = 0x07E00000;
+constexpr uint32_t kPoolBase = 0x07C00000, kPoolEnd = 0x07E00000;
 constexpr uint32_t kGpuInstanceBase = 0x07FF0000;
 
 void init(uint32_t image_end);
