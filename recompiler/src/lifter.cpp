@@ -183,6 +183,18 @@ private:
         return s;
     }
 
+    // Does the instruction continue (fall through, branch or jump directly) at code outside this function?
+    bool leaves_function(const Instruction& in) const {
+        const uint32_t next = in.addr + in.insn.length;
+        auto out = [&](uint32_t t) { return !f_.insns.count(t); };
+        switch (flow(in)) {
+            case Flow::Fall: return out(is_int2d(in) ? next + 1 : next);
+            case Flow::Cond: return out(rel_target(in)) || out(next);
+            case Flow::Jump: return out(rel_target(in)) || f_.tail_calls.count(rel_target(in));
+            default: return false;
+        }
+    }
+
     void compute_liveness() {
         std::map<uint32_t, uint32_t> live_in;
         bool changed = true;
@@ -192,6 +204,11 @@ private:
                 const auto& in = it->second;
                 uint32_t out = 0;
                 for (uint32_t s : successors(in)) out |= live_in[s];
+                // Code going on into another function (a fall-through or jump into a function entry the
+                // analysis found in the middle of this code, e.g. through a stray pointer) may test the flags
+                // there: keep them all. (Ghost Squad: `test ecx, eax` at 0x50c8e lost its ZF ahead of the
+                // `jz` that begins "fn_00050c90", and every model draw was skipped.)
+                if (leaves_function(in)) out = ALL;
                 uint32_t use = 0, def = 0;
                 if (in.insn.meta.category == ZYDIS_CATEGORY_CALL) {
                     def = ALL;  // callee clobbers flags
