@@ -487,11 +487,8 @@ bool players_share_pad() {
     return pad != "0" && !pad.empty() && pad == get("p2_pad") && get("p1_aim") != "none" && get("p2_aim") != "none";
 }
 
-bool preset_row_hidden(const char* key) {
-    for (const char* k : kPresetKeys)
-        if (!std::strcmp(key, k)) return get("difficulty_preset") != "custom";
-    return false;
-}
+// (Ghost Squad has no difficulty presets yet: its difficulty and life rows always show.)
+bool preset_row_hidden(const char*) { return false; }
 
 bool crosshair_row_hidden(const char* key) {
     if (std::strncmp(key, "crosshair_", 10)) return false;

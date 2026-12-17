@@ -123,55 +123,6 @@ std::vector<uint8_t> decode_dxt(const uint8_t* p, uint32_t w, uint32_t h, bool d
     return out;
 }
 
-// The 512x512 background, shown at about twice that: a sharper 2x upscale than the renderer's linear
-// filter -- Catmull-Rom (bicubic) both ways, then a light unsharp mask. Once, at load (RGBA, alpha 255).
-std::vector<uint8_t> upscale2x(const std::vector<uint8_t>& src, int w, int h) {
-    auto cr = [](float t, int i) {  // Catmull-Rom weight of tap i (-1..2) at fraction t
-        const float x = std::fabs(t - float(i));
-        return x < 1 ? 1.5f * x * x * x - 2.5f * x * x + 1 : x < 2 ? -0.5f * x * x * x + 2.5f * x * x - 4 * x + 2 : 0.0f;
-    };
-    const int W = w * 2, H = h * 2;
-    std::vector<float> tmp(size_t(W) * h * 3), up(size_t(W) * H * 3);
-    for (int y = 0; y < h; ++y)  // horizontal
-        for (int X = 0; X < W; ++X) {
-            const float sx = (X + 0.5f) / 2 - 0.5f;
-            const int x0 = int(std::floor(sx));
-            const float t = sx - float(x0);
-            for (int c = 0; c < 3; ++c) {
-                float v = 0;
-                for (int i = -1; i <= 2; ++i)
-                    v += cr(t, i) * src[(size_t(y) * w + std::clamp(x0 + i, 0, w - 1)) * 4 + c];
-                tmp[(size_t(y) * W + X) * 3 + c] = v;
-            }
-        }
-    for (int Y = 0; Y < H; ++Y) {  // vertical
-        const float sy = (Y + 0.5f) / 2 - 0.5f;
-        const int y0 = int(std::floor(sy));
-        const float t = sy - float(y0);
-        for (int X = 0; X < W; ++X)
-            for (int c = 0; c < 3; ++c) {
-                float v = 0;
-                for (int i = -1; i <= 2; ++i) v += cr(t, i) * tmp[(size_t(std::clamp(y0 + i, 0, h - 1)) * W + X) * 3 + c];
-                up[(size_t(Y) * W + X) * 3 + c] = v;
-            }
-    }
-    std::vector<uint8_t> out(size_t(W) * H * 4);
-    for (int Y = 0; Y < H; ++Y)  // unsharp mask: + 0.7 x (pixel - 3x3 blur)
-        for (int X = 0; X < W; ++X)
-            for (int c = 0; c < 4; ++c) {
-                uint8_t& o = out[(size_t(Y) * W + X) * 4 + c];
-                if (c == 3) { o = 255; continue; }
-                float blur = 0;
-                for (int dy = -1; dy <= 1; ++dy)
-                    for (int dx = -1; dx <= 1; ++dx)
-                        blur += up[(size_t(std::clamp(Y + dy, 0, H - 1)) * W + std::clamp(X + dx, 0, W - 1)) * 3 + c] *
-                                ((dx ? 1.0f : 2.0f) * (dy ? 1.0f : 2.0f) / 16.0f);
-                const float v = up[(size_t(Y) * W + X) * 3 + c];
-                o = uint8_t(std::clamp(v + 0.7f * (v - blur), 0.0f, 255.0f) + 0.5f);
-            }
-    return out;
-}
-
 // One texture of an XPR0 bundle (a game .xts file): DXT1 (0x0C) / DXT5 (0x0F), 2^n x 2^n. Decoded to RGBA (rows
 // flipped), or empty if the file, the texture or its format isn't as expected.
 std::vector<uint8_t> xpr_texture(const char* path, int want, uint32_t want_cf, uint32_t& w, uint32_t& h) {
@@ -208,23 +159,40 @@ std::vector<uint8_t> xpr_texture(const char* path, int want, uint32_t want_cf, u
 void load_art(SDL_Renderer* ren) {
     g_art.tried = true;
     uint32_t w = 0, h = 0;
-    // The background: the G.H.O.S.T. emblem on brushed steel (the attract mode's).
-    std::vector<uint8_t> bg = xpr_texture("work/fs/media/spr_advertise.xts", 1, 0x0C, w, h);
-    if (!bg.empty() && w == 512 && h == 512) {
-        // (the emblem is faint in the steel: more contrast and color, so it shows behind the settings)
-        for (size_t i = 0; i + 3 < bg.size(); i += 4) {
-            const float l = 0.299f * bg[i] + 0.587f * bg[i + 1] + 0.114f * bg[i + 2];
-            for (int c = 0; c < 3; ++c) {
-                const float v = l + (float(bg[i + c]) - l) * 1.8f;  // saturation
-                bg[i + c] = uint8_t(std::clamp((v - 128.0f) * 1.35f + 128.0f, 0.0f, 255.0f));  // contrast
+    // The background: a collage of the game's action stills (the ending's photos: 10 in spr_ending.xts texture 3,
+    // 3 more in texture 0, 256x256 each), in staggered rows on a dark ground.
+    {
+        struct Src { std::vector<uint8_t> px; int x, y; };
+        std::vector<Src> photos;
+        std::vector<uint8_t> e3 = xpr_texture("work/fs/media/spr_ending.xts", 3, 0x0C, w, h);
+        if (!e3.empty() && w == 1024 && h == 1024)
+            for (int i = 0; i < 10; ++i) photos.push_back({e3, (i % 4) * 256 + 6, (i / 4) * 256 + 6});
+        std::vector<uint8_t> e0 = xpr_texture("work/fs/media/spr_ending.xts", 0, 0x0C, w, h);
+        if (!e0.empty() && w == 1024 && h == 1024)
+            for (int y : {0, 258, 516}) photos.push_back({e0, 654, y + 6});
+        constexpr int kSide = 1536, kPitch = 256, kPhoto = 244;  // (photos cropped to their middle 244x244)
+        if (photos.size() >= 8) {
+            std::vector<uint8_t> bg(size_t(kSide) * kSide * 4);
+            for (size_t i = 0; i < bg.size(); i += 4) bg[i] = 8, bg[i + 1] = 12, bg[i + 2] = 9, bg[i + 3] = 255;
+            const int n = int(photos.size());
+            for (int r = 0; r < kSide / kPitch; ++r)
+                for (int c = -1; c <= kSide / kPitch; ++c) {
+                    const Src& ph = photos[size_t(((r * 7 + c) % n + n) % n)];
+                    const int x0 = c * kPitch + (r % 2) * (kPitch / 2) + (kPitch - kPhoto) / 2, y0 = r * kPitch + (kPitch - kPhoto) / 2;
+                    for (int y = 0; y < kPhoto; ++y)
+                        for (int x = 0; x < kPhoto; ++x) {
+                            const int dx = x0 + x, dy = y0 + y;
+                            if (dx < 0 || dx >= kSide || dy >= kSide) continue;
+                            std::memcpy(&bg[(size_t(dy) * kSide + size_t(dx)) * 4],
+                                        &ph.px[(size_t(ph.y + y) * 1024 + size_t(ph.x + x)) * 4], 3);
+                        }
+                }
+            if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kSide, kSide)) {
+                SDL_UpdateTexture(t, nullptr, bg.data(), kSide * 4);
+                SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+                SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+                g_art.bg = t;
             }
-        }
-        bg = upscale2x(bg, int(w), int(h));
-        if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(w) * 2, int(h) * 2)) {
-            SDL_UpdateTexture(t, nullptr, bg.data(), int(w) * 2 * 4);
-            SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-            g_art.bg = t;
         }
     }
     // The logo: the green "GHOST SQUAD" in the lower part of the title's logo sheet (a red blurred copy sits above it).
@@ -261,7 +229,7 @@ void draw_background(SDL_Renderer* ren) {
     const SDL_FRect dst{(float(ow) - side) / 2, (float(oh) - side) / 2, side, side};
     SDL_RenderTexture(ren, g_art.bg, nullptr, &dst);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(ren, 4, 10, 5, 135);  // (light: the emblem stays visible)
+    SDL_SetRenderDrawColor(ren, 4, 10, 5, 150);  // (the photos stay visible)
     SDL_RenderFillRect(ren, nullptr);
     // The bottom strip (PLAY / Quit and the settings line) darker, fading in, so its small text stays readable.
     const float y0 = float(oh) * 0.80f, y1 = float(oh) * 0.90f;
