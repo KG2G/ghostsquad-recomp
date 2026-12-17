@@ -3681,7 +3681,7 @@ void configure() {
             g_scale = n >= 1 && n <= 8 ? n : 1;
         }
     }
-    g_wide_hud = !(std::getenv("VC3_WIDE_HUD") && !std::strcmp(std::getenv("VC3_WIDE_HUD"), "0"));
+    g_wide_hud = std::getenv("VC3_WIDE_HUD") && !std::strcmp(std::getenv("VC3_WIDE_HUD"), "1");  // (VC3's HUD rules: off for Ghost Squad)
     g_haze = std::getenv("VC3_HAZE") && !std::strcmp(std::getenv("VC3_HAZE"), "1");
 }
 bool shared() { return g_shared; }
