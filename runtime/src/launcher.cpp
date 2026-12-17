@@ -211,6 +211,14 @@ void load_art(SDL_Renderer* ren) {
     // The background: the G.H.O.S.T. emblem on brushed steel (the attract mode's).
     std::vector<uint8_t> bg = xpr_texture("work/fs/media/spr_advertise.xts", 1, 0x0C, w, h);
     if (!bg.empty() && w == 512 && h == 512) {
+        // (the emblem is faint in the steel: more contrast and color, so it shows behind the settings)
+        for (size_t i = 0; i + 3 < bg.size(); i += 4) {
+            const float l = 0.299f * bg[i] + 0.587f * bg[i + 1] + 0.114f * bg[i + 2];
+            for (int c = 0; c < 3; ++c) {
+                const float v = l + (float(bg[i + c]) - l) * 1.8f;  // saturation
+                bg[i + c] = uint8_t(std::clamp((v - 128.0f) * 1.35f + 128.0f, 0.0f, 255.0f));  // contrast
+            }
+        }
         bg = upscale2x(bg, int(w), int(h));
         if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(w) * 2, int(h) * 2)) {
             SDL_UpdateTexture(t, nullptr, bg.data(), int(w) * 2 * 4);
