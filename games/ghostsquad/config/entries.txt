@@ -1,0 +1,17 @@
+# Extra function entry points for vsg.xbe that static analysis misses.
+# One hex address per line; '#' starts a comment. Add addresses reported by
+#   [dispatch] call to unknown guest address XXXXXXXX
+# and re-run the recompiler (see README).
+0x002047b0  # XPP (indirect call from 0x1fe42a)
+0x001ff6ce  # XPP driver table (data at the start of the XPP section)
+0x001ff720  # XPP driver table (data at the start of the XPP section)
+0x00200133  # XPP driver table (data at the start of the XPP section)
+0x001ffb14  # XPP driver table (data at the start of the XPP section)
+0x001feafa  # XPP driver table (data at the start of the XPP section)
+0x00202a97  # XPP driver table (data at the start of the XPP section)
+0x00202480  # XPP driver table (data at the start of the XPP section)
+0x00204a00  # XPP driver table (data at the start of the XPP section)
+0x00207250  # XPP driver table (data at the start of the XPP section)
+0x00208430  # XPP driver table (data at the start of the XPP section)
+0x00208460  # XPP driver table (data at the start of the XPP section)
+0x002089b0  # XPP driver table (data at the start of the XPP section)
