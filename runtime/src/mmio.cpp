@@ -337,3 +337,22 @@ void port_out(Cpu&, u32 port, u32 value, unsigned size) {
 }
 
 }  // namespace vc3
+
+// (vc3/helpers.h) A block copy outside guest RAM: what the guest had, for the crash report that follows
+// (the copy runs in the C library, where the fault handler only sees "rep movsb in ?").
+namespace vc3 {
+void bad_block_copy(Cpu& c, u32 n) {
+    static std::atomic<int> times{0};
+    if (times++ >= 3) return;
+    std::fprintf(stderr, "[mmio] block copy outside guest RAM: from %08x to %08x, %u bytes; eax %08x ebx %08x edx %08x ebp %08x esp %08x\n",
+                 c.esi, c.edi, n, c.eax, c.ebx, c.edx, c.ebp, c.esp);
+    std::fprintf(stderr, "[mmio]   guest stack:");
+    for (int i = 0; i < 24; ++i) {
+        const u32 a = c.esp + u32(i) * 4;
+        if (!ram_range(a, 4)) break;
+        std::fprintf(stderr, " %08x", rd<u32>(a));
+    }
+    std::fprintf(stderr, "\n");
+    std::fflush(stderr);
+}
+}  // namespace vc3
