@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <cctype>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -159,41 +160,21 @@ std::vector<uint8_t> xpr_texture(const char* path, int want, uint32_t want_cf, u
 void load_art(SDL_Renderer* ren) {
     g_art.tried = true;
     uint32_t w = 0, h = 0;
-    // The background: a collage of the game's action stills (the ending's photos: 10 in spr_ending.xts texture 3,
-    // 3 more in texture 0, 256x256 each), in staggered rows on a dark ground.
+    // The background: one of the three mission briefings (a map on a desk with a pistol and photos; spr_game_mission*.xts),
+    // picked at random each start.
     {
-        struct Src { std::vector<uint8_t> px; int x, y; };
-        std::vector<Src> photos;
-        std::vector<uint8_t> e3 = xpr_texture("work/fs/media/spr_ending.xts", 3, 0x0C, w, h);
-        if (!e3.empty() && w == 1024 && h == 1024)
-            for (int i = 0; i < 10; ++i) photos.push_back({e3, (i % 4) * 256 + 6, (i / 4) * 256 + 6});
-        std::vector<uint8_t> e0 = xpr_texture("work/fs/media/spr_ending.xts", 0, 0x0C, w, h);
-        if (!e0.empty() && w == 1024 && h == 1024)
-            for (int y : {0, 258, 516}) photos.push_back({e0, 654, y + 6});
-        constexpr int kSide = 1536, kPitch = 256, kPhoto = 244;  // (photos cropped to their middle 244x244)
-        if (photos.size() >= 8) {
-            std::vector<uint8_t> bg(size_t(kSide) * kSide * 4);
-            for (size_t i = 0; i < bg.size(); i += 4) bg[i] = 8, bg[i + 1] = 12, bg[i + 2] = 9, bg[i + 3] = 255;
-            const int n = int(photos.size());
-            for (int r = 0; r < kSide / kPitch; ++r)
-                for (int c = -1; c <= kSide / kPitch; ++c) {
-                    const Src& ph = photos[size_t(((r * 7 + c) % n + n) % n)];
-                    const int x0 = c * kPitch + (r % 2) * (kPitch / 2) + (kPitch - kPhoto) / 2, y0 = r * kPitch + (kPitch - kPhoto) / 2;
-                    for (int y = 0; y < kPhoto; ++y)
-                        for (int x = 0; x < kPhoto; ++x) {
-                            const int dx = x0 + x, dy = y0 + y;
-                            if (dx < 0 || dx >= kSide || dy >= kSide) continue;
-                            std::memcpy(&bg[(size_t(dy) * kSide + size_t(dx)) * 4],
-                                        &ph.px[(size_t(ph.y + y) * 1024 + size_t(ph.x + x)) * 4], 3);
-                        }
-                }
-            if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kSide, kSide)) {
-                SDL_UpdateTexture(t, nullptr, bg.data(), kSide * 4);
+        static const struct { const char* file; int tex; } kBriefings[] = {
+            {"work/fs/media/spr_game_mission1.xts", 2}, {"work/fs/media/spr_game_mission2.xts", 0},
+            {"work/fs/media/spr_game_mission3.xts", 0}};
+        const auto& b = kBriefings[SDL_GetTicksNS() % std::size(kBriefings)];
+        std::vector<uint8_t> bg = xpr_texture(b.file, b.tex, 0x0C, w, h);
+        if (!bg.empty() && w == 512 && h == 512)
+            if (SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, int(w), int(h))) {
+                SDL_UpdateTexture(t, nullptr, bg.data(), int(w) * 4);
                 SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
                 SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
                 g_art.bg = t;
             }
-        }
     }
     // The logo: the green "GHOST SQUAD" in the lower part of the title's logo sheet (a red blurred copy sits above it).
     std::vector<uint8_t> lg = xpr_texture("work/fs/media/spr_title.xts", 6, 0x0F, w, h);
@@ -229,7 +210,7 @@ void draw_background(SDL_Renderer* ren) {
     const SDL_FRect dst{(float(ow) - side) / 2, (float(oh) - side) / 2, side, side};
     SDL_RenderTexture(ren, g_art.bg, nullptr, &dst);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(ren, 4, 10, 5, 150);  // (the photos stay visible)
+    SDL_SetRenderDrawColor(ren, 4, 8, 5, 175);  // (dark enough for the settings over the bright map)
     SDL_RenderFillRect(ren, nullptr);
     // The bottom strip (PLAY / Quit and the settings line) darker, fading in, so its small text stays readable.
     const float y0 = float(oh) * 0.80f, y1 = float(oh) * 0.90f;
