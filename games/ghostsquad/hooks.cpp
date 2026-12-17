@@ -157,6 +157,11 @@ void game_outputs() {
         o::set(id(o::P1_Ammo), mag);
         o::set(id(o::P1_Clip), mag > 0);
         o::set(id(o::P1_Life), life);
+        // A button that is both Trigger and Start is only the trigger while the player plays (state 2, the costume /
+        // weapon entry included: Start there starts with the defaults) or after a game over (16: Start ends the name
+        // entry at once). Joining and continuing (0, 8) keep it.
+        const int st = player_state(p);
+        io::input::set_shared_start_blocked(p, st == 2 || st == 16);
         // Turbo fire (cheat_turbo) for the weapons that fire a set number of shots per pull (parameters +0x54: 1
         // handguns / shotguns, 3 bursts; 4 = automatic, fires while held).
         const int per_pull = w ? rd<int32_t>(rd<uint32_t>(w) + 0x54) : 0;

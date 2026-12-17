@@ -54,6 +54,9 @@ void rumble(int p, float low, float high, int ms);
 // -1 = not playing) and whether it's empty (any thread). update_triggers() sends the matching trigger effect to the
 // player's gamepad when it's a DualSense, every main-loop pass; off = none (paused, quitting).
 void trigger_weapon(int p, int type, bool empty);
+// A button bound to both Trigger and Start counts only as the trigger for player p while this is set (any thread;
+// hooks.cpp: on screens where Start would skip what the trigger is choosing, e.g. the costume / weapon entry).
+void set_shared_start_blocked(int p, bool blocked);
 void update_triggers(bool off);
 
 // Player p's aim (game pixels) and whether they have a working aim device (crosshair).
