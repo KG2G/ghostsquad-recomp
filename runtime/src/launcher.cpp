@@ -26,6 +26,7 @@
 
 #include "install.h"
 #include "updater.h"
+#include "io/cards.h"
 #include "io/input.h"
 #include "settings.h"
 #include "theme.h"
@@ -582,6 +583,42 @@ std::string g_picked[5];  // set by the file dialog callbacks (any thread): zip,
 void SDLCALL on_pick(void* which, const char* const* list, int);
 
 // The crosshair image rows of the Display section (a file per player; empty: the built-in crosshair).
+// Under IC cards: each player's card (io/cards.h), None, the cards in the cards folder, or New card.
+void card_rows(float label_w) {
+    const auto cards = io::cards::list();
+    for (int p = 0; p < 2; ++p) {
+        const char* key = p == 0 ? "card_p1" : "card_p2";
+        const std::string cur = settings::get(key);
+        ImGui::PushID(2000 + p);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(p == 0 ? "Card (player 1)" : "Card (player 2)");
+        ImGui::SameLine(label_w);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::BeginDisabled(settings::overridden(key));
+        if (ImGui::BeginCombo("##card", io::cards::label(cur).c_str())) {
+            auto item = [&](const std::string& value, const std::string& text) {
+                const bool sel = cur == value;
+                if (ImGui::Selectable(text.c_str(), sel)) settings::set(key, value);
+                if (sel) ImGui::SetItemDefaultFocus();
+            };
+            item("", io::cards::label(""));
+            for (const auto& c : cards) {
+                // (a card in the other player's reader can't be in this one too)
+                if (c.file == settings::get(p == 0 ? "card_p2" : "card_p1")) continue;
+                item(c.file, c.label);
+            }
+            item("new", io::cards::label("new"));
+            ImGui::EndCombo();
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
+            tooltip("The card in this player's reader. New card: a blank card, made when the game first looks for it "
+                    "(the game then asks for the player's name); after that it's in this list. The cards are files in "
+                    "the data folder's work/cards folder.");
+        ImGui::PopID();
+    }
+}
+
 void crosshair_image_rows(SDL_Window* win, float label_w) {
     static const SDL_DialogFileFilter kImages[] = {{"Images", "png;bmp;tga;jpg;jpeg;gif"}, {"All files", "*"}};
     for (int p = 0; p < 2; ++p) {
@@ -1623,6 +1660,7 @@ bool run() {
                     ImGui::PopID();
                 }
             }
+            if (!std::strcmp(o.key, "ic_cards") && cur == "1") card_rows(label_w);  // (each player's card)
             if (!std::strcmp(o.key, "crosshair_size") && settings::get("crosshair_style") == "custom")
                 crosshair_image_rows(win, label_w);  // (only for the Custom style)
             if (!std::strcmp(o.key, "shader_cache") && cur == "0") {

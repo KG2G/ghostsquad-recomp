@@ -138,6 +138,14 @@ const std::vector<Option> kOptions = {
     {"region", "VC3_REGION", "Game", "Language",
      "The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
+    {"ic_cards", "VC3_IC_CARDS", "Game", "IC cards",
+     "The cabinet's card readers: a card keeps a player's name, rank and progress from game to game. Choose each "
+     "player's card below; \"New card\" makes one the next time that player starts.",
+     {{"0", "Off"}, {"1", "On"}}, "0"},
+    // Each player's card (io/cards.h): "" none, "new" a new card, else a card's file name in the cards folder. Edited by
+    // the launcher's own rows under IC cards.
+    {"card_p1", "VC3_CARD_P1", "Game", "", "", {}, ""},
+    {"card_p2", "VC3_CARD_P2", "Game", "", "", {}, ""},
     {"cheat_ammo", "VC3_CHEAT_AMMO", "Cheats", "Infinite ammo",
      "The magazine never runs out (no reloading needed).", {{"0", "Off"}, {"1", "On"}}, "0"},
     {"cheat_lives", "VC3_CHEAT_LIVES", "Cheats", "Infinite life",
