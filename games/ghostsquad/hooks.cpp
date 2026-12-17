@@ -1,5 +1,6 @@
 // Ghost Squad: hooks into lifted guest functions (config/hooks.txt) and per-vblank game patches.
 // No game-specific patches yet; only the generic developer tools (RAM poke / watch / dump).
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -103,8 +104,45 @@ void per_vblank() {
         }
 }
 
+// The game's debug print (printf-like, compiled out in the arcade build): VC3_GAME_PRINT=1 logs its messages.
+void game_print(Cpu& c) {
+    static const bool on = std::getenv("VC3_GAME_PRINT") != nullptr;
+    if (!on) return;
+    const u32 fmt = rd<u32>(c.esp + 4);
+    u32 arg = c.esp + 8;
+    std::string out;
+    auto cstr = [](u32 a) {
+        std::string r;
+        for (int i = 0; a && i < 512; ++i) { const char ch = char(rd<u8>(a + u32(i))); if (!ch) break; r += ch; }
+        return r;
+    };
+    const std::string f = cstr(fmt);
+    for (size_t i = 0; i < f.size(); ++i) {
+        if (f[i] != '%') { out += f[i]; continue; }
+        size_t j = i + 1;
+        while (j < f.size() && std::strchr("-+ #0123456789.lhI", f[j])) ++j;
+        if (j >= f.size()) break;
+        std::string spec = f.substr(i, j - i + 1);
+        char buf[600];
+        const char t = f[j];
+        if (t == '%') out += '%';
+        else if (t == 's') { std::snprintf(buf, sizeof buf, "%s", cstr(rd<u32>(arg)).c_str()); out += buf; arg += 4; }
+        else if (t == 'f' || t == 'g' || t == 'e') { std::snprintf(buf, sizeof buf, "%f", rd<double>(arg)); out += buf; arg += 8; }
+        else if (t == 'c') { out += char(rd<u32>(arg)); arg += 4; }
+        else {
+            for (char& ch : spec) if (ch == 'l' || ch == 'h' || ch == 'I') ch = ' ';
+            spec.erase(std::remove(spec.begin(), spec.end(), ' '), spec.end());
+            std::snprintf(buf, sizeof buf, spec.c_str(), rd<u32>(arg)); out += buf; arg += 4;
+        }
+        i = j;
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    std::fprintf(stderr, "[game] %s\n", out.c_str());
+}
+
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
+        case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x000e98b7:
             // XAPI start-up (XDK 5788): patches kernel code by kernel version and, without a debug monitor,
             // narrows the GDT code segment to the kernel's INIT section, found through the kernel image's PE
