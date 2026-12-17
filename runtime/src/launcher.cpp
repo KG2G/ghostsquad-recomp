@@ -263,6 +263,13 @@ void draw_background(SDL_Renderer* ren) {
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(ren, 4, 10, 5, 135);  // (light: the emblem stays visible)
     SDL_RenderFillRect(ren, nullptr);
+    // The bottom strip (PLAY / Quit and the settings line) darker, fading in, so its small text stays readable.
+    const float y0 = float(oh) * 0.80f, y1 = float(oh) * 0.90f;
+    const SDL_FColor clear{0.01f, 0.03f, 0.02f, 0.0f}, dark{0.01f, 0.03f, 0.02f, 0.82f};
+    const SDL_Vertex v[8] = {{{0, y0}, clear, {}}, {{float(ow), y0}, clear, {}}, {{0, y1}, dark, {}}, {{float(ow), y1}, dark, {}},
+                             {{0, float(oh)}, dark, {}}, {{float(ow), float(oh)}, dark, {}}};
+    const int idx[12] = {0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4};
+    SDL_RenderGeometry(ren, nullptr, v, 6, idx, 12);
 }
 
 // ---------------------------------------------------------------- controls page
