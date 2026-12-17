@@ -1,4 +1,6 @@
+#include <cerrno>
 #include "baseboard.h"
+#include "platform.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -81,7 +83,11 @@ void save_file(const char* path, const std::vector<uint8_t>& data) {
     // file so a crash mid-write can't leave a half-written backup.
     const std::string tmp = std::string(path) + ".tmp";
     std::FILE* f = std::fopen(tmp.c_str(), "wb");
-    if (!f) { std::fprintf(stderr, "[baseboard] can't write %s\n", tmp.c_str()); return; }
+    if (!f) {
+        std::fprintf(stderr, "[baseboard] can't write %s: %s (%d open files)\n", tmp.c_str(), std::strerror(errno),
+                     platform::open_file_count());
+        return;
+    }
     const bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
     if (std::fclose(f) != 0 || !ok) { std::fprintf(stderr, "[baseboard] can't write %s\n", tmp.c_str()); return; }
     std::error_code ec;

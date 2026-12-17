@@ -3,6 +3,7 @@
 // Object paths ("\??\D:\media\x.bin", "\Device\Harddisk0\Partition1\vc3.xbe")
 // are resolved through a symbolic-link table to a device, and devices map to
 // host directories. Lookups are case-insensitive like FATX.
+#include <list>
 #include <chrono>
 #include <dirent.h>
 #include <fcntl.h>
@@ -264,16 +265,76 @@ bool to_host(const std::string& path, fs::path& out) {
     return true;
 }
 
+// Read-only files (the game media) don't keep a host descriptor for as long as the guest keeps its handle:
+// Ghost Squad opens ~1400 media files at start and keeps every handle, past the 1024 open files desktop
+// programs usually get (files then failed to open, and the game crashed reading 0xDEADBEFC). Their
+// descriptors come from a small pool instead, opened again when needed (never closed while in use).
+struct File;
+namespace fdpool {
+std::mutex g_m;
+std::list<File*> g_lru;  // pooled files holding a descriptor, most recent first
+constexpr size_t kMax = 128;
+int acquire(File* f);
+void release(File* f);
+void forget(File* f);
+}  // namespace fdpool
+
 struct File : HostObject {
     int fd = -1;
     bool is_dir = false;
+    bool pooled = false;  // read-only: fd from fdpool (use acquire / release around it)
+    int users = 0;        // (fdpool) reads in progress
     const Device* raw_device = nullptr;  // non-null: raw volume handle
     u64 pos = 0;
     fs::path host;
     std::vector<std::string> dir_entries;  // for NtQueryDirectoryFile
     size_t dir_index = 0;
-    ~File() override { if (fd >= 0) ::close(fd); }
+    ~File() override {
+        if (pooled) fdpool::forget(this);
+        else if (fd >= 0) ::close(fd);
+    }
 };
+
+namespace fdpool {
+int acquire(File* f) {
+    std::lock_guard lk(g_m);
+    if (f->fd >= 0) {
+        g_lru.remove(f);
+        g_lru.push_front(f);
+        ++f->users;
+        return f->fd;
+    }
+    auto evict = [&] {
+        for (auto it = g_lru.rbegin(); it != g_lru.rend(); ++it)
+            if ((*it)->users == 0) {
+                ::close((*it)->fd);
+                (*it)->fd = -1;
+                g_lru.erase(std::next(it).base());
+                return true;
+            }
+        return false;
+    };
+    while (g_lru.size() >= kMax && evict()) {}
+    f->fd = ::open(f->host.string().c_str(), O_RDONLY | VC3_OBIN);
+    if (f->fd < 0 && evict()) f->fd = ::open(f->host.string().c_str(), O_RDONLY | VC3_OBIN);  // (out of descriptors)
+    if (f->fd < 0) return -1;
+    g_lru.push_front(f);
+    ++f->users;
+    return f->fd;
+}
+void release(File* f) {
+    std::lock_guard lk(g_m);
+    --f->users;
+}
+void forget(File* f) {
+    std::lock_guard lk(g_m);
+    if (f->fd >= 0) {
+        g_lru.remove(f);
+        ::close(f->fd);
+        f->fd = -1;
+    }
+}
+}  // namespace fdpool
 
 std::shared_ptr<File> get_file(u32 h) { return std::dynamic_pointer_cast<File>(handle_host(h)); }
 
@@ -394,7 +455,17 @@ u32 open_common(u32 phandle, u32 oa, u32 iosb, u32 disposition, u32 options, boo
         if (exists && (disposition == 0 || disposition == 4 || disposition == 5)) { flags |= O_TRUNC; info = 3; }
         f->fd = ::open(host.string().c_str(), flags | VC3_OBIN);
         if (f->fd < 0 && write_access) f->fd = ::open(host.string().c_str(), O_RDONLY | VC3_OBIN);  // read-only game media
-        if (f->fd < 0) { write_iosb(iosb, STATUS_ACCESS_DENIED, 0); return STATUS_ACCESS_DENIED; }
+        if (f->fd < 0) {
+            // (out of descriptors: let the pool give one back and try once more)
+            const int fd = fdpool::acquire(f.get());
+            if (fd < 0) { write_iosb(iosb, STATUS_ACCESS_DENIED, 0); return STATUS_ACCESS_DENIED; }
+            f->pooled = true;
+            fdpool::release(f.get());
+        } else if (!(flags & (O_RDWR | O_WRONLY))) {
+            ::close(f->fd);  // read-only: into the pool (opened again at the first read)
+            f->fd = -1;
+            f->pooled = true;
+        }
     }
     const u32 body = alloc_object(0x40, data_export_addr("IoFileObjectType"));
     wr<u32>(phandle, create_handle(body, f));
@@ -439,8 +510,13 @@ KEXPORT(NtReadFile) {
     static const bool unlock = !(std::getenv("VC3_IO_UNLOCK") && !std::strcmp(std::getenv("VC3_IO_UNLOCK"), "0"));
     ssize_t n;
     auto do_read = [&] {
-        return (f->raw_device && f->raw_device->rd) ? ssize_t(f->raw_device->rd(off, host_ptr(a[5]), a[6]))
-                                                    : pread(f->fd, host_ptr(a[5]), a[6], int64_t(off));
+        if (f->raw_device && f->raw_device->rd) return ssize_t(f->raw_device->rd(off, host_ptr(a[5]), a[6]));
+        if (!f->pooled) return ssize_t(pread(f->fd, host_ptr(a[5]), a[6], int64_t(off)));
+        const int fd = fdpool::acquire(f.get());
+        if (fd < 0) return ssize_t(-1);
+        const ssize_t got = pread(fd, host_ptr(a[5]), a[6], int64_t(off));
+        fdpool::release(f.get());
+        return got;
     };
     if (unlock && a[6] >= 32768) {
         sched::Unlocked unlocked;
@@ -478,7 +554,7 @@ KEXPORT(NtQueryInformationFile) {
     auto f = get_file(a[0]);
     if (!f) return STATUS_INVALID_HANDLE;
     struct stat st{};
-    if (f->fd >= 0) ::fstat(f->fd, &st); else ::stat(f->host.string().c_str(), &st);
+    if (f->fd >= 0 && !f->pooled) ::fstat(f->fd, &st); else ::stat(f->host.string().c_str(), &st);
     if (f->raw_device && f->raw_device->rd) st.st_size = decltype(st.st_size)(f->raw_device->size);  // (no file behind it)
     const u32 out = a[2];
     u32 len = 0;

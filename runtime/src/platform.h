@@ -76,4 +76,6 @@ void unset_env(const char* name);
 // The process's memory in use (resident set / working set), MB; 0 if unknown (for the log).
 double memory_mb();
 
+// Open files of this process (Linux; -1 elsewhere).
+int open_file_count();
 }  // namespace vc3::platform

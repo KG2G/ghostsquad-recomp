@@ -14,6 +14,7 @@
 #include "game_state.h"
 #include "kernel/ps.h"
 #include "scheduler.h"
+#include "platform.h"
 
 namespace vc3 {
 
@@ -40,6 +41,16 @@ std::vector<uint32_t> hex_list(const char* env) {
 void per_vblank() {
     const unsigned long vb = g_vblanks.fetch_add(1, std::memory_order_relaxed) + 1;
     game::progress_tick(vb);
+    // Open files: a line each time a new hundred is passed (a leak shows as a climbing count; at the system's limit,
+    // often 1024 for desktop apps, files fail to open and the game crashes).
+    if (vb % 60 == 0) {
+        static int logged = 0;
+        const int n = platform::open_file_count();
+        if (n / 100 > logged / 100) {
+            std::fprintf(stderr, "[files] %lu: %d open files\n", vb, n);
+            logged = n;
+        }
+    }
     // VC3_DUMP_THREADS=V,V,... (testing): at those vblanks, log what every guest thread is doing.
     if (static const char* dt = std::getenv("VC3_DUMP_THREADS"); dt)
         for (const char* p = dt; *p;) {
