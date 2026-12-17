@@ -19,6 +19,7 @@
 #include "scheduler.h"
 #include "platform.h"
 #include "io/input.h"
+#include "io/jvs.h"
 #include "io/outputs.h"
 
 namespace vc3 {
@@ -33,7 +34,7 @@ std::atomic<unsigned long> g_vblanks{0};  // per_vblank calls (for logs)
 // +0xF4 the player object: +0xB8 life now, +0xC0 maximum.
 // Weapons: task 3's data (task list from 0x451030: id at +0 and +4, data at +0x10, next at +0x38) + p*0x31C + 0x18:
 // +0x20 the weapon in hand, +0x24 the weapons (0x24 each): +0 its parameters (table 0x244000, 0x64 each; +4 the
-// magazine size), +0x0C rounds in the magazine.
+// magazine size, +0x54 shots per trigger pull: 4 automatic), +0x0C rounds in the magazine.
 // fn_0009c9a0(p, damage): a hit (life -= damage, damage taken += damage).
 namespace {
 constexpr uint32_t kPlayers = 0x465A20, kPlayerStride = 0x1AC;
@@ -155,6 +156,10 @@ void game_outputs() {
         o::set(id(o::P1_Ammo), mag);
         o::set(id(o::P1_Clip), mag > 0);
         o::set(id(o::P1_Life), life);
+        // Turbo fire (cheat_turbo) for the weapons that fire a set number of shots per pull (parameters +0x54: 1
+        // handguns / shotguns, 3 bursts; 4 = automatic, fires while held).
+        const int per_pull = w ? rd<int32_t>(rd<uint32_t>(w) + 0x54) : 0;
+        io::set_single_shot_weapon(p, per_pull >= 1 && per_pull <= 3);
         if (trace && shot) std::fprintf(stderr, "[outputs] P%d shot (%d left)\n", p + 1, mag);
         if (trace && hit) std::fprintf(stderr, "[outputs] P%d hit (life %d)\n", p + 1, life);
     }
