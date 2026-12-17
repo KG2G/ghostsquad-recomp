@@ -844,6 +844,7 @@ RawState* open_raw(const std::string& name) {
 }
 
 // ---------------------------------------------------------------- bindings
+std::atomic<bool> g_shared_start_blocked[2] = {false, false};
 struct Input {
     enum Kind { kKey, kMouse, kPad } kind;
     int code;  // SDL keycode, mouse button bit, SDL gamepad button (or 100/101 = left/right trigger)
@@ -1281,6 +1282,10 @@ std::atomic<uint64_t> g_rumble_req[2];
 std::atomic<bool> g_rumble_on[2];  // each player's setting, copied by update() (the game thread only reads this)
 }  // namespace
 
+void set_shared_start_blocked(int p, bool blocked) {
+    if (p >= 0 && p < 2) g_shared_start_blocked[p].store(blocked, std::memory_order_relaxed);
+}
+
 void rumble(int p, float low, float high, int ms) {
     if (p < 0 || p > 1 || !g_rumble_on[p].load(std::memory_order_relaxed)) return;
     const auto u16v = [](float v) { return uint64_t(std::clamp(v, 0.0f, 1.0f) * 65535.0f); };
@@ -1631,6 +1636,18 @@ void update() {
                 st[a] = st[a] || held(p, in);
                 if (in.kind == Input::kMouse && p.raw && in.code < 32) pr[a] += raw_presses[i][in.code];
             }
+        }
+        // A button that is both Trigger and Start (a gun or mouse set up so a click starts the game) is only the trigger
+        // where the game says so (set_shared_start_blocked): Start comes from the other Start bindings alone then.
+        if (g_shared_start_blocked[i].load(std::memory_order_relaxed)) {
+            bool shared = false, other = false;
+            for (const Input& in : p.bind[4]) {
+                bool is_trigger = false;
+                for (const Input& t : p.bind[0]) is_trigger = is_trigger || (t.kind == in.kind && t.code == in.code);
+                if (is_trigger) shared = shared || held(p, in) || st[0] || pr[0] > 0;
+                else other = other || held(p, in);
+            }
+            if (shared) st[4] = other, pr[4] = other ? pr[4] : 0;
         }
         if (p.aim == "none")  // (Aiming device None: the player is off, buttons too)
             for (int a = 0; a < kButtons; ++a) st[a] = false, pr[a] = 0;
