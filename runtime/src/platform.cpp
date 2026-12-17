@@ -284,6 +284,13 @@ void set_args(int argc, char** argv) {
 #endif
 }
 std::vector<std::string> args() { return g_args; }
+int open_file_count() {
+#ifdef _WIN32
+    return -1;
+#else
+    return int(open_fds().size()) + 3;
+#endif
+}
 
 void relaunch(bool test_mode, bool launcher) {
     if (test_mode) set_env("VC3_TEST_MODE", "1");
