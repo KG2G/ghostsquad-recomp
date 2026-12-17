@@ -790,7 +790,7 @@ void game_files_page(SDL_Window* win, float label_w) {
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             tooltip("Where everything goes: the game files (about 500 MB, with saves and shader caches),\n"
-                              "settings.ini and vc3.log. A folder of your own keeps it all together (portable);\n"
+                              "settings.ini and ghostsquad.log. A folder of your own keeps it all together (portable);\n"
                               "Default is the per-user data folder. After changing it, press INSTALL (or move the\n"
                               "work folder over).");
         ImGui::SameLine();
@@ -1807,7 +1807,7 @@ bool run() {
         if (!log::folder().empty()) {
             if (ImGui::SmallButton("Open log folder")) SDL_OpenURL(("file://" + log::folder()).c_str());
             if (ImGui::IsItemHovered())
-                tooltip("vc3.log describes your system, settings and any problems (no names or folder paths).\n"
+                tooltip("ghostsquad.log describes your system, settings and any problems (no names or folder paths).\n"
                                   "Attach it when reporting a problem.");
             ImGui::SameLine();
         }

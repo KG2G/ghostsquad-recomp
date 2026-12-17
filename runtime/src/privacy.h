@@ -1,5 +1,5 @@
 #pragma once
-// The log (vc3.log) is for players to attach to bug reports: hardware and settings yes,
+// The log (ghostsquad.log) is for players to attach to bug reports: hardware and settings yes,
 // nothing that identifies the person. scrub() removes the home folder and user name from
 // a line (paths become ~/..., the name <user>); the log sink runs every line through it.
 #include <string>
