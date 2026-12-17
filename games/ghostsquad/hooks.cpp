@@ -18,6 +18,7 @@
 #include "kernel/ps.h"
 #include "scheduler.h"
 #include "platform.h"
+#include "io/cards.h"
 #include "io/input.h"
 #include "io/jvs.h"
 #include "io/outputs.h"
@@ -86,7 +87,7 @@ void apply_game_options() {
     struct Opt { const char* env; uint32_t addr; int lo, hi; };
     static const Opt kOpts[] = {
         {"VC3_DIFFICULTY", 0x447258, 0, 2}, {"VC3_LIFE", 0x447259, 1, 9},
-        {"VC3_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"VC3_REGION", 0x44725C, 0, 1},
+        {"VC3_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"VC3_REGION", 0x44725C, 0, 1}, {"VC3_IC_CARDS", 0x447265, 0, 1},
     };
     static int values[std::size(kOpts)];
     static const bool parsed = [] {
@@ -162,6 +163,12 @@ void game_outputs() {
         // entry at once). Joining and continuing (0, 8) keep it.
         const int st = player_state(p);
         io::input::set_shared_start_blocked(p, st == 2 || st == 16);
+        // IC cards: player p's card slot is open while the game asks for a card (card manager: task 0x22's data + 8 +
+        // p * 0x12A0, flags bit 1; fn_0002c0a0 sets it). The card is in the reader only then (io/cards.h): left in
+        // after the slot closes, the game forgets the card (nothing saved at the end).
+        const uint32_t cm = task_data(0x22);
+        io::cards::set_slot_open(p, ram_addr(cm) && (rd<uint32_t>(cm + 8 + uint32_t(p) * 0x12A0) & 2));
+        if (st == 0 || st == 128) io::cards::end_of_game(p);  // (not playing)
         // Turbo fire (cheat_turbo) for the weapons that fire a set number of shots per pull (parameters +0x54: 1
         // handguns / shotguns, 3 bursts; 4 = automatic, fires while held).
         const int per_pull = w ? rd<int32_t>(rd<uint32_t>(w) + 0x54) : 0;
@@ -306,10 +313,21 @@ void game_print(Cpu& c) {
     std::fprintf(stderr, "[game] %s\n", out.c_str());
 }
 
+// fn_0002bec0(p): the game lets go of player p's card (p 2: both). With a card read (card manager state 1) that's
+// "Remove card" (from 0x31184) or the end after saving (0x30c8c, "take the card with you"): the player takes it out
+// (io/cards.h). Left in, the game would read it again at once.
+void card_forget(Cpu& c) {
+    const int p = int(rd<uint32_t>(c.esp + 4));
+    const uint32_t cm = task_data(0x22);
+    if (p < 0 || p > 1 || !ram_addr(cm)) return;
+    if (rd<uint32_t>(cm + 8 + uint32_t(p) * 0x12A0 + 0x14) == 1) io::cards::take_out(p);
+}
+
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
+        case 0x0002bec0: card_forget(c); return false;
         case 0x0004e5d0: {
             // fn_0004E5D0(fov, aspect, near, far) builds the frustum planes the game culls objects against (called
             // after the projection is set, with aspect 4:3). In widescreen, widen the culling aspect to the displayed

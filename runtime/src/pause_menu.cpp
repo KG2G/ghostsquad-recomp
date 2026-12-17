@@ -19,6 +19,7 @@
 #include "gpu/nv2a.h"
 #include "imgui.h"
 #include "imgui_internal.h"  // (NavMoveRequestTryWrapping)
+#include "io/cards.h"
 #include "io/input.h"
 #include "platform.h"
 #include "io/jvs.h"
@@ -82,7 +83,9 @@ const Category kCategories[] = {
                   "p1_gyro_sensitivity", "p1_mouse_sensitivity", "p1_rumble", "p2_aim", "p2_pad", "p2_pad_mode",
                   "p2_pad_sensitivity", "p2_pad_deadzone", "p2_pad_curve", "p2_gyro", "p2_gyro_sensitivity",
                   "p2_mouse_sensitivity", "p2_rumble"}},
+    {"IC cards", {"card_p1", "card_p2"}},  // (only with the IC cards option on: cards_on())
 };
+bool cards_on() { const char* e = std::getenv("VC3_IC_CARDS"); return e && !std::strcmp(e, "1"); }
 
 void destroy() {
     if (g_ctx) {
@@ -402,6 +405,7 @@ void frame(SDL_Window* win) {
     } else if (g_page == Page::kOptions) {
         if (g_focus_first) ImGui::SetKeyboardFocusHere(), ImGui::SetNavCursorVisible(true), g_focus_first = false;
         for (int c = 0; c < int(std::size(kCategories)); ++c) {
+            if (!std::strcmp(kCategories[c].title, "IC cards") && !cards_on()) continue;
             if (g_focus_cat && c == g_cat) ImGui::SetKeyboardFocusHere(), ImGui::SetNavCursorVisible(true), g_focus_cat = false;
             if (ImGui::Button(kCategories[c].title, ImVec2(bw, 0))) {
                 g_page = Page::kCategory;
@@ -501,7 +505,15 @@ void frame(SDL_Window* win) {
             if (!std::strcmp(key, "fullscreen")) cur = gpu::fullscreen_on() ? "1" : "0";  // (F11 may have switched)
             std::vector<std::pair<std::string, std::string>> choices;  // value, label
             for (const auto& c : o->choices) choices.emplace_back(c.value, c.label);
-            if (dev_row && key[3] == 'a') {
+            const bool card_row = !std::strncmp(key, "card_p", 6);
+            if (card_row) {  // (each player's card: None, the cards in the folder, New card; changed live)
+                label = key[6] == '1' ? "Card (player 1)" : "Card (player 2)";
+                choices = {{"", io::cards::label("")}};
+                const std::string other = settings::get(key[6] == '1' ? "card_p2" : "card_p1");
+                for (const auto& c : io::cards::list())
+                    if (c.file != other) choices.emplace_back(c.file, c.label);
+                choices.emplace_back("new", io::cards::label("new"));
+            } else if (dev_row && key[3] == 'a') {
                 // The simple devices; a separate mouse / light gun / Wiimote / joystick only the one the player started with.
                 label = "Aiming device";
                 choices = {{"mouse", "System mouse"}, {"pad_left", "Gamepad (left stick)"}, {"pad", "Gamepad (right stick)"},
@@ -540,6 +552,7 @@ void frame(SDL_Window* win) {
                         settings::set(key, c.first);
                         if (g_saving) settings::save();
                         apply(key, c.first);
+                        if (card_row) io::cards::select(key[6] - '1', c.first);
                         if (dev_row) {
                             const std::string pre(key, 3);
                             io::input::set_aim(key[1] - '1', settings::get((pre + "aim").c_str()),

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "io/cards.h"
 #include "io/jvs.h"
 #include "io/outputs.h"
 #include "log.h"
@@ -99,6 +100,12 @@ void save_file(const char* path, const std::vector<uint8_t>& data) {
     if (ec) std::fprintf(stderr, "[baseboard] can't replace %s: %s\n", path, ec.message().c_str());
 }
 
+// IC cards (the game's CARD setting, VC3_IC_CARDS): without it no card is ever "in" a reader.
+bool cards_on() {
+    static const bool on = [] { const char* e = std::getenv("VC3_IC_CARDS"); return e && !std::strcmp(e, "1"); }();
+    return on;
+}
+
 // ------------------------------------------------------------------ JVS I/O board
 // Sega 837-13551. message() takes a packet body (commands, no sync/len/sum) and
 // produces the raw reply in MAME's jvs_host format: {0x00, len, status, reports...}.
@@ -179,6 +186,7 @@ private:
                         // (The weapon cheat can take the button over: hooks.cpp, weapon_cheat.)
                         if (g.change && !change_taken(p)) v |= 0x0080;
                         if (g.pedal) v |= 0x0040;
+                        if (cards_on() && cards::in_reader(p)) v |= 0x0020;  // the card reader's sensor: a card is in
                     }
                     for (int b = 0; b < s[2]; ++b) r.push_back(uint8_t(v >> (8 * (1 - b))));
                 }
@@ -431,7 +439,119 @@ private:
     }
 };
 
+// ------------------------------------------------------------------ IC card readers
+// Ghost Squad's card reader/writers, one per player on the AN2131SC's serial ports (player 1: port 1, player 2: port 0).
+// The game asks only when the reader's card sensor (a JVS switch: Jvs13551) says a card is in: then REQ, COL (the
+// card's serial), SEL, RED blocks 0-2 and 4-80; a save: REQ, COL (the same serial), SEL, WRT blocks 8-80.
+// Frames both ways: command (BE16), payload length (BE16), payload, XOR of all the bytes before. A reply's command is
+// the request's | 0x1000 and its payload starts with a status (BE16, 0 = done). The cards: io/cards.h.
+class CardReader {
+public:
+    explicit CardReader(int player) : player_(player) {}
+
+    void receive(const uint8_t* b, size_t n) {
+        in_.insert(in_.end(), b, b + n);
+        while (in_.size() >= 5) {
+            const size_t len = size_t(in_[2]) << 8 | in_[3];
+            if (len > 0x100) { in_.clear(); return; }  // (not in step: start again with the next frame)
+            if (in_.size() < len + 5) return;
+            uint8_t x = 0;
+            for (size_t i = 0; i < len + 4; ++i) x ^= in_[i];
+            const uint16_t cmd = uint16_t(in_[0] << 8 | in_[1]);
+            const std::vector<uint8_t> payload(in_.begin() + 4, in_.begin() + long(len) + 4);
+            const bool ok = x == in_[len + 4];
+            in_.erase(in_.begin(), in_.begin() + long(len) + 5);
+            if (ok) command(cmd, payload);
+            else if (trace()) std::fprintf(stderr, "[card] P%d: bad checksum, command %04x\n", player_ + 1, cmd);
+        }
+    }
+    // Reply bytes waiting for the game (up to max), removed.
+    std::vector<uint8_t> take(size_t max) {
+        const size_t n = std::min(max, out_.size());
+        std::vector<uint8_t> v(out_.begin(), out_.begin() + long(n));
+        out_.erase(out_.begin(), out_.begin() + long(n));
+        return v;
+    }
+    size_t pending() const { return out_.size(); }
+
+private:
+    int player_;
+    std::vector<uint8_t> in_, out_;
+    bool selected_ = false;
+    static constexpr uint16_t kHandle = 0x0001;
+
+    void reply(uint16_t cmd, uint16_t status, const std::vector<uint8_t>& data = {}) {
+        std::vector<uint8_t> f = {uint8_t((cmd | 0x1000) >> 8), uint8_t(cmd | 0x1000), 0, 0, uint8_t(status >> 8), uint8_t(status)};
+        f.insert(f.end(), data.begin(), data.end());
+        const size_t len = f.size() - 4;
+        f[2] = uint8_t(len >> 8);
+        f[3] = uint8_t(len);
+        uint8_t x = 0;
+        for (uint8_t b : f) x ^= b;
+        f.push_back(x);
+        if (out_.size() < 0x4000) out_.insert(out_.end(), f.begin(), f.end());
+    }
+
+    void command(uint16_t cmd, const std::vector<uint8_t>& p) {
+        if (trace()) {
+            std::fprintf(stderr, "[card] P%d <- %04x:", player_ + 1, cmd);
+            for (uint8_t b : p) std::fprintf(stderr, " %02x", b);
+            std::fprintf(stderr, "\n");
+        }
+        const size_t before = out_.size();
+        switch (cmd) {
+            case 0x20:  // REQ: a card in the reader?
+                selected_ = false;
+                if (cards::present(player_)) reply(cmd, 0x0000);
+                else reply(cmd, kNoCard);
+                break;
+            case 0x21: {  // COL: the card's serial number
+                uint8_t uid[8];
+                if (!cards::present(player_)) { reply(cmd, kNoCard); break; }
+                cards::serial(player_, uid);
+                reply(cmd, 0x0000, std::vector<uint8_t>(uid, uid + 8));
+                break;
+            }
+            case 0x22:  // SEL(serial): a handle for the card
+                if (!cards::present(player_)) { reply(cmd, kNoCard); break; }
+                selected_ = true;
+                reply(cmd, 0x0000, {uint8_t(kHandle >> 8), uint8_t(kHandle)});
+                break;
+            case 0x34: {  // RED(handle, first block, count: BE16 each)
+                if (p.size() < 6) { reply(cmd, kNoCard); break; }
+                const size_t first = size_t(p[2]) << 8 | p[3], count = size_t(p[4]) << 8 | p[5];
+                std::vector<uint8_t> d(count * cards::kBlockSize);
+                if (!selected_ || !cards::read(player_, first, count, d.data())) { reply(cmd, kNoCard); break; }
+                reply(cmd, 0x0000, d);
+                break;
+            }
+            case 0x35: {  // WRT(handle, first block, count: BE16 each, then the data)
+                if (p.size() < 6) { reply(cmd, kNoCard); break; }
+                const size_t first = size_t(p[2]) << 8 | p[3], count = size_t(p[4]) << 8 | p[5];
+                if (!selected_ || p.size() < 6 + count * cards::kBlockSize ||
+                    !cards::write(player_, first, count, &p[6])) { reply(cmd, kNoCard); break; }
+                reply(cmd, 0x0000);
+                break;
+            }
+            case 0x27:  // HAL: done with the card
+                selected_ = false;
+                reply(cmd, 0x0000);
+                break;
+            default:  // (set-up commands: 0x10, 0x11, 0x14, 0x15, 0x16)
+                reply(cmd, 0x0000);
+                break;
+        }
+        if (trace() && out_.size() > before) {
+            std::fprintf(stderr, "[card] P%d ->", player_ + 1);
+            for (size_t i = before; i < out_.size(); ++i) std::fprintf(stderr, " %02x", out_[i]);
+            std::fprintf(stderr, "\n");
+        }
+    }
+    static constexpr uint16_t kNoCard = 0x8001;
+};
+
 // ------------------------------------------------------------------ AN2131SC: serial ports
+// Port 0: send = request 0x22 then EP2 OUT, receive = request 0x1A then EP2 IN; port 1 the same with 0x23 / 0x1B / EP3.
 class An2131sc : public usb::StandardDevice {
 public:
     An2131sc() {
@@ -443,29 +563,31 @@ public:
 
 protected:
     bool vendor_request(const usb::SetupPacket& s) override {
-        if (trace()) std::fprintf(stderr, "[an2131sc] request %02x value=%04x index=%04x len=%u\n", s.bRequest, s.wValue, s.wIndex, s.wLength);
+        if (trace() && s.bRequest != 0x1A && s.bRequest != 0x1B)
+            std::fprintf(stderr, "[an2131sc] request %02x value=%04x index=%04x len=%u\n", s.bRequest, s.wValue, s.wIndex, s.wLength);
         ctl_.resize(s.wLength);
         for (size_t i = 0; i < ctl_.size(); ++i) ctl_[i] = uint8_t(0x50 ^ i);
         auto put = [&](size_t i, uint8_t v) { if (i < ctl_.size()) ctl_[i] = v; };
         put(1, 0); put(2, 0x52); put(3, 0x53); put(4, 0); put(5, 0); put(6, 0x56); put(7, 0x57);
         uint8_t status = 0;
+        std::lock_guard lk(m_);
         switch (s.bRequest) {
             case 0x16:  // read EEPROM via EP1
-                ep1_.data.assign(g_region.begin() + 0x2080 + s.wValue, g_region.begin() + 0x2080 + s.wValue + (s.wIndex & 0xFF));
-                ep1_.pos = 0;
-                ep1_.remain = ep1_.data.size();
+                ep_[1].data.assign(g_region.begin() + 0x2080 + s.wValue, g_region.begin() + 0x2080 + s.wValue + (s.wIndex & 0xFF));
+                ep_[1].pos = 0;
+                ep_[1].remain = ep_[1].data.size();
                 break;
             case 0x17: case 0x1E: status = 0x90; break;
-            case 0x1B: {  // uart1 receive: bytes available via EP3
-                const size_t n = (s.wIndex == 0 || s.wIndex > response_.size()) ? response_.size() : s.wIndex;
-                put(4, uint8_t(n)); put(5, uint8_t(n >> 8));
-                ep3_.data.assign(response_.begin(), response_.begin() + long(n));
-                response_.erase(response_.begin(), response_.begin() + long(n));
-                ep3_.pos = 0;
-                ep3_.remain = s.wIndex;
+            case 0x1A: case 0x1B: {  // port 0 / 1 receive: what's waiting (up to wIndex bytes) via EP2 / EP3
+                const int port = s.bRequest - 0x1A;
+                auto& e = ep_[2 + port];
+                e.data = reader_[port].take(s.wIndex ? s.wIndex : 0x40);
+                e.pos = 0;
+                e.remain = e.data.size();
+                put(4, uint8_t(e.data.size())); put(5, uint8_t(e.data.size() >> 8));
                 break;
             }
-            case 0x1D: case 0x23: case 0x25: case 0x26: case 0x27: case 0x31: break;
+            case 0x1D: case 0x22: case 0x23: case 0x25: case 0x26: case 0x27: case 0x28: case 0x31: break;
             case 0x2E: midi_rs232_ = uint8_t(s.wValue); break;
             case 0x2F: put(4, midi_rs232_); break;
             case 0x30: put(4, (s.wValue & 0xFF) == 0 ? 0 : ((s.wValue & 0xFF) < 128 ? 1 : 0)); put(5, 0); break;
@@ -476,47 +598,27 @@ protected:
     }
 
     int bulk(int ep, usb::Pid pid, uint8_t* buf, int len) override {
-        if (trace() && pid == usb::Pid::Out && len > 0) {
-            std::fprintf(stderr, "[an2131sc] EP%d out:", ep);
-            for (int i = 0; i < len; ++i) std::fprintf(stderr, " %02x", buf[i]);
-            std::fprintf(stderr, "\n");
-        }
-        Endpoint* e = ep == 1 ? &ep1_ : ep == 3 ? &ep3_ : nullptr;
-        if (pid == usb::Pid::In && e) {
-            const int n = std::min<int>(len, int(std::min(e->remain, e->data.size() - e->pos)));
-            if (n > 0) std::memcpy(buf, e->data.data() + e->pos, size_t(n));
-            e->pos += size_t(n);
-            e->remain -= size_t(std::min<int>(n, int(e->remain)));
+        std::lock_guard lk(m_);
+        if (pid == usb::Pid::In && ep >= 1 && ep <= 3) {
+            Endpoint& e = ep_[ep];
+            const int n = std::min<int>(len, int(std::min(e.remain, e.data.size() - e.pos)));
+            if (n > 0) std::memcpy(buf, e.data.data() + e.pos, size_t(n));
+            e.pos += size_t(n);
+            e.remain -= size_t(n);
             return n;
         }
-        if (pid == usb::Pid::Out && ep == 3) {
-            for (int i = 0; i < len; ++i) uart1_byte(buf[i]);
+        if (pid == usb::Pid::Out && (ep == 2 || ep == 3)) {
+            if (len > 0) reader_[ep - 2].receive(buf, size_t(len));
             return len;
         }
         return pid == usb::Pid::Out ? len : 0;
     }
 
 private:
-    Endpoint ep1_, ep3_;
-    std::vector<uint8_t> response_;
-    uint8_t packet_[4] = {}, midi_rs232_ = 0;
-    int step_ = 0;
-
-    // 4-byte packets on uart1 (MIDI-style; drives a cabinet peripheral). Replies per MAME.
-    void uart1_byte(uint8_t b) {
-        if (step_ == 0 && !(b & 0x80)) return;
-        packet_[step_] = b;
-        if (++step_ < 4) return;
-        step_ = 0;
-        uint8_t result = 0;
-        switch (packet_[0]) {
-            case 0xFF: result = 2; break;
-            case 0x81: result = 1; break;
-            case 0xFC: result = 3; break;
-            default: result = 0; break;
-        }
-        if (response_.size() < 256) response_.push_back(uint8_t(result | result << 4));
-    }
+    std::mutex m_;
+    Endpoint ep_[4];
+    CardReader reader_[2] = {CardReader(1), CardReader(0)};  // port 0: player 2, port 1: player 1
+    uint8_t midi_rs232_ = 0;
 };
 
 An2131qc g_qc;

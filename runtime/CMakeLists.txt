@@ -50,6 +50,7 @@ add_library(vc3_runtime STATIC
   src/io/ohci.cpp
   src/io/usb.cpp
   src/io/baseboard.cpp
+  src/io/cards.cpp
   src/io/outputs.cpp
   src/gpu/timed_device.cpp
   src/io/mediaboard.cpp
