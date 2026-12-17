@@ -1491,7 +1491,9 @@ bool gs_hud(const DrawState& d) {
         g_gs_life_epoch = g_epoch;
     // Each player's status line (bottom corner: PRESS START BUTTON, the card notices) moves out on every screen.
     const bool status_line = (h == 0xcb69e3a8088bcee6ull || h == 0x72f260380d5c0badull) && d.by0 >= 420.0f;
-    if (!status_line && (g_gs_life_epoch == ~0ull || g_gs_life_epoch + 1 < g_epoch)) return false;
+    // (The life panel goes when a player dies while the weapon panel stays a moment longer: gameplay until 3 s after
+    // the panel was last drawn.)
+    if (!status_line && (g_gs_life_epoch == ~0ull || g_gs_life_epoch + 180 < g_epoch)) return false;
     const bool band = d.by1 <= 100.0f || d.by0 >= 390.0f;
     const float side = !band ? 0.0f : d.bx1 <= 250.0f ? -1.0f : d.bx0 >= 390.0f ? 1.0f : 0.0f;
     if (side == 0.0f) return false;
@@ -2801,6 +2803,13 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     setup_draw(d, program_for(d));  // culled on the CPU: no face culling here
 
     ps.emplace(g_prof_vbo);
+    // A movie frame (the attract video: a full-screen 640x480 picture the CPU writes each frame) in widescreen: black
+    // side bars (the game's clear colour there is white), or zoomed to fill the width (VC3_MOVIE_WIDE=zoom: the top and
+    // bottom cropped; texts drawn over it stay where the game put them).
+    static const bool movie_zoom = std::getenv("VC3_MOVIE_WIDE") && !std::strcmp(std::getenv("VC3_MOVIE_WIDE"), "zoom");
+    const bool movie = g_cur_wide < 1.0f && d.full_screen_2d && d.surf.width == 640 && d.surf.height == 480 && d.tex_used &&
+                       d.tex[0].w == 640 && d.tex[0].h == 480 && !rendered_texture(d.tex[0]);
+    const float movie_y = movie && movie_zoom ? 1.0f / g_cur_wide : 1.0f;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
     const float W = float(d.surf.width), H = float(d.surf.height);
     const float zmax = d.surf.zeta_fmt == 1 ? 65535.0f : 16777215.0f;
@@ -2813,7 +2822,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         GpuVertex& g = vb[i];
         const float w = v.w;
         g.pos[0] = (2.0f * v.x / W - 1.0f) * w;
-        g.pos[1] = (2.0f * v.y / H - 1.0f) * w;
+        g.pos[1] = (2.0f * v.y / H - 1.0f) * movie_y * w;
         g.pos[2] = std::clamp(v.z / zmax, 0.0f, 1.0f) * w;
         g.pos[3] = w;
         std::memcpy(g.d0, v.d0.data(), 16);
@@ -2838,7 +2847,23 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     attr(7, dev::kF32x1, offsetof(GpuVertex, fog));
     g_dc.count = u32(tris.size());
     g_draw_ubo.hud_base = 0;  // vertex ids start at 0 in this draw's own slice
+    const float saved_wide = g_draw_ubo.wide;
+    const dev::RasterState saved_rs = g_dc.rs;
+    if (movie && movie_zoom) {  // the full width (not kept to the 4:3 part)
+        g_draw_ubo.wide = -1.0f;
+        g_dc.rs.scissor = true;
+        g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
+    }
     submit_draw();
+    g_draw_ubo.wide = saved_wide;
+    g_dc.rs = saved_rs;
+    if (movie && !movie_zoom) {
+        const int side_w = (g_cur_gw - g_cur_native_w * g_scale) / 2;
+        static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        if (side_w > 0)
+            for (int side = 0; side < 2; ++side)
+                g_dev->clear(side ? g_cur_gw - side_w : 0, 0, side_w, g_cur_gh, true, 0xF, black, false, 0.0f, false, 0);
+    }
     side_fill(d, tris);
     map_title_fill(d, tris);
     if (d.color_mask_bits) cs->gl_dirty = true;

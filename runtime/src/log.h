@@ -1,5 +1,5 @@
 #pragma once
-// vc3.log: everything the program prints, for players to attach to bug reports. It holds
+// ghostsquad.log: everything the program prints, for players to attach to bug reports. It holds
 // what's needed to look into a problem (version, OS, CPU, GPU and driver, display mode,
 // settings, what the game was doing, slow frames, crashes) and nothing that identifies
 // the player: no names, folder paths, computer name or clock times (lines carry the time
@@ -7,7 +7,7 @@
 #include <string>
 
 namespace vc3::log {
-// Send stdout/stderr to <dir>/vc3.log (each run added at its end, the oldest trimmed: one file) and set up
+// Send stdout/stderr to <dir>/ghostsquad.log (each run added at its end, the oldest trimmed: one file) and set up
 // crash reports.
 void start(const std::string& dir);
 // Version, system and settings: once the settings are final.
@@ -21,7 +21,7 @@ void end(const char* how);
 // Continue the log in another folder (the data folder moved): the log so far
 // is moved there.
 void move_to(const std::string& dir);
-// The folder vc3.log is in (empty: no log).
+// The folder ghostsquad.log is in (empty: no log).
 std::string folder();
 // Seconds since start, for log lines.
 double uptime();

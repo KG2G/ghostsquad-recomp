@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""A short summary of a vc3.log (or vc3.crash.log): per run the version, system, renderer and display, the main
+"""A short summary of a ghostsquad.log: per run the version, system, renderer and display, the main
 settings, where the player went (the [progress] lines), slow frames and pacing per minute, problems, and how the
 run ended.
 
-  tools/logsum.py vc3.log [--all-settings] [--hits]
+  tools/logsum.py ghostsquad.log [--all-settings] [--hits]
 """
 import argparse
 import re

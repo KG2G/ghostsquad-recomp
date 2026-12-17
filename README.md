@@ -45,7 +45,7 @@ recompiled from.
 By default the game, its settings and the log live in the per-user data folder (Linux:
 `~/.local/share/vcop3-recomp/vcop3-recomp/`, Windows: `%APPDATA%\vcop3-recomp\vcop3-recomp\`).
 Choose another **Install to** folder and everything goes there instead (the game files, saves and
-shader caches in `work`, plus `settings.ini` and `vc3.log`): it's portable. Install into the
+shader caches in `work`, plus `settings.ini` and `ghostsquad.log`): it's portable. Install into the
 program's own folder and that folder can be moved or copied as a whole; for a folder elsewhere, a
 one-line `location.txt` in the per-user folder points the program to it.
 Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.md).

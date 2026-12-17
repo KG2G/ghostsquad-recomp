@@ -128,7 +128,7 @@ if(WIN32)
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc "1 ICON \"${VC3_ICO}\"\n")
   set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/vc3.rc PROPERTIES OBJECT_DEPENDS ${VC3_ICO})
   target_sources(vc3 PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc)
-  # A windowed program (no console; output goes to vc3.log), a 64 MiB stack for every thread
+  # A windowed program (no console; output goes to ghostsquad.log), a 64 MiB stack for every thread
   # (the recompiled code nests deeply; Windows' default is 1 MiB), and the MinGW runtime linked
   # in, so the .exe needs only SDL3.dll and the system's Vulkan loader.
   target_link_options(vc3 PRIVATE -mwindows -Wl,--stack,67108864 -static-libgcc -static-libstdc++
