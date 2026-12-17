@@ -1815,7 +1815,24 @@ void setup_draw(const DrawState& d, dev::Program prog) {
                                     !had_3d_this_frame(d.tex[0].base) && !shown_outside_gameplay(d.tex[0].base, d);
     // (A half-screen layer -- a player's damage flash in a two-player game -- stretches the same way: its half of the
     // 4:3 picture becomes its side of the widescreen, out to the edge.)
-    const bool stretch = ((d.full_screen_2d || d.half_screen_2d) && (!d.textured() || copies_wide || effect_layer)) || centred_transition;
+    // Ghost Squad's red hit flash: two blended full-height pieces from the HUD sheet, x 0-400 and 240-640, overlapping
+    // in the middle. Stretched like a full-screen layer, they cover the widescreen sides too.
+    const float sw = float(d.surf.width), sh = float(d.surf.height);
+    const bool flash_piece = d.flat2d && d.blend && d.by0 <= 2.0f && d.by1 >= sh - 2.0f &&
+                             ((d.bx0 <= 2.0f && d.bx1 >= sw * 0.55f && d.bx1 < sw - 2.0f) ||
+                              (d.bx1 >= sw - 2.0f && d.bx0 <= sw * 0.45f && d.bx0 > 2.0f));
+    const bool stretch = ((d.full_screen_2d || d.half_screen_2d) && (!d.textured() || copies_wide || effect_layer)) ||
+                         centred_transition || flash_piece;
+    if (static const bool tf = std::getenv("VC3_TRACE_FS2D") != nullptr; tf && !stretch && d.blend && !(d.tex[0].w == 640 && d.tex[0].h == 480) && d.bx1 - d.bx0 >= 600.0f && d.by1 - d.by0 >= 440.0f) {  // (testing)
+        static std::map<std::string, u64> seen;
+        char k[200];
+        std::snprintf(k, sizeof k, "box %.0f,%.0f-%.0f,%.0f count %u flat %d fs %d prim %x tex %08x %ux%u fmt%02x linear %d blend %d %x/%x hash %016llx", d.bx0, d.by0, d.bx1, d.by1, g_dc.count, int(d.flat2d), int(d.full_screen_2d), d.gl_prim, d.tex[0].base, d.tex[0].w,
+                      d.tex[0].h, d.tex[0].fmt, int(d.tex[0].linear), int(d.blend), d.sfactor, d.dfactor,
+                      (unsigned long long)g_draw_tex0_hash);
+        u64& last = seen[k];
+        if (!last || g_epoch - last > 600) std::fprintf(stderr, "[fs2d] epoch %llu: kept shape: %s\n", (unsigned long long)g_epoch, k);
+        last = g_epoch;
+    }
     // A full-screen copy of a widened target reads all of it, whatever the destination
     // (blur and glow passes copy the scene into smaller buffers).
     // A mesh drawing the widened scene back over (nearly) the whole screen is a screen

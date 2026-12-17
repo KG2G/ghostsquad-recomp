@@ -21,6 +21,7 @@
 #include "io/input.h"
 #include "io/jvs.h"
 #include "io/outputs.h"
+#include "gpu/gl_backend.h"
 
 namespace vc3 {
 
@@ -304,6 +305,15 @@ bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
+        case 0x0004e5d0: {
+            // fn_0004E5D0(fov, aspect, near, far) builds the frustum planes the game culls objects against (called
+            // after the projection is set, with aspect 4:3). In widescreen, widen the culling aspect to the displayed
+            // width so objects in the side areas are drawn instead of popping in at the old 4:3 edge.
+            static const bool off = std::getenv("VC3_WIDE_CULL") && std::getenv("VC3_WIDE_CULL")[0] == '0';
+            const double k = gpu::pgraph::glb::widescreen_factor();
+            if (k < 1.0 && !off) wr<float>(c.esp + 8, float(double(rd<float>(c.esp + 8)) / k));
+            return false;
+        }
         case 0x000e98b7:
             // XAPI start-up (XDK 5788): patches kernel code by kernel version and, without a debug monitor,
             // narrows the GDT code segment to the kernel's INIT section, found through the kernel image's PE
