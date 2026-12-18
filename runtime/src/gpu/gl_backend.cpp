@@ -1435,6 +1435,7 @@ int zone_side(float x0, float y0, float x1, float y1) {
 // Per-vertex sides for the draw being set up (GPU path: from pgraph; CPU path: here),
 // read by the vertex shader from an SSBO at gl_VertexID - uHudBase.
 u64 g_draw_tex0_hash = 0;  // content hash of stage 0's texture for the draw being set up
+constexpr u64 kGsSelectMap = 0x10e46eb4af818925ull;  // Ghost Squad's mission select background
 // Per-vertex sides for the draw being set up, read by the vertex shader from an SSBO at
 // gl_VertexID - uHudBase.
 std::vector<float> g_hud_sides;
@@ -1480,8 +1481,12 @@ constexpr u64 kGsHudTextures[] = {
     0x0187d5a8cac7dde7ull,  // score digits
     0xcb69e3a8088bcee6ull,  // "PRESS START BUTTON" of a free player slot
     0x72f260380d5c0badull,  // IC card notice
+    0x9e9629e53525c125ull,  // "[Version A]" (attract mode, bottom right)
+    0xe6d51e644fc7bffeull,  // tutorial: banner behind a lesson's name
+    0xa23942c5f5756af0ull,  // tutorial: lesson names, arrows
 };
 constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull;
+constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
 u64 g_gs_life_epoch = ~0ull;
 bool gs_hud(const DrawState& d) {
     const u64 h = g_draw_tex0_hash;
@@ -1490,10 +1495,22 @@ bool gs_hud(const DrawState& d) {
     if (h == kGsLifePanel && d.by0 < 30.0f && d.by1 < 100.0f && d.bx1 - d.bx0 > 140.0f && (d.bx0 < 30.0f || d.bx1 > 610.0f))
         g_gs_life_epoch = g_epoch;
     // Each player's status line (bottom corner: PRESS START BUTTON, the card notices) moves out on every screen.
-    const bool status_line = (h == 0xcb69e3a8088bcee6ull || h == 0x72f260380d5c0badull) && d.by0 >= 420.0f;
+    const bool status_line =
+        ((h == 0xcb69e3a8088bcee6ull || h == 0x72f260380d5c0badull || h == 0x9e9629e53525c125ull) && d.by0 >= 420.0f) ||
+        (h == 0xcb69e3a8088bcee6ull && d.by1 <= 60.0f && d.bx0 >= 320.0f);  // (and "PULL THE ACTION BUTTON TO SKIP")
+    if (status_line && d.by1 <= 60.0f) {  // (the skip prompt: top right)
+        g_hud_sides.assign(g_draw_vertices, 1.0f);
+        return true;
+    }
     // (The life panel goes when a player dies while the weapon panel stays a moment longer: gameplay until 3 s after
     // the panel was last drawn.)
     if (!status_line && (g_gs_life_epoch == ~0ull || g_gs_life_epoch + 180 < g_epoch)) return false;
+    // The tutorial's notes (attract demo, the tutorial before a game): the name banner at the top right and the
+    // arrows pointing at a player's panels go with the panels.
+    if (h == kGsTutorialBanner || h == kGsTutorialNotes) {
+        g_hud_sides.assign(g_draw_vertices, (d.bx0 + d.bx1) * 0.5f < 320.0f ? -1.0f : 1.0f);
+        return true;
+    }
     const bool band = d.by1 <= 100.0f || d.by0 >= 390.0f;
     const float side = !band ? 0.0f : d.bx1 <= 250.0f ? -1.0f : d.bx0 >= 390.0f ? 1.0f : 0.0f;
     if (side == 0.0f) return false;
@@ -1858,11 +1875,8 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool flash_piece = d.flat2d && d.blend && d.by0 <= 2.0f && d.by1 >= sh - 2.0f &&
                              ((d.bx0 <= 2.0f && d.bx1 >= sw * 0.55f && d.bx1 < sw - 2.0f) ||
                               (d.bx1 >= sw - 2.0f && d.bx0 <= sw * 0.45f && d.bx0 > 2.0f));
-    // Ghost Squad's instruction screens (attract mode, tutorial): a metal frame of pieces along the screen's edges (its
-    // own texture) and a subtitle band across: stretched out to the widescreen edges; the picture and texts keep their shape.
-    const bool frame_piece = d.flat2d && g_draw_tex0_hash == 0xa1385d3f608c0af3ull && (d.bx0 <= 1.0f || d.bx1 >= sw - 1.0f);
     const bool stretch = ((d.full_screen_2d || d.half_screen_2d) && (!d.textured() || copies_wide || effect_layer)) ||
-                         centred_transition || flash_piece || frame_piece;
+                         centred_transition || flash_piece;
     if (static const bool tf = std::getenv("VC3_TRACE_FS2D") != nullptr; tf && !stretch && d.blend && !(d.tex[0].w == 640 && d.tex[0].h == 480) && d.bx1 - d.bx0 >= 600.0f && d.by1 - d.by0 >= 440.0f) {  // (testing)
         static std::map<std::string, u64> seen;
         char k[200];
@@ -2806,22 +2820,48 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     setup_draw(d, program_for(d));  // culled on the CPU: no face culling here
 
     ps.emplace(g_prof_vbo);
-    // A movie frame (the attract video: a full-screen 640x480 picture the CPU writes each frame) in widescreen: black
-    // side bars (the game's clear colour there is white), or zoomed to fill the width (VC3_MOVIE_WIDE=zoom: the top and
+    // A movie frame (the attract video: a full-screen 640x480 picture the CPU writes each frame; the mission briefings:
+    // a linear 512x512 the GPU decodes into) in widescreen: black side bars (the game's clear colour there is white), or zoomed to fill the width (VC3_MOVIE_WIDE=zoom: the top and
     // bottom cropped; texts drawn over it stay where the game put them).
     static const bool movie_zoom = std::getenv("VC3_MOVIE_WIDE") && !std::strcmp(std::getenv("VC3_MOVIE_WIDE"), "zoom");
     const bool movie = g_cur_wide < 1.0f && d.full_screen_2d && d.surf.width == 640 && d.surf.height == 480 && d.tex_used &&
-                       d.tex[0].w == 640 && d.tex[0].h == 480 && !rendered_texture(d.tex[0]);
+                       ((d.tex[0].w == 640 && d.tex[0].h == 480 && !rendered_texture(d.tex[0])) ||
+                        (d.tex[0].w == 512 && d.tex[0].h == 512 && d.tex[0].linear));
     const float movie_y = movie && movie_zoom ? 1.0f / g_cur_wide : 1.0f;
+    // Ghost Squad's mission select in widescreen: black side bars (cleared after the world map behind the panels, the
+    // first picture each frame), and its red lines and the red band at the bottom reach the screen edges: a line
+    // running off the 4:3 picture is lengthened, a band tile at its edge gets a copy beside it.
+    const bool wide_map = g_cur_wide < 1.0f && d.flat2d && g_draw_tex0_hash == kGsSelectMap;
+    static u64 select_epoch = ~0ull;
+    if (wide_map) select_epoch = g_epoch;
+    static std::vector<Vertex> map_tris;
+    bool red_piece = false;
+    if (select_epoch == g_epoch && !wide_map && d.flat2d && (d.bx0 <= 1.0f || d.bx1 >= float(d.surf.width) - 1.0f)) {
+        const float ext = (1.0f / g_cur_wide - 1.0f) * float(d.surf.width) * 0.5f + 2.0f;  // the side bar's width (+ a little)
+        if (g_draw_tex0_hash == 0xcd5f6051380cc8b6ull && d.by1 - d.by0 <= 12.0f) {  // a red line
+            red_piece = true;
+            map_tris = tris;
+            for (Vertex& v : map_tris) {
+                if (v.x <= 1.0f) v.x = -ext;
+                else if (v.x >= float(d.surf.width) - 1.0f) v.x = float(d.surf.width) + ext;
+            }
+        } else if (g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f && d.bx1 - d.bx0 < 200.0f) {  // a band tile
+            red_piece = true;
+            map_tris = tris;
+            const float shift = d.bx0 <= 1.0f ? -(d.bx1 - d.bx0) : d.bx1 - d.bx0;
+            for (const Vertex& v : tris) { map_tris.push_back(v); map_tris.back().x += shift; }
+        }
+    }
+    const std::vector<Vertex>& tv = red_piece ? map_tris : tris;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
     const float W = float(d.surf.width), H = float(d.surf.height);
     const float zmax = d.surf.zeta_fmt == 1 ? 65535.0f : 16777215.0f;
     dev::Slice vs;
-    GpuVertex* vb = reinterpret_cast<GpuVertex*>(g_dev->stream(tris.size() * sizeof(GpuVertex), 16, vs));
-    dev::StreamWriteTimer swt(tris.size() * sizeof(GpuVertex));
-    g_sb[3] += tris.size() * sizeof(GpuVertex);
-    for (size_t i = 0; i < tris.size(); ++i) {
-        const Vertex& v = tris[i];
+    GpuVertex* vb = reinterpret_cast<GpuVertex*>(g_dev->stream(tv.size() * sizeof(GpuVertex), 16, vs));
+    dev::StreamWriteTimer swt(tv.size() * sizeof(GpuVertex));
+    g_sb[3] += tv.size() * sizeof(GpuVertex);
+    for (size_t i = 0; i < tv.size(); ++i) {
+        const Vertex& v = tv[i];
         GpuVertex& g = vb[i];
         const float w = v.w;
         g.pos[0] = (2.0f * v.x / W - 1.0f) * w;
@@ -2848,19 +2888,19 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     attr(2, dev::kF32x4, offsetof(GpuVertex, d1));
     for (int t = 0; t < 4; ++t) attr(u8(3 + t), dev::kF32x4, offsetof(GpuVertex, t) + sizeof(float) * 4 * size_t(t));
     attr(7, dev::kF32x1, offsetof(GpuVertex, fog));
-    g_dc.count = u32(tris.size());
+    g_dc.count = u32(tv.size());
     g_draw_ubo.hud_base = 0;  // vertex ids start at 0 in this draw's own slice
     const float saved_wide = g_draw_ubo.wide;
     const dev::RasterState saved_rs = g_dc.rs;
-    if (movie && movie_zoom) {  // the full width (not kept to the 4:3 part)
-        g_draw_ubo.wide = -1.0f;
+    if ((movie && movie_zoom) || red_piece) {  // the full width (not kept to the 4:3 part)
+        if (!red_piece) g_draw_ubo.wide = -1.0f;
         g_dc.rs.scissor = true;
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
     }
     submit_draw();
     g_draw_ubo.wide = saved_wide;
     g_dc.rs = saved_rs;
-    if (movie && !movie_zoom) {
+    if ((movie && !movie_zoom) || wide_map) {
         const int side_w = (g_cur_gw - g_cur_native_w * g_scale) / 2;
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         if (side_w > 0)
