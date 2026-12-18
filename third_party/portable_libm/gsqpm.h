@@ -5,12 +5,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-double vc3pm_sin(double x);
-double vc3pm_cos(double x);
-double vc3pm_tan(double x);
-double vc3pm_atan2(double y, double x);
-double vc3pm_log2(double x);
-double vc3pm_exp2(double x);
+double gsqpm_sin(double x);
+double gsqpm_cos(double x);
+double gsqpm_tan(double x);
+double gsqpm_atan2(double y, double x);
+double gsqpm_log2(double x);
+double gsqpm_exp2(double x);
 #ifdef __cplusplus
 }
 #endif

@@ -4,8 +4,8 @@
 // a line (paths become ~/..., the name <user>); the log sink runs every line through it.
 #include <string>
 
-namespace vc3::privacy {
+namespace gsq::privacy {
 std::string scrub(std::string s);
 // A path for the log: only its last component (folders a player picked can be personal).
 std::string short_path(const std::string& path);
-}  // namespace vc3::privacy
+}  // namespace gsq::privacy

@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <string>
 
-namespace vc3::mem {
+namespace gsq::mem {
 
 constexpr uint32_t kRamSize = 128u << 20;
 constexpr uint32_t kRamMirrors[] = {0x00000000, 0x80000000, 0xF0000000};
@@ -27,4 +27,4 @@ bool init(std::string& err);
 bool map_ram_alias(uint32_t guest, uint32_t ram_offset, uint32_t size);
 void shutdown();
 
-}  // namespace vc3::mem
+}  // namespace gsq::mem

@@ -1,4 +1,4 @@
-# Guest functions whose generated code calls vc3::guest_hook(c, entry) on entry
+# Guest functions whose generated code calls gsq::guest_hook(c, entry) on entry
 # (games/ghostsquad/hooks.cpp). Regenerate with --hooks-file after editing.
 0x000e98b7  # XAPI start-up: kernel patches + GDT code segment from the kernel PE header: skipped
 0x00049770  # the game's debug print (compiled out): GSQUAD_GAME_PRINT=1 logs it

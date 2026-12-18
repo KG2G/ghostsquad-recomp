@@ -3,10 +3,10 @@
 // gamepad all work.
 #pragma once
 
-namespace vc3::launcher {
+namespace gsq::launcher {
 
 // Shows the launcher (SDL video must be initialised). Returns true to start the game,
 // false to quit. Settings are saved when the player starts the game.
 bool run();
 
-}  // namespace vc3::launcher
+}  // namespace gsq::launcher

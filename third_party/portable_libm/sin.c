@@ -9,21 +9,21 @@
  * is preserved.
  * ====================================================
  */
-/* vc3pm_sin(x)
+/* gsqpm_sin(x)
  * Return sine function of x.
  *
  * kernel function:
- *      vc3pm_k__sin            ... sine function on [-pi/4,pi/4]
- *      vc3pm_k__cos            ... cose function on [-pi/4,pi/4]
- *      vc3pm_k__rem_pio2       ... argument reduction routine
+ *      gsqpm_k__sin            ... sine function on [-pi/4,pi/4]
+ *      gsqpm_k__cos            ... cose function on [-pi/4,pi/4]
+ *      gsqpm_k__rem_pio2       ... argument reduction routine
  *
  * Method.
- *      Let S,C and T denote the vc3pm_sin, vc3pm_cos and vc3pm_tan respectively on
+ *      Let S,C and T denote the gsqpm_sin, gsqpm_cos and gsqpm_tan respectively on
  *      [-PI/4, +PI/4]. Reduce the argument x to y1+y2 = x-k*pi/2
  *      in [-pi/4 , +pi/4], and let n = k mod 4.
  *      We have
  *
- *          n        vc3pm_sin(x)      vc3pm_cos(x)        vc3pm_tan(x)
+ *          n        gsqpm_sin(x)      gsqpm_cos(x)        gsqpm_tan(x)
  *     ----------------------------------------------------------
  *          0          S           C             T
  *          1          C          -S            -1/T
@@ -32,7 +32,7 @@
  *     ----------------------------------------------------------
  *
  * Special cases:
- *      Let trig be any of vc3pm_sin, vc3pm_cos, or vc3pm_tan.
+ *      Let trig be any of gsqpm_sin, gsqpm_cos, or gsqpm_tan.
  *      trig(+-INF)  is NaN, with signals;
  *      trig(NaN)    is that NaN;
  *
@@ -42,7 +42,7 @@
 
 #include "libm.h"
 
-double vc3pm_sin(double x)
+double gsqpm_sin(double x)
 {
 	double y[2];
 	uint32_t ix;
@@ -59,20 +59,20 @@ double vc3pm_sin(double x)
 			FORCE_EVAL(ix < 0x00100000 ? x/0x1p120f : x+0x1p120f);
 			return x;
 		}
-		return vc3pm_k__sin(x, 0.0, 0);
+		return gsqpm_k__sin(x, 0.0, 0);
 	}
 
-	/* vc3pm_sin(Inf or NaN) is NaN */
+	/* gsqpm_sin(Inf or NaN) is NaN */
 	if (ix >= 0x7ff00000)
 		return x - x;
 
 	/* argument reduction needed */
-	n = vc3pm_k__rem_pio2(x, y);
+	n = gsqpm_k__rem_pio2(x, y);
 	switch (n&3) {
-	case 0: return  vc3pm_k__sin(y[0], y[1], 1);
-	case 1: return  vc3pm_k__cos(y[0], y[1]);
-	case 2: return -vc3pm_k__sin(y[0], y[1], 1);
+	case 0: return  gsqpm_k__sin(y[0], y[1], 1);
+	case 1: return  gsqpm_k__cos(y[0], y[1]);
+	case 2: return -gsqpm_k__sin(y[0], y[1], 1);
 	default:
-		return -vc3pm_k__cos(y[0], y[1]);
+		return -gsqpm_k__cos(y[0], y[1]);
 	}
 }

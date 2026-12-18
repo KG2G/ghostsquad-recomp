@@ -14,7 +14,7 @@
 
 #include "kernel.h"
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 enum DispatcherType : u8 {
     kEventNotification = 0, kEventSynchronization = 1, kMutantObject = 2, kQueueObject = 4,
@@ -57,4 +57,4 @@ s32 set_event(u32 event);       // returns previous state
 s32 reset_event(u32 event);
 void signal_object(u32 obj, s32 state);
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

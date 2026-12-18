@@ -29,7 +29,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3::io::input {
+namespace gsq::io::input {
 
 // SDL hints for the chosen controller API; call before SDL_Init(SDL_INIT_GAMEPAD).
 void apply_api_hints();
@@ -105,4 +105,4 @@ constexpr int kActionCount = 12;
 extern const char* const kActions[kActionCount];
 extern const char* const kActionLabels[kActionCount];
 
-}  // namespace vc3::io::input
+}  // namespace gsq::io::input

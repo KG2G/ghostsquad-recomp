@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 
-#include "vc3/helpers.h"
-#include "vc3/memory.h"
-#include "vc3/recomp.h"
+#include "gsq/helpers.h"
+#include "gsq/memory.h"
+#include "gsq/recomp.h"
 #include "game_state.h"
 #include "kernel/ps.h"
 #include "scheduler.h"
@@ -25,7 +25,7 @@
 #include "io/outputs.h"
 #include "gpu/gl_backend.h"
 
-namespace vc3 {
+namespace gsq {
 
 void request_scene_skip() {}
 
@@ -641,4 +641,4 @@ bool guest_hook(Cpu& c, uint32_t entry) {
     return false;
 }
 
-}  // namespace vc3
+}  // namespace gsq

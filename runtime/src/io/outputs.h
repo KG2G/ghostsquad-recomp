@@ -1,6 +1,6 @@
 // Game outputs for recoil / force-feedback / lamp tools (MAMEHooker, QMamehook, ...), sent the
-// way MAME sends them, so those tools work with a "vcop3" profile:
-// - TCP on this PC (127.0.0.1 / ::1, port 8000): "mame_start = vcop3", then "name = value"
+// way MAME sends them, so those tools work with a "ghostsqu" profile:
+// - TCP on this PC (127.0.0.1 / ::1, port 8000): "mame_start = ghostsqu", then "name = value"
 //   lines (each ends in '\r'), "pause = 1/0", "mame_stop = 1" (MAME's "output network").
 // - Windows: MAME's window-message protocol (a hidden "MAMEOutput" window; clients register,
 //   get "MAMEOutputUpdateState" messages and ask for names with "MAMEOutputGetIDString").
@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace vc3::io::outputs {
+namespace gsq::io::outputs {
 
 enum Id : int {
     P1_LmpStart, P2_LmpStart,
@@ -30,4 +30,4 @@ void set_paused(bool paused);
 // The game's JVS general outputs (first byte: start lamps 0x80 P1, 0x10 P2; the others lamps).
 void jvs_general(const uint8_t* data, size_t n);
 
-}  // namespace vc3::io::outputs
+}  // namespace gsq::io::outputs

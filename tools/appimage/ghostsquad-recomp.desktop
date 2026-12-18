@@ -2,7 +2,7 @@
 Type=Application
 Name=Ghost Squad (recomp)
 Comment=Static recompilation of Sega's Ghost Squad (needs your own game files)
-Exec=vc3
-Icon=vc3-recomp
+Exec=ghostsquad
+Icon=ghostsquad-recomp
 Categories=Game;
 Terminal=false

@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace vc3::kernel::ke {
+namespace gsq::kernel::ke {
 
 void note_clock_read(const char* which, uint32_t caller) {
     static const bool on = std::getenv("GSQUAD_TRACE_CLOCKS") != nullptr;
@@ -31,4 +31,4 @@ void note_clock_read(const char* which, uint32_t caller) {
     t0 = now;
 }
 
-}  // namespace vc3::kernel::ke
+}  // namespace gsq::kernel::ke

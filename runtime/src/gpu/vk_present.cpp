@@ -18,7 +18,7 @@
 #include <cstring>
 #include <map>
 
-namespace vc3::gpu::vkp {
+namespace gsq::gpu::vkp {
 namespace {
 using dev::u64;
 
@@ -704,7 +704,7 @@ bool init(SDL_Window* window) {
     g_show_ram = true;
     if (c.present_wait) {
         if (screen_trace_on() && !g_sm_file) {
-            g_sm_file = std::fopen("vc3.screen.csv", "w");
+            g_sm_file = std::fopen("ghostsquad.screen.csv", "w");
             if (g_sm_file) std::fprintf(g_sm_file, "id,tick_ns,submit_ns,shown_ns,dwm_vblank_ns,dwm_count,paused\n");
         }
         g_pw_on = true;
@@ -1219,4 +1219,4 @@ void shutdown() {
     g_active = false;
 }
 
-}  // namespace vc3::gpu::vkp
+}  // namespace gsq::gpu::vkp

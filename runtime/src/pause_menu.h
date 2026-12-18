@@ -6,7 +6,7 @@
 
 #include "gpu/device.h"
 
-namespace vc3::pause_menu {
+namespace gsq::pause_menu {
 
 // Window events: true if the menu took it (opening or closing it, or input for it while open).
 bool handle_event(SDL_Window* win, const SDL_Event& e);
@@ -14,7 +14,7 @@ bool handle_event(SDL_Window* win, const SDL_Event& e);
 void frame(SDL_Window* win);
 void netplay_tick();  // (each window-loop pass) netplay: the menu follows the other player's
 // The menu to draw over the game (nullptr when not shown): triangles in window pixels, drawn by the renderer on the GPU.
-std::shared_ptr<const vc3::gpu::dev::UiDraw> ui();
+std::shared_ptr<const gsq::gpu::dev::UiDraw> ui();
 // "Exit to desktop" was chosen.
 bool exit_requested();
 bool launcher_requested();  // "Exit to launcher": close the game and start the launcher
@@ -23,4 +23,4 @@ void set_saving(bool on);
 // (testing) Open the menu (on its options page) / close it, as the pause key would.
 void test_open(bool open, bool options = false);
 
-}  // namespace vc3::pause_menu
+}  // namespace gsq::pause_menu

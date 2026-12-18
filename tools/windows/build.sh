@@ -10,8 +10,8 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/src" -w /src gs-w
   set -e
   cmake -S . -B build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_PREFIX_PATH=/opt/win64 -DGSQUAD_NATIVE=OFF -DGSQUAD_STATIC_SHADERC=ON
-  cmake --build build-windows --target vc3
-  x86_64-w64-mingw32-strip -o build-windows/vc3-stripped.exe build-windows/runtime/vc3.exe
-  mkdir -p dist && cp build-windows/vc3-stripped.exe dist/GhostSquad-recomp-windows-x64.exe
+  cmake --build build-windows --target ghostsquad
+  x86_64-w64-mingw32-strip -o build-windows/ghostsquad-stripped.exe build-windows/runtime/ghostsquad.exe
+  mkdir -p dist && cp build-windows/ghostsquad-stripped.exe dist/GhostSquad-recomp-windows-x64.exe
 '
 echo "built $root/dist/GhostSquad-recomp-windows-x64.exe"

@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3::io::cards {
+namespace gsq::io::cards {
 
 constexpr size_t kBlocks = 81, kBlockSize = 8, kCardSize = kBlocks * kBlockSize;
 
@@ -46,4 +46,4 @@ void serial(int p, uint8_t out[8]);
 bool read(int p, size_t block, size_t count, uint8_t* out);
 bool write(int p, size_t block, size_t count, const uint8_t* data);  // (saved to the card's file at once)
 
-}  // namespace vc3::io::cards
+}  // namespace gsq::io::cards

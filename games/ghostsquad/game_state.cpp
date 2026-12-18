@@ -6,10 +6,10 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "vc3/helpers.h"
-#include "vc3/memory.h"
+#include "gsq/helpers.h"
+#include "gsq/memory.h"
 
-namespace vc3::game {
+namespace gsq::game {
 
 namespace {
 constexpr uint32_t kPlayers = 0x465A20, kPlayerStride = 0x1AC, kStage = 0x458488;
@@ -79,4 +79,4 @@ void progress_tick(uint64_t vblank) {
     }
 }
 
-}  // namespace vc3::game
+}  // namespace gsq::game

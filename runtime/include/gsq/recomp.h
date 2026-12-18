@@ -2,14 +2,14 @@
 //
 // Conventions
 // -----------
-// * Every recompiled guest function is `void fn_XXXXXXXX(vc3::Cpu&)`.
+// * Every recompiled guest function is `void fn_XXXXXXXX(gsq::Cpu&)`.
 // * The guest stack lives in guest memory and keeps its real layout:
 //   a guest `call` pushes the guest return address, then calls the host
 //   function; a guest `ret n` pops it (and n bytes). Code that reads its
 //   arguments at [esp+4] therefore works unchanged.
 // * Guest pointers are 32-bit offsets into one 4 GiB host reservation
-//   (vc3::g_mem), so a guest address converts to host with g_mem + addr.
-// * Indirect calls/jumps go through vc3::call_indirect(), which looks the
+//   (gsq::g_mem), so a guest address converts to host with g_mem + addr.
+// * Indirect calls/jumps go through gsq::call_indirect(), which looks the
 //   target up in the generated function table. Kernel imports resolve to
 //   sentinel addresses (kKernelThunkBase + ordinal) and route to HLE.
 #pragma once
@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace vc3 {
+namespace gsq {
 
 struct Cpu {
     union {
@@ -95,25 +95,25 @@ GuestFunc lookup_function(uint32_t addr);
 extern std::atomic<bool> g_yield_request;
 void yield_point(Cpu& c);
 
-}  // namespace vc3
+}  // namespace gsq
 
 // Deterministic mode (runtime/src/det.h, netplay): every back-edge counts; det::tick runs every few hundred
 // (never when the mode is off: g_next stays at its maximum).
-namespace vc3::det {
+namespace gsq::det {
 extern uint64_t g_ticks, g_next;
 void tick(Cpu& c);
-}  // namespace vc3::det
+}  // namespace gsq::det
 
-#define GSQUAD_UNIMPLEMENTED(c, addr) ::vc3::unimplemented((c), (addr), __FILE__, __LINE__)
+#define GSQUAD_UNIMPLEMENTED(c, addr) ::gsq::unimplemented((c), (addr), __FILE__, __LINE__)
 #define GSQUAD_BACKEDGE(c)                                                                  \
     do {                                                                                 \
-        if (__builtin_expect(::vc3::g_yield_request.load(std::memory_order_relaxed), 0)) \
-            ::vc3::yield_point(c);                                                       \
-        if (__builtin_expect(++::vc3::det::g_ticks >= ::vc3::det::g_next, 0))            \
-            ::vc3::det::tick(c);                                                         \
+        if (__builtin_expect(::gsq::g_yield_request.load(std::memory_order_relaxed), 0)) \
+            ::gsq::yield_point(c);                                                       \
+        if (__builtin_expect(++::gsq::det::g_ticks >= ::gsq::det::g_next, 0))            \
+            ::gsq::det::tick(c);                                                         \
     } while (0)
 
 // Provided by the generated code (or runtime/src/generated_stub.cpp).
-extern const vc3::FuncEntry vc3_func_table[];
-extern const size_t vc3_func_table_size;
-extern const uint32_t vc3_entry_point;
+extern const gsq::FuncEntry gsq_func_table[];
+extern const size_t gsq_func_table_size;
+extern const uint32_t gsq_entry_point;

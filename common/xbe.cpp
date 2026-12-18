@@ -4,7 +4,7 @@
 #include <fstream>
 #include <iterator>
 
-namespace vc3 {
+namespace gsq {
 
 namespace {
 template <typename T>
@@ -135,4 +135,4 @@ uint32_t Xbe::read32(uint32_t va) const {
     return v;
 }
 
-}  // namespace vc3
+}  // namespace gsq

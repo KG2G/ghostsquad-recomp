@@ -6,9 +6,9 @@
 
 #include "kernel/ke.h"
 #include "mmio.h"
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 
-namespace vc3::audio::aci {
+namespace gsq::audio::aci {
 
 namespace {
 
@@ -228,4 +228,4 @@ void init() {
     mmio::register_range(kBase, 0x1000, "aci", read, write);
 }
 
-}  // namespace vc3::audio::aci
+}  // namespace gsq::audio::aci

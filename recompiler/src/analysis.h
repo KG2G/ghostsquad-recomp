@@ -9,7 +9,7 @@
 
 #include "xbe.h"
 
-namespace vc3 {
+namespace gsq {
 
 struct Instruction {
     uint32_t addr;
@@ -62,4 +62,4 @@ private:
     std::set<std::pair<uint32_t, uint32_t>> table_ranges_;  // [start, end) of recognised jump tables
 };
 
-}  // namespace vc3
+}  // namespace gsq

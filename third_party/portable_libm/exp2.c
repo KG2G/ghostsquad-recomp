@@ -11,13 +11,13 @@
 #include "exp_data.h"
 
 #define N (1 << EXP_TABLE_BITS)
-#define Shift vc3pm_k__exp_data.exp2_shift
-#define T vc3pm_k__exp_data.tab
-#define C1 vc3pm_k__exp_data.exp2_poly[0]
-#define C2 vc3pm_k__exp_data.exp2_poly[1]
-#define C3 vc3pm_k__exp_data.exp2_poly[2]
-#define C4 vc3pm_k__exp_data.exp2_poly[3]
-#define C5 vc3pm_k__exp_data.exp2_poly[4]
+#define Shift gsqpm_k__exp_data.exp2_shift
+#define T gsqpm_k__exp_data.tab
+#define C1 gsqpm_k__exp_data.exp2_poly[0]
+#define C2 gsqpm_k__exp_data.exp2_poly[1]
+#define C3 gsqpm_k__exp_data.exp2_poly[2]
+#define C4 gsqpm_k__exp_data.exp2_poly[3]
+#define C5 gsqpm_k__exp_data.exp2_poly[4]
 
 /* Handle cases that may overflow or underflow when computing the result that
    is scale*(1+TMP) without intermediate rounding.  The bit representation of
@@ -67,7 +67,7 @@ static inline uint32_t top12(double x)
 	return asuint64(x) >> 52;
 }
 
-double vc3pm_exp2(double x)
+double gsqpm_exp2(double x)
 {
 	uint32_t abstop;
 	uint64_t ki, idx, top, sbits;
@@ -85,16 +85,16 @@ double vc3pm_exp2(double x)
 			if (abstop >= top12(INFINITY))
 				return 1.0 + x;
 			if (!(asuint64(x) >> 63))
-				return vc3pm_k__math_oflow(0);
+				return gsqpm_k__math_oflow(0);
 			else if (asuint64(x) >= asuint64(-1075.0))
-				return vc3pm_k__math_uflow(0);
+				return gsqpm_k__math_uflow(0);
 		}
 		if (2 * asuint64(x) > 2 * asuint64(928.0))
 			/* Large x is special cased below.  */
 			abstop = 0;
 	}
 
-	/* vc3pm_exp2(x) = 2^(k/N) * 2^r, with 2^r in [2^(-1/2N),2^(1/2N)].  */
+	/* gsqpm_exp2(x) = 2^(k/N) * 2^r, with 2^r in [2^(-1/2N),2^(1/2N)].  */
 	/* x = k/N + r, with int k and r in [-1/2N, 1/2N].  */
 	kd = eval_as_double(x + Shift);
 	ki = asuint64(kd); /* k.  */
@@ -106,7 +106,7 @@ double vc3pm_exp2(double x)
 	tail = asdouble(T[idx]);
 	/* This is only a valid scale when -1023*N < k < 1024*N.  */
 	sbits = T[idx + 1] + top;
-	/* vc3pm_exp2(x) = 2^(k/N) * 2^r ~= scale + scale * (tail + 2^r - 1).  */
+	/* gsqpm_exp2(x) = 2^(k/N) * 2^r ~= scale + scale * (tail + 2^r - 1).  */
 	/* Evaluation is optimized assuming superscalar pipelined execution.  */
 	r2 = r * r;
 	/* Without fma the worst case error is 0.5/N ulp larger.  */

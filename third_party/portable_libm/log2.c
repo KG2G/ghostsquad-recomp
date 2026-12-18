@@ -1,5 +1,5 @@
 /*
- * Double-precision vc3pm_log2(x) function.
+ * Double-precision gsqpm_log2(x) function.
  *
  * Copyright (c) 2018, Arm Limited.
  * SPDX-License-Identifier: MIT
@@ -10,12 +10,12 @@
 #include "libm.h"
 #include "log2_data.h"
 
-#define T vc3pm_k__log2_data.tab
-#define T2 vc3pm_k__log2_data.tab2
-#define B vc3pm_k__log2_data.poly1
-#define A vc3pm_k__log2_data.poly
-#define InvLn2hi vc3pm_k__log2_data.invln2hi
-#define InvLn2lo vc3pm_k__log2_data.invln2lo
+#define T gsqpm_k__log2_data.tab
+#define T2 gsqpm_k__log2_data.tab2
+#define B gsqpm_k__log2_data.poly1
+#define A gsqpm_k__log2_data.poly
+#define InvLn2hi gsqpm_k__log2_data.invln2hi
+#define InvLn2lo gsqpm_k__log2_data.invln2lo
 #define N (1 << LOG2_TABLE_BITS)
 #define OFF 0x3fe6000000000000
 
@@ -25,7 +25,7 @@ static inline uint32_t top16(double x)
 	return asuint64(x) >> 48;
 }
 
-double vc3pm_log2(double x)
+double gsqpm_log2(double x)
 {
 	double_t z, r, r2, r4, y, invc, logc, kd, hi, lo, t1, t2, t3, p;
 	uint64_t ix, iz, tmp;
@@ -66,11 +66,11 @@ double vc3pm_log2(double x)
 	if (predict_false(top - 0x0010 >= 0x7ff0 - 0x0010)) {
 		/* x < 0x1p-1022 or inf or nan.  */
 		if (ix * 2 == 0)
-			return vc3pm_k__math_divzero(1);
+			return gsqpm_k__math_divzero(1);
 		if (ix == asuint64(INFINITY)) /* log(inf) == inf.  */
 			return x;
 		if ((top & 0x8000) || (top & 0x7ff0) == 0x7ff0)
-			return vc3pm_k__math_invalid(x);
+			return gsqpm_k__math_invalid(x);
 		/* x is subnormal, normalize it.  */
 		ix = asuint64(x * 0x1p52);
 		ix -= 52ULL << 52;
@@ -88,7 +88,7 @@ double vc3pm_log2(double x)
 	z = asdouble(iz);
 	kd = (double_t)k;
 
-	/* vc3pm_log2(x) = vc3pm_log2(z/c) + vc3pm_log2(c) + k.  */
+	/* gsqpm_log2(x) = gsqpm_log2(z/c) + gsqpm_log2(c) + k.  */
 	/* r ~= z/c - 1, |r| < 1/(2*N).  */
 #if __FP_FAST_FMA
 	/* rounding error: 0x1p-55/N.  */
@@ -105,12 +105,12 @@ double vc3pm_log2(double x)
 	t2 = rlo * InvLn2hi + r * InvLn2lo;
 #endif
 
-	/* hi + lo = r/ln2 + vc3pm_log2(c) + k.  */
+	/* hi + lo = r/ln2 + gsqpm_log2(c) + k.  */
 	t3 = kd + logc;
 	hi = t3 + t1;
 	lo = t3 - hi + t1 + t2;
 
-	/* vc3pm_log2(r+1) = r/ln2 + r^2*poly(r).  */
+	/* gsqpm_log2(r+1) = r/ln2 + r^2*poly(r).  */
 	/* Evaluation is optimized assuming superscalar pipelined execution.  */
 	r2 = r * r; /* rounding error: 0x1p-54/N^2.  */
 	r4 = r2 * r2;

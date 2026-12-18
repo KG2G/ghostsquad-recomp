@@ -10,10 +10,10 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/src" -w /src gs-a
   set -e
   cmake -S . -B build-appimage -G Ninja -DCMAKE_BUILD_TYPE=Release -DGSQUAD_NATIVE=OFF -DGSQUAD_STATIC_SHADERC=ON \
         -DVulkan_INCLUDE_DIR=/src/work/third_party/Vulkan-Headers/include
-  cmake --build build-appimage --target vc3
+  cmake --build build-appimage --target ghostsquad
   rm -rf build-appimage/AppDir
-  linuxdeploy --appdir build-appimage/AppDir -e build-appimage/runtime/vc3 \
-      -d tools/appimage/vc3-recomp.desktop -i tools/appimage/vc3-recomp.png --output appimage
+  linuxdeploy --appdir build-appimage/AppDir -e build-appimage/runtime/ghostsquad \
+      -d tools/appimage/ghostsquad-recomp.desktop -i tools/appimage/ghostsquad-recomp.png --output appimage
   mkdir -p dist && mv -f Ghost_Squad*-x86_64.AppImage dist/GhostSquad-recomp-x86_64.AppImage
 '
 echo "built $root/dist/GhostSquad-recomp-x86_64.AppImage"

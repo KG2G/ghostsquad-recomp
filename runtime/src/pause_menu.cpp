@@ -27,7 +27,7 @@
 #include "settings.h"
 #include "theme.h"
 
-namespace vc3::pause_menu {
+namespace gsq::pause_menu {
 
 namespace {
 
@@ -130,7 +130,7 @@ void ensure(int w, int h, float scale) {
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
     // Drawn by the game's renderer on the GPU (see frame()): its textures handed over by us, big meshes in parts.
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
-    io.BackendRendererName = "vc3";
+    io.BackendRendererName = "ghostsquad";
     io.ConfigInputTrickleEventQueue = false;  // a click arriving with a mouse move counts at once, not a frame later
     io.FontGlobalScale = 1.25f * scale;
     style(scale);
@@ -696,4 +696,4 @@ void frame(SDL_Window* win) {
                      double(SDL_GetTicksNS() - t0) / 1e6, size_t(dd->TotalVtxCount));
 }
 
-}  // namespace vc3::pause_menu
+}  // namespace gsq::pause_menu

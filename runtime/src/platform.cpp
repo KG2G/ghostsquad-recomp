@@ -24,7 +24,7 @@
 #include <timeapi.h>
 #endif
 
-namespace vc3::platform {
+namespace gsq::platform {
 
 std::filesystem::path exe_path() {
 #ifdef _WIN32
@@ -299,7 +299,7 @@ void relaunch(bool test_mode, bool launcher) {
     std::vector<std::string> args;
     for (size_t i = 0; i < g_args.size(); ++i)
         if (!i || (g_args[i] != "--launcher" && g_args[i] != "--no-launcher")) args.push_back(g_args[i]);
-    if (args.empty()) args.push_back("vc3");
+    if (args.empty()) args.push_back("ghostsquad");
     args.push_back(launcher ? "--launcher" : "--no-launcher");  // (default: straight back into the game)
     std::fflush(stderr);
     std::fflush(stdout);
@@ -355,4 +355,4 @@ void unset_env(const char* name) {
 #endif
 }
 
-}  // namespace vc3::platform
+}  // namespace gsq::platform

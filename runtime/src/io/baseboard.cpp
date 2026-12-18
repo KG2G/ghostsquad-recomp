@@ -17,7 +17,7 @@
 #include "io/ohci.h"
 #include "io/usb.h"
 
-namespace vc3::io::baseboard {
+namespace gsq::io::baseboard {
 
 using u8 = uint8_t;
 
@@ -632,4 +632,4 @@ void init() {
     ohci::attach(0, 1, &g_sc);
 }
 
-}  // namespace vc3::io::baseboard
+}  // namespace gsq::io::baseboard

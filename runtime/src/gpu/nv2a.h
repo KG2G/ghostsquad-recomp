@@ -15,7 +15,7 @@
 
 #include <cstdint>
 
-namespace vc3::gpu {
+namespace gsq::gpu {
 
 void init_hardware();  // registers MMIO, maps PRAMIN, starts vblank + GPU threads
 void set_scanout(uint32_t addr);  // PCRTC_START, as programmed by AvSetDisplayMode
@@ -56,4 +56,4 @@ void set_crosshair(const char* which, float size);  // which: "on" (both players
 
 void shutdown();
 
-}  // namespace vc3::gpu
+}  // namespace gsq::gpu

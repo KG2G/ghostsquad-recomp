@@ -25,7 +25,7 @@
 
 struct SDL_Window;
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 
 // A shader met for the first time builds in the background (startup builds every known
 // one, see shader_seed). A draw that needs one still building waits until it is ready,
@@ -276,4 +276,4 @@ Device* device();
 Device* create_gl_device();      // current GL context required
 Device* create_vulkan_device();  // nullptr if Vulkan is unavailable
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev

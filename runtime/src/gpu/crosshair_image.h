@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3::gpu::crosshair {
+namespace gsq::gpu::crosshair {
 
 struct Image {
     int w = 0, h = 0;
@@ -25,4 +25,4 @@ bool game_style();
 // Whether `path` is an image this can read, and its size (the launcher shows it).
 bool probe(const char* path, int& w, int& h);
 
-}  // namespace vc3::gpu::crosshair
+}  // namespace gsq::gpu::crosshair

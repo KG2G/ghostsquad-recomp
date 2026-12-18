@@ -6,8 +6,8 @@
 #include "platform.h"
 #include "settings.h"
 #include "updater.h"
-#include "vc3/memory.h"
-#include "vc3/recomp.h"
+#include "gsq/memory.h"
+#include "gsq/recomp.h"
 
 #include <SDL3/SDL.h>
 
@@ -44,14 +44,14 @@ static constexpr sock_t kNoSock = -1;
 static void close_sock(sock_t s) { ::close(s); }
 #endif
 
-namespace vc3::gpu {
+namespace gsq::gpu {
 int det_gpu_load();
 void det_cost_adapt(int dir, uint32_t frame);
 }
-namespace vc3::netplay {
+namespace gsq::netplay {
 namespace {
 
-// Packets: "VC3N", protocol version, type, then the type's fields (little endian).
+// Packets: "GSQN", protocol version, type, then the type's fields (little endian).
 constexpr char kMagic[4] = {'V', 'C', '3', 'N'};
 constexpr uint8_t kProto = 1;
 // (Read once: the network thread must not call getenv while the main thread sets variables.)
@@ -1177,4 +1177,4 @@ std::string local_addresses() {
     return out;
 }
 
-}  // namespace vc3::netplay
+}  // namespace gsq::netplay

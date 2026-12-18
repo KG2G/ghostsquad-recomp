@@ -37,7 +37,7 @@ extern "C" __declspec(dllimport) BOOLEAN __stdcall HidD_GetProductString(HANDLE,
 #include "settings.h"
 #include "pause.h"
 
-namespace vc3::io::input {
+namespace gsq::io::input {
 
 const char* const kActions[kActionCount] = {"trigger", "reload", "pedal", "change", "start", "coin",
                                             "up",      "down",   "left",  "right",  "rapid", "recenter"};
@@ -256,7 +256,7 @@ void run_evdev(EvDev dev, RawState* st) {
 // dots, ABS_HAT0X..HAT3Y, 1023 = not seen), matched by their Bluetooth address (uniq) -- or, where a kernel leaves
 // that empty on one of them, by their physical path, or (one remote) the only IR device with the only core device.
 // A Wii Remote Plus (RVL-CNT-01-TR, the Pro Controller's product id) wasn't listed at all on one system (issue #32):
-// the devices seen are logged once (VC3: "[input] Wii remote devices: ...") so a report shows why.
+// the devices seen are logged once ("[input] Wii remote devices: ...") so a report shows why.
 // A Nunchuk gets its own device ("Nintendo Wii Remote Nunchuk": BTN_C / BTN_Z, the stick on ABS_HAT0X/Y, -120..120,
 // up positive), paired like the IR one; it comes and goes with the plug, so run_wii looks for it again now and then.
 struct WiiDev { std::string core, ir, nunchuk, name; };
@@ -625,7 +625,7 @@ void raw_thread() {
     WNDCLASSW wc{};
     wc.lpfnWndProc = raw_wndproc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"vc3_rawinput";
+    wc.lpszClassName = L"gsq_rawinput";
     RegisterClassW(&wc);
     HWND hw = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     // Mice (generic desktop page, usage 2), also while the game window isn't focused. SDL only
@@ -1362,7 +1362,7 @@ void fx_galloping(uint8_t* d, int start, int end, int first_foot, int second_foo
     d[0] = 0x23, d[1] = uint8_t(zones), d[2] = uint8_t(zones >> 8);
     d[3] = uint8_t(((second_foot & 7) << 3) | (first_foot & 7)), d[4] = uint8_t(hz);
 }
-// Weapon types (as Virtua Cop 3's; the game's hooks.cpp maps its weapons onto them -- Ghost Squad: 7 handgun,
+// Weapon types (the game's hooks.cpp maps its weapons onto them -- Ghost Squad: 7 handgun,
 // 2 machine gun, 10 chaingun, 4 shotgun; also 11 sniper, 12 machine pistol, 13 battle rifle): 7 handgun (6: the 99-round one), 2 G36C, 3 MP7, 4 M4 shotgun, 5 M629
 // magnum, 9 SAM-92A missile launcher, 10 LMG249.
 // The game shoots once the trigger is past half its travel (zone 5; the press threshold 16000 in pad_down): the clicks
@@ -1879,4 +1879,4 @@ std::vector<std::string> raw_device_names(bool* access_ok) {
     return out;
 }
 
-}  // namespace vc3::io::input
+}  // namespace gsq::io::input

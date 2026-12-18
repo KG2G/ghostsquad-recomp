@@ -8,7 +8,7 @@
 #include "objects.h"
 #include "ps.h"
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 // ---------------------------------------------------------------- critical sections
 // RTL_CRITICAL_SECTION { DISPATCHER_HEADER Event; LONG LockCount@0x10; LONG RecursionCount@0x14; HANDLE OwningThread@0x18 }
@@ -248,4 +248,4 @@ KEXPORT(RtlTimeFieldsToTime) {
     return 1;
 }
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

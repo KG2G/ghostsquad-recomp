@@ -10,9 +10,9 @@
  * ====================================================
  *
  */
-/* vc3pm_atan2(y,x)
+/* gsqpm_atan2(y,x)
  * Method :
- *      1. Reduce y to positive by vc3pm_atan2(y,x)=-vc3pm_atan2(-y,x).
+ *      1. Reduce y to positive by gsqpm_atan2(y,x)=-gsqpm_atan2(-y,x).
  *      2. Reduce x to positive by (if x and y are unexceptional):
  *              ARG (x+iy) = arctan(y/x)           ... if x > 0,
  *              ARG (x+iy) = pi - arctan[y/(-x)]   ... if x < 0,
@@ -43,7 +43,7 @@ static const double
 pi     = 3.1415926535897931160E+00, /* 0x400921FB, 0x54442D18 */
 pi_lo  = 1.2246467991473531772E-16; /* 0x3CA1A626, 0x33145C07 */
 
-double vc3pm_atan2(double y, double x)
+double gsqpm_atan2(double y, double x)
 {
 	double z;
 	uint32_t m,lx,ly,ix,iy;
@@ -53,7 +53,7 @@ double vc3pm_atan2(double y, double x)
 	EXTRACT_WORDS(ix, lx, x);
 	EXTRACT_WORDS(iy, ly, y);
 	if ((ix-0x3ff00000 | lx) == 0)  /* x = 1.0 */
-		return vc3pm_atan(y);
+		return gsqpm_atan(y);
 	m = ((iy>>31)&1) | ((ix>>30)&2);  /* 2*sign(x)+sign(y) */
 	ix = ix & 0x7fffffff;
 	iy = iy & 0x7fffffff;
@@ -62,9 +62,9 @@ double vc3pm_atan2(double y, double x)
 	if ((iy|ly) == 0) {
 		switch(m) {
 		case 0:
-		case 1: return y;   /* vc3pm_atan(+-0,+anything)=+-0 */
-		case 2: return  pi; /* vc3pm_atan(+0,-anything) = pi */
-		case 3: return -pi; /* vc3pm_atan(-0,-anything) =-pi */
+		case 1: return y;   /* gsqpm_atan(+-0,+anything)=+-0 */
+		case 2: return  pi; /* gsqpm_atan(+0,-anything) = pi */
+		case 3: return -pi; /* gsqpm_atan(-0,-anything) =-pi */
 		}
 	}
 	/* when x = 0 */
@@ -74,17 +74,17 @@ double vc3pm_atan2(double y, double x)
 	if (ix == 0x7ff00000) {
 		if (iy == 0x7ff00000) {
 			switch(m) {
-			case 0: return  pi/4;   /* vc3pm_atan(+INF,+INF) */
-			case 1: return -pi/4;   /* vc3pm_atan(-INF,+INF) */
-			case 2: return  3*pi/4; /* vc3pm_atan(+INF,-INF) */
-			case 3: return -3*pi/4; /* vc3pm_atan(-INF,-INF) */
+			case 0: return  pi/4;   /* gsqpm_atan(+INF,+INF) */
+			case 1: return -pi/4;   /* gsqpm_atan(-INF,+INF) */
+			case 2: return  3*pi/4; /* gsqpm_atan(+INF,-INF) */
+			case 3: return -3*pi/4; /* gsqpm_atan(-INF,-INF) */
 			}
 		} else {
 			switch(m) {
-			case 0: return  0.0; /* vc3pm_atan(+...,+INF) */
-			case 1: return -0.0; /* vc3pm_atan(-...,+INF) */
-			case 2: return  pi;  /* vc3pm_atan(+...,-INF) */
-			case 3: return -pi;  /* vc3pm_atan(-...,-INF) */
+			case 0: return  0.0; /* gsqpm_atan(+...,+INF) */
+			case 1: return -0.0; /* gsqpm_atan(-...,+INF) */
+			case 2: return  pi;  /* gsqpm_atan(+...,-INF) */
+			case 3: return -pi;  /* gsqpm_atan(-...,-INF) */
 			}
 		}
 	}
@@ -92,16 +92,16 @@ double vc3pm_atan2(double y, double x)
 	if (ix+(64<<20) < iy || iy == 0x7ff00000)
 		return m&1 ? -pi/2 : pi/2;
 
-	/* z = vc3pm_atan(|y/x|) without spurious underflow */
+	/* z = gsqpm_atan(|y/x|) without spurious underflow */
 	if ((m&2) && iy+(64<<20) < ix)  /* |y/x| < 0x1p-64, x<0 */
 		z = 0;
 	else
-		z = vc3pm_atan(fabs(y/x));
+		z = gsqpm_atan(fabs(y/x));
 	switch (m) {
-	case 0: return z;              /* vc3pm_atan(+,+) */
-	case 1: return -z;             /* vc3pm_atan(-,+) */
-	case 2: return pi - (z-pi_lo); /* vc3pm_atan(+,-) */
+	case 0: return z;              /* gsqpm_atan(+,+) */
+	case 1: return -z;             /* gsqpm_atan(-,+) */
+	case 2: return pi - (z-pi_lo); /* gsqpm_atan(+,-) */
 	default: /* case 3 */
-		return (z-pi_lo) - pi; /* vc3pm_atan(-,-) */
+		return (z-pi_lo) - pi; /* gsqpm_atan(-,-) */
 	}
 }

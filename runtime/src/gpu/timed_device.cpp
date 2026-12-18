@@ -4,7 +4,7 @@
 #include <chrono>
 #include <cstdio>
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 namespace {
 
 enum Cat { kDraw, kUpload, kCopy, kRead, kWait, kTarget, kClear, kProgram, kStream, kFlush, kTexture, kCount };
@@ -161,4 +161,4 @@ std::string take_timing_report(double frames, double* total_ms) {
     return r;
 }
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev

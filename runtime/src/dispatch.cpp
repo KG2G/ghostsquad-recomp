@@ -8,16 +8,16 @@
 #include "det.h"
 #include "kernel/ke.h"
 #include "kernel/kernel.h"
-#include "vc3/helpers.h"
-#include "vc3/recomp.h"
+#include "gsq/helpers.h"
+#include "gsq/recomp.h"
 
-namespace vc3::kernel::ke { void note_clock_read(const char* which, uint32_t caller); }
+namespace gsq::kernel::ke { void note_clock_read(const char* which, uint32_t caller); }
 
-namespace vc3 {
+namespace gsq {
 
 GuestFunc lookup_function(uint32_t addr) {
-    const FuncEntry* end = vc3_func_table + vc3_func_table_size;
-    const FuncEntry* it = std::lower_bound(vc3_func_table, end, addr,
+    const FuncEntry* end = gsq_func_table + gsq_func_table_size;
+    const FuncEntry* it = std::lower_bound(gsq_func_table, end, addr,
                                            [](const FuncEntry& e, uint32_t a) { return e.addr < a; });
     return (it != end && it->addr == addr) ? it->fn : nullptr;
 }
@@ -30,7 +30,7 @@ static void dump_regs(const Cpu& c) {
 [[noreturn]] static void unknown_target(Cpu& c, uint32_t target, const char* how) {
     std::fprintf(stderr, "[dispatch] %s to unknown guest address %08x (return address on stack %08x)\n", how,
                  target, rd<uint32_t>(c.esp));
-    std::fprintf(stderr, "           if this is real code, add it with: vc3recomp ... --entry 0x%08x\n", target);
+    std::fprintf(stderr, "           if this is real code, add it with: gsqrecomp ... --entry 0x%08x\n", target);
     dump_regs(c);
     std::abort();
 }
@@ -111,4 +111,4 @@ void cpuid(Cpu& c) {
     }
 }
 
-}  // namespace vc3
+}  // namespace gsq

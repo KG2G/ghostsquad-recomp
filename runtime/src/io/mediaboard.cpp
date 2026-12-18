@@ -13,7 +13,7 @@
 #include "kernel/ke.h"
 #include "mmio.h"
 
-namespace vc3::io::mediaboard {
+namespace gsq::io::mediaboard {
 
 namespace {
 
@@ -134,4 +134,4 @@ void init() {
     kernel::io::register_raw_device("\\Device\\MbRom1", 0x800ull * 512, mbrom_read, nullptr, "\\??\\mbrom1:");
 }
 
-}  // namespace vc3::io::mediaboard
+}  // namespace gsq::io::mediaboard

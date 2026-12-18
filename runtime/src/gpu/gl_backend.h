@@ -15,7 +15,7 @@
 #include "gpu/device.h"
 #include "gpu/pgraph_internal.h"
 
-namespace vc3::gpu::pgraph::glb {
+namespace gsq::gpu::pgraph::glb {
 
 // Reads the display options (GSQUAD_WIDESCREEN, GSQUAD_RES_SCALE, GSQUAD_WIDE_HUD); main calls it
 // once the launcher has set them, before anything renders.
@@ -149,4 +149,4 @@ void shader_warmup_progress(int& done, int& total);
 // (dev, GSQUAD_CAM_NEAR) the camera at the end of the last frame and whether it is near the spot.
 extern float g_cam[3];
 extern std::atomic<bool> g_cam_near;
-}  // namespace vc3::gpu::pgraph::glb
+}  // namespace gsq::gpu::pgraph::glb

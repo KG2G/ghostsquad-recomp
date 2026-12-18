@@ -11,9 +11,9 @@
 #include "ps.h"
 #include "scheduler.h"
 #include "det.h"
-#include "vc3/memory.h"
+#include "gsq/memory.h"
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 namespace {
 std::mutex g_kmutex;
@@ -556,4 +556,4 @@ KEXPORT(ObfDereferenceObject) {
     return 0;
 }
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

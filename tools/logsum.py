@@ -42,7 +42,7 @@ def parse(lines):
             runs.append(Run())
             r = runs[-1]
             where = ""
-        if line.startswith("[log] vcop3-recomp ") or line.startswith("[log] system:") or line.startswith("[log] CPU:"):
+        if line.startswith("[log] ghostsquad-recomp ") or line.startswith("[log] system:") or line.startswith("[log] CPU:"):
             r.head.append(line[6:])
         elif line.startswith("[present] OpenGL") or line.startswith("[present] Vulkan") or line.startswith("[present] display"):
             r.head.append(line[10:])

@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <cstring>
 
-#include "vc3/helpers.h"
-#include "vc3/memory.h"
+#include "gsq/helpers.h"
+#include "gsq/memory.h"
 
-namespace vc3::gpu::pgraph::detail {
+namespace gsq::gpu::pgraph::detail {
 
 using Vec4 = std::array<float, 4>;
 
@@ -208,4 +208,4 @@ u32 swizzle_offset(u32 x, u32 y, u32 log_w, u32 log_h);
 u32 fetch_texel(const Texture& t, u32 x, u32 y);
 void warn_once(const char* what, u32 v);
 
-}  // namespace vc3::gpu::pgraph::detail
+}  // namespace gsq::gpu::pgraph::detail

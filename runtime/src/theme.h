@@ -2,7 +2,7 @@
 // The launcher's and the pause menu's colors: Ghost Squad green (from the game's logo) on dark olive.
 #include <imgui.h>
 
-namespace vc3::theme {
+namespace gsq::theme {
 inline const ImVec4 kAccent{0.45f, 0.85f, 0.30f, 1.0f};  // the logo's green (titles, check marks)
 inline const ImVec4 kPlay{0.17f, 0.38f, 0.10f, 1.0f};    // the PLAY button
 inline const ImVec4 kPlayHover{0.24f, 0.52f, 0.14f, 1.0f};
@@ -41,4 +41,4 @@ inline void colors(ImGuiStyle& s) {
     c[ImGuiCol_TextSelectedBg] = ImVec4(0.38f, 0.74f, 0.24f, 0.35f);
     c[ImGuiCol_NavCursor] = ImVec4(1.0f, 0.75f, 0.20f, 1.0f);  // (amber: easy to find on the green)
 }
-}  // namespace vc3::theme
+}  // namespace gsq::theme

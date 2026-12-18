@@ -1,10 +1,10 @@
-#include "vc3/memory.h"
+#include "gsq/memory.h"
 
 #include <cerrno>
 #include <cstring>
 #include <vector>
 
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -13,11 +13,11 @@
 #include <unistd.h>
 #endif
 
-namespace vc3 {
+namespace gsq {
 uint8_t* g_mem = nullptr;
 }
 
-namespace vc3::mem {
+namespace gsq::mem {
 
 static constexpr size_t kGuestSpace = size_t(1) << 32;
 
@@ -112,7 +112,7 @@ bool init(std::string& err) {
     }
     g_mem = static_cast<uint8_t*>(base);
 
-    g_ram_fd = memfd_create("vc3-guest-ram", MFD_CLOEXEC);
+    g_ram_fd = memfd_create("gsq-guest-ram", MFD_CLOEXEC);
     if (g_ram_fd < 0 || ftruncate(g_ram_fd, kRamSize) != 0) {
         err = std::string("memfd for guest RAM: ") + std::strerror(errno);
         return false;
@@ -141,4 +141,4 @@ void shutdown() {
 
 #endif
 
-}  // namespace vc3::mem
+}  // namespace gsq::mem

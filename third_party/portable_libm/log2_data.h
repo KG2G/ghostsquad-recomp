@@ -23,6 +23,6 @@ extern hidden const struct log2_data {
 		double chi, clo;
 	} tab2[1 << LOG2_TABLE_BITS];
 #endif
-} vc3pm_k__log2_data;
+} gsqpm_k__log2_data;
 
 #endif

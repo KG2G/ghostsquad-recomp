@@ -10,7 +10,7 @@
 
 struct SDL_Window;
 
-namespace vc3::gpu::dev::vk {
+namespace gsq::gpu::dev::vk {
 
 struct Context {
     VkInstance instance = VK_NULL_HANDLE;
@@ -53,4 +53,4 @@ VkSemaphore presenter_timeline();
 // ahead of its signal would block the queue for good.
 void presenter_submitted(uint64_t v);
 
-}  // namespace vc3::gpu::dev::vk
+}  // namespace gsq::gpu::dev::vk

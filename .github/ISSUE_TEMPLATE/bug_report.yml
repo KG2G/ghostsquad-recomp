@@ -9,21 +9,21 @@ body:
 
         Thanks for reporting! **A log file is required**: without it most problems can't be looked into.
 
-        **Where to find the log:** in the launcher, press **Open log folder** (bottom left) and take `vc3.log`.
-        If the game crashed or closed unexpectedly, also take `vc3.crash.log` (and `vc3.prev.log` if it's there).
+        **Where to find the log:** in the launcher, press **Open log folder** (bottom left) and take `ghostsquad.log`
+        (it holds the last few runs, crashes included).
         Logs contain no names, paths or clock times.
 
         Default log folders, if the launcher won't open:
-        - Windows: `%APPDATA%\vcop3-recomp\vcop3-recomp\` (or your own install folder, if you chose one)
-        - Linux / Steam Deck: `~/.local/share/vcop3-recomp/vcop3-recomp/` (or your own install folder)
+        - Windows: `%APPDATA%\ghostsquad-recomp\ghostsquad-recomp\` (or your own install folder, if you chose one)
+        - Linux / Steam Deck: `~/.local/share/ghostsquad-recomp/ghostsquad-recomp/` (or your own install folder)
 
         Please play until the problem has happened, then quit the game normally before taking the log.
   - type: input
     id: version
     attributes:
       label: Version
-      description: In the first lines of vc3.log ("vcop3-recomp 0.1.x"), or the release you downloaded.
-      placeholder: e.g. 0.1.19
+      description: In the first lines of ghostsquad.log ("ghostsquad-recomp 0.1.x"), or the release you downloaded.
+      placeholder: e.g. 0.1.0
     validations:
       required: true
   - type: dropdown
@@ -60,7 +60,7 @@ body:
     id: log
     attributes:
       label: Log file (required)
-      description: Drag and drop `vc3.log` into this box to attach it (it holds the last few runs, crashes included).
-      placeholder: Drop vc3.log here
+      description: Drag and drop `ghostsquad.log` into this box to attach it (it holds the last few runs, crashes included).
+      placeholder: Drop ghostsquad.log here
     validations:
       required: true

@@ -1,7 +1,7 @@
 // Ghost Squad: hardware-facing constants the shared core needs (gun calibration, ...).
 #pragma once
 
-namespace vc3::game_config {
+namespace gsq::game_config {
 
 // GUN ADJUSTMENT factory DEFAULT per player (test menu), in the game's centred gun units:
 // x at the LEFT / CENTER / RIGHT dots (pixels 15.5 / 319.5 / 623.5), y at TOP / CENTER / BOTTOM
@@ -12,4 +12,4 @@ constexpr GunDefault kGunDefault[2] = {
     {{-300.f, -25.f, 242.f}, {229.f, 29.f, -174.f}},  // player 2
 };
 
-}  // namespace vc3::game_config
+}  // namespace gsq::game_config

@@ -10,9 +10,9 @@
 #include <initializer_list>
 #include <string>
 
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 
-namespace vc3::kernel::ps {
+namespace gsq::kernel::ps {
 
 constexpr uint32_t kKpcrIrql = 0x24;
 
@@ -42,4 +42,4 @@ uint32_t current_thread_id();
 // DPCs and interrupt service routines. Caller must hold the guest lock.
 uint32_t call_guest_stdcall(uint32_t fn, std::initializer_list<uint32_t> args, uint8_t irql);
 
-}  // namespace vc3::kernel::ps
+}  // namespace gsq::kernel::ps

@@ -2,7 +2,7 @@
 #pragma once
 #include "io/usb.h"
 
-namespace vc3::io::ohci {
+namespace gsq::io::ohci {
 
 void init();                                          // registers both controllers, starts the frame thread
 void attach(int controller, int port, usb::Device* dev);  // plug a device into a root-hub port
@@ -13,4 +13,4 @@ bool overlaps_descriptors(uint32_t lo, uint32_t hi);
 void descriptor_range(uint32_t& lo, uint32_t& hi);
 
 void start_det();  // deterministic mode: frames from the virtual clock (det.h) instead of the thread
-}  // namespace vc3::io::ohci
+}  // namespace gsq::io::ohci

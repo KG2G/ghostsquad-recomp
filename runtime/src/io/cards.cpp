@@ -11,7 +11,7 @@
 
 #include "settings.h"
 
-namespace vc3::io::cards {
+namespace gsq::io::cards {
 
 namespace fs = std::filesystem;
 
@@ -257,4 +257,4 @@ bool write(int p, size_t block, size_t count, const uint8_t* data) {
     return s.file.empty() || save_file(fs::path(folder()) / s.file, s.data);
 }
 
-}  // namespace vc3::io::cards
+}  // namespace gsq::io::cards

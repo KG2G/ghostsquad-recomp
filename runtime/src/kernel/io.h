@@ -4,7 +4,7 @@
 #include <functional>
 #include <string>
 
-namespace vc3::kernel::io {
+namespace gsq::kernel::io {
 
 // Byte-addressed raw access; return bytes moved (or -1 on error).
 using RawFn = std::function<long(uint64_t offset, uint8_t* buf, uint32_t len)>;
@@ -14,4 +14,4 @@ void register_raw_device(const std::string& device, uint64_t size, RawFn read, R
 // Add a symbolic link "\??\x:" -> device path.
 void add_symlink(const std::string& link, const std::string& target);
 
-}  // namespace vc3::kernel::io
+}  // namespace gsq::kernel::io

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3::gpu::match {
+namespace gsq::gpu::match {
 
 bool load(const std::vector<std::string>& files);  // replaces the fingerprints; false when one can't be read
 bool active();
@@ -16,4 +16,4 @@ void feed(const uint8_t* rgba, int w, int h, uint64_t vblank);
 int score();  // the last picture's best match, percent (0-100)
 void report();  // each fingerprint's best match so far, to the log
 
-}  // namespace vc3::gpu::match
+}  // namespace gsq::gpu::match

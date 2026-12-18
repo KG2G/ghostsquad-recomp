@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3::platform {
+namespace gsq::platform {
 
 // The running program's own file (Linux: /proc/self/exe; Windows: GetModuleFileName).
 std::filesystem::path exe_path();
@@ -14,7 +14,7 @@ std::filesystem::path exe_path();
 std::filesystem::path program_dir();
 // The default data folder, computed without creating it (SDL_GetPrefPath creates it, which would
 // leave an empty folder behind for installs that live elsewhere): Windows
-// %APPDATA%\vcop3-recomp\vcop3-recomp, Linux $XDG_DATA_HOME (~/.local/share)/vcop3-recomp/vcop3-recomp.
+// %APPDATA%\ghostsquad-recomp\ghostsquad-recomp, Linux $XDG_DATA_HOME (~/.local/share)/ghostsquad-recomp/ghostsquad-recomp.
 std::filesystem::path user_data_dir();
 #ifdef _WIN32
 // Set an open file's size without writing the new part: marked sparse first (unwritten
@@ -78,4 +78,4 @@ double memory_mb();
 
 // Open files of this process (Linux; -1 elsewhere).
 int open_file_count();
-}  // namespace vc3::platform
+}  // namespace gsq::platform

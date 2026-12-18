@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3 {
+namespace gsq {
 
 struct XbeSection {
     std::string name;
@@ -47,4 +47,4 @@ private:
     std::vector<uint8_t> data_;
 };
 
-}  // namespace vc3
+}  // namespace gsq

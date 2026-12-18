@@ -13,9 +13,9 @@
 #include <string_view>
 #include <vector>
 
-namespace vc3 {
+namespace gsq {
 
-std::set<uint32_t> g_hook_entries;  // functions that call vc3::guest_hook(c, entry) first
+std::set<uint32_t> g_hook_entries;  // functions that call gsq::guest_hook(c, entry) first
 
 std::string fn_name(uint32_t va) {
     char b[32];
@@ -118,15 +118,15 @@ public:
                 ++stats_.lifted;
             } else {
                 ++stats_.unlifted[ZydisMnemonicGetString(in.insn.mnemonic)];
-                out_ = F("vc3::unimplemented_insn(c, $0, \"$1\");", {hex(va), cstr_escape(disasm(in))});
+                out_ = F("gsq::unimplemented_insn(c, $0, \"$1\");", {hex(va), cstr_escape(disasm(in))});
                 falls_ = false;
             }
             if (falls_) emit_fallthrough(va);
             bodies.emplace_back(va, out_);
         }
 
-        std::string s = "void " + fn_name(f_.entry) + "(vc3::Cpu& c) {\n";
-        if (g_hook_entries.count(f_.entry)) s += "    if (vc3::guest_hook(c, " + hex(f_.entry) + ")) return;\n";
+        std::string s = "void " + fn_name(f_.entry) + "(gsq::Cpu& c) {\n";
+        if (g_hook_entries.count(f_.entry)) s += "    if (gsq::guest_hook(c, " + hex(f_.entry) + ")) return;\n";
         if (f_.insns.empty() || f_.insns.begin()->first != f_.entry) {
             labels_.insert(f_.entry);
             s += "    goto " + label(f_.entry) + ";\n";
@@ -252,7 +252,7 @@ private:
     }
     std::string tail_call(uint32_t t) const {
         if (an_.is_function(t)) return fn_name(t) + "(c); return;";
-        return F("vc3::jump_indirect(c, $0); return;", {hex(t)});
+        return F("gsq::jump_indirect(c, $0); return;", {hex(t)});
     }
 
     // ------------------------------------------------------------ operands
@@ -283,8 +283,8 @@ private:
         const auto w = ZydisRegisterGetWidth(ZYDIS_MACHINE_MODE_LEGACY_32, r);
         const std::string g = gpr32(r);
         if (w == 32) return g + " = u32(" + v + ");";
-        if (w == 16) return "vc3::set16(" + g + ", u16(" + v + "));";
-        return std::string(is_high8(r) ? "vc3::set8h(" : "vc3::set8l(") + g + ", u8(" + v + "));";
+        if (w == 16) return "gsq::set16(" + g + ", u16(" + v + "));";
+        return std::string(is_high8(r) ? "gsq::set8h(" : "gsq::set8l(") + g + ", u8(" + v + "));";
     }
 
     bool addr_expr(const ZydisDecodedOperand& o, std::string& out) const {
@@ -326,7 +326,7 @@ private:
                 out = reg_read(o.reg.value);
                 return true;
             case ZYDIS_OPERAND_TYPE_MEMORY:
-                out = "vc3::rd<" + ut(o.size) + ">(ea)";
+                out = "gsq::rd<" + ut(o.size) + ">(ea)";
                 return true;
             case ZYDIS_OPERAND_TYPE_IMMEDIATE:
                 out = ut(as_bits) + "(" + hex(o.imm.value.u & mask(as_bits)) + ")";
@@ -343,7 +343,7 @@ private:
             return true;
         }
         if (o.type == ZYDIS_OPERAND_TYPE_MEMORY) {
-            out = "vc3::wr<" + ut(o.size) + ">(ea, " + ut(o.size) + "(" + v + "));";
+            out = "gsq::wr<" + ut(o.size) + ">(ea, " + ut(o.size) + "(" + v + "));";
             return true;
         }
         return false;
@@ -397,8 +397,8 @@ private:
     std::string szp(const char* var = "r") const {
         std::string s, v = var;
         if (need(ZF)) s += "c.zf = " + v + " == 0; ";
-        if (need(SF)) s += "c.sf = vc3::msb(" + v + "); ";
-        if (need(PF)) s += "c.pf = vc3::parity(" + v + "); ";
+        if (need(SF)) s += "c.sf = gsq::msb(" + v + "); ";
+        if (need(PF)) s += "c.pf = gsq::parity(" + v + "); ";
         return s;
     }
 
@@ -467,32 +467,32 @@ private:
             case ZYDIS_MNEMONIC_DIV: case ZYDIS_MNEMONIC_IDIV: return lift_div(m == ZYDIS_MNEMONIC_IDIV);
             case ZYDIS_MNEMONIC_CDQ: out_ += "c.edx = u32(s32(c.eax) >> 31);"; return true;
             case ZYDIS_MNEMONIC_CWDE: out_ += "c.eax = u32(s32(s16(c.eax)));"; return true;
-            case ZYDIS_MNEMONIC_CBW: out_ += "vc3::set16(c.eax, u16(s16(s8(c.eax))));"; return true;
-            case ZYDIS_MNEMONIC_CWD: out_ += "vc3::set16(c.edx, u16(s16(c.eax) >> 15));"; return true;
+            case ZYDIS_MNEMONIC_CBW: out_ += "gsq::set16(c.eax, u16(s16(s8(c.eax))));"; return true;
+            case ZYDIS_MNEMONIC_CWD: out_ += "gsq::set16(c.edx, u16(s16(c.eax) >> 15));"; return true;
             case ZYDIS_MNEMONIC_XCHG: return lift_xchg();
             case ZYDIS_MNEMONIC_XADD: return lift_xadd();
             case ZYDIS_MNEMONIC_CMPXCHG: return lift_cmpxchg();
             case ZYDIS_MNEMONIC_BSWAP: {
                 std::string v, w;
-                if (!rd(0, v) || !wrt(0, "vc3::bswap32(" + v + ")", w)) return false;
+                if (!rd(0, v) || !wrt(0, "gsq::bswap32(" + v + ")", w)) return false;
                 out_ += w;
                 return true;
             }
             case ZYDIS_MNEMONIC_BSF: case ZYDIS_MNEMONIC_BSR: return lift_bitscan(m == ZYDIS_MNEMONIC_BSR);
             case ZYDIS_MNEMONIC_BT: case ZYDIS_MNEMONIC_BTS: case ZYDIS_MNEMONIC_BTR: case ZYDIS_MNEMONIC_BTC:
                 return lift_bt(m);
-            case ZYDIS_MNEMONIC_LEAVE: out_ += "c.esp = c.ebp; c.ebp = vc3::pop32(c);"; return true;
+            case ZYDIS_MNEMONIC_LEAVE: out_ += "c.esp = c.ebp; c.ebp = gsq::pop32(c);"; return true;
             case ZYDIS_MNEMONIC_CLD: out_ += "c.df = false;"; return true;
             case ZYDIS_MNEMONIC_STD: out_ += "c.df = true;"; return true;
             case ZYDIS_MNEMONIC_CLC: out_ += "c.cf = false;"; return true;
             case ZYDIS_MNEMONIC_STC: out_ += "c.cf = true;"; return true;
             case ZYDIS_MNEMONIC_CMC: out_ += "c.cf = !c.cf;"; return true;
-            case ZYDIS_MNEMONIC_SAHF: out_ += "vc3::sahf(c);"; return true;
-            case ZYDIS_MNEMONIC_LAHF: out_ += "vc3::lahf(c);"; return true;
-            case ZYDIS_MNEMONIC_PUSHFD: out_ += "vc3::push32(c, vc3::pack_eflags(c));"; return true;
-            case ZYDIS_MNEMONIC_POPFD: out_ += "vc3::unpack_eflags(c, vc3::pop32(c));"; return true;
-            case ZYDIS_MNEMONIC_PUSHAD: out_ += "vc3::pushad(c);"; return true;
-            case ZYDIS_MNEMONIC_POPAD: out_ += "vc3::popad(c);"; return true;
+            case ZYDIS_MNEMONIC_SAHF: out_ += "gsq::sahf(c);"; return true;
+            case ZYDIS_MNEMONIC_LAHF: out_ += "gsq::lahf(c);"; return true;
+            case ZYDIS_MNEMONIC_PUSHFD: out_ += "gsq::push32(c, gsq::pack_eflags(c));"; return true;
+            case ZYDIS_MNEMONIC_POPFD: out_ += "gsq::unpack_eflags(c, gsq::pop32(c));"; return true;
+            case ZYDIS_MNEMONIC_PUSHAD: out_ += "gsq::pushad(c);"; return true;
+            case ZYDIS_MNEMONIC_POPAD: out_ += "gsq::popad(c);"; return true;
             case ZYDIS_MNEMONIC_IN: case ZYDIS_MNEMONIC_OUT: {  // port I/O: in al|ax|eax, dx|imm8 / out dx|imm8, al|ax|eax
                 const bool in = m == ZYDIS_MNEMONIC_IN;
                 const auto& port_op = op(in ? 1 : 0);
@@ -500,24 +500,24 @@ private:
                 if (data_op.type != ZYDIS_OPERAND_TYPE_REGISTER) return false;
                 const std::string port = port_op.type == ZYDIS_OPERAND_TYPE_IMMEDIATE ? hex(port_op.imm.value.u & 0xFF) : "u16(c.edx)";
                 const std::string size = std::to_string(data_op.size / 8);
-                if (in) out_ += reg_write(data_op.reg.value, "vc3::port_in(c, " + port + ", " + size + ")");
-                else out_ += "vc3::port_out(c, " + port + ", " + reg_read(data_op.reg.value) + ", " + size + ");";
+                if (in) out_ += reg_write(data_op.reg.value, "gsq::port_in(c, " + port + ", " + size + ")");
+                else out_ += "gsq::port_out(c, " + port + ", " + reg_read(data_op.reg.value) + ", " + size + ");";
                 return true;
             }
             case ZYDIS_MNEMONIC_INT:
                 if (!is_int2d(*in_)) return false;
                 // Debug service (eax = 1 print, ecx = ANSI_STRING*); execution resumes after the trailing int3.
-                out_ += "vc3::debug_service(c); " + jump_to(next_ + 1);
+                out_ += "gsq::debug_service(c); " + jump_to(next_ + 1);
                 falls_ = false;
                 return true;
-            case ZYDIS_MNEMONIC_RDTSC: out_ += "vc3::rdtsc(c);"; return true;
-            case ZYDIS_MNEMONIC_CPUID: out_ += "vc3::cpuid(c);"; return true;
+            case ZYDIS_MNEMONIC_RDTSC: out_ += "gsq::rdtsc(c);"; return true;
+            case ZYDIS_MNEMONIC_CPUID: out_ += "gsq::cpuid(c);"; return true;
             case ZYDIS_MNEMONIC_INT3:
-                out_ += F("vc3::guest_trap(c, $0, \"int3\");", {hex(in_->addr)});
+                out_ += F("gsq::guest_trap(c, $0, \"int3\");", {hex(in_->addr)});
                 falls_ = false;
                 return true;
             case ZYDIS_MNEMONIC_HLT: case ZYDIS_MNEMONIC_UD2:
-                out_ += F("vc3::guest_trap(c, $0, \"$1\");", {hex(in_->addr), name});
+                out_ += F("gsq::guest_trap(c, $0, \"$1\");", {hex(in_->addr), name});
                 falls_ = false;
                 return true;
             default:
@@ -552,12 +552,12 @@ private:
         std::string v;
         if (!prelude() || !rd(0, v, 32)) return false;
         if (op(0).type == ZYDIS_OPERAND_TYPE_IMMEDIATE) v = hex(uint32_t(op(0).imm.value.s));
-        out_ += "const u32 v = " + v + "; vc3::push32(c, v);";
+        out_ += "const u32 v = " + v + "; gsq::push32(c, v);";
         return true;
     }
     bool lift_pop() {
         if (bits(0) != 32) return false;
-        out_ += "const u32 v = vc3::pop32(c); ";
+        out_ += "const u32 v = gsq::pop32(c); ";
         if (!prelude()) return false;  // pop [mem] computes the address after esp += 4
         std::string w;
         if (!wrt(0, "v", w)) return false;
@@ -601,11 +601,11 @@ private:
         switch (m) {
             case ZYDIS_MNEMONIC_SHL:
                 out_ += "const u64 wide = u64(a) << n; const " + T + " r = " + T + "(wide); ";
-                cf = "(wide >> " + B + ") & 1"; of = "vc3::msb(r) != c.cf";
+                cf = "(wide >> " + B + ") & 1"; of = "gsq::msb(r) != c.cf";
                 break;
             case ZYDIS_MNEMONIC_SHR:
                 out_ += "const " + T + " r = " + T + "(u32(a) >> n); ";
-                cf = "(u32(a) >> (n - 1)) & 1"; of = "vc3::msb(a)";
+                cf = "(u32(a) >> (n - 1)) & 1"; of = "gsq::msb(a)";
                 break;
             case ZYDIS_MNEMONIC_SAR:
                 out_ += "const s32 sa = s32(" + S + "(a)); const " + T + " r = " + T + "(sa >> n); ";
@@ -613,21 +613,21 @@ private:
                 break;
             case ZYDIS_MNEMONIC_ROL:
                 out_ += "const " + T + " r = std::rotl(a, int(n % " + B + ")); ";
-                cf = "r & 1"; of = "vc3::msb(r) != c.cf";
+                cf = "r & 1"; of = "gsq::msb(r) != c.cf";
                 break;
             case ZYDIS_MNEMONIC_ROR:
                 out_ += "const " + T + " r = std::rotr(a, int(n % " + B + ")); ";
-                cf = "vc3::msb(r)"; of = "vc3::msb(r) != ((r >> " + std::to_string(b - 2) + ") & 1)";
+                cf = "gsq::msb(r)"; of = "gsq::msb(r) != ((r >> " + std::to_string(b - 2) + ") & 1)";
                 break;
             case ZYDIS_MNEMONIC_RCL: case ZYDIS_MNEMONIC_RCR: {
                 const bool left = m == ZYDIS_MNEMONIC_RCL;
                 out_ += T + " r = a; bool cf = c.cf; for (unsigned i = 0; i < n % " + std::to_string(b + 1) +
                         "; ++i) { ";
-                out_ += left ? "const bool o = vc3::msb(r); r = " + T + "((r << 1) | cf); cf = o; } "
+                out_ += left ? "const bool o = gsq::msb(r); r = " + T + "((r << 1) | cf); cf = o; } "
                              : "const bool o = r & 1; r = " + T + "((r >> 1) | (" + T + "(cf) << " +
                                    std::to_string(b - 1) + ")); cf = o; } ";
                 cf = "cf";
-                of = left ? "vc3::msb(r) != cf" : "vc3::msb(r) != ((r >> " + std::to_string(b - 2) + ") & 1)";
+                of = left ? "gsq::msb(r) != cf" : "gsq::msb(r) != ((r >> " + std::to_string(b - 2) + ") & 1)";
                 break;
             }
             default: return false;
@@ -650,7 +650,7 @@ private:
         out_ += "const u32 a = " + a + ", b = " + s + "; const unsigned n = unsigned(" + n + ") & 31; if (n) { ";
         if (left) out_ += "const u32 r = (a << n) | (b >> (32 - n)); c.cf = (a >> (32 - n)) & 1; ";
         else out_ += "const u32 r = (a >> n) | (b << (32 - n)); c.cf = (a >> (n - 1)) & 1; ";
-        out_ += "c.of = vc3::msb(r) != vc3::msb(a); " + szp() + w + " }";
+        out_ += "c.of = gsq::msb(r) != gsq::msb(a); " + szp() + w + " }";
         return true;
     }
 
@@ -663,10 +663,10 @@ private:
                 out_ += "const s64 p = s64(s32(c.eax)) * s64(s32(" + s + ")); c.eax = u32(p); c.edx = u32(u64(p) >> 32); ";
                 out_ += "c.cf = c.of = p != s64(s32(p));";
             } else if (b == 16) {
-                out_ += "const s32 p = s32(s16(c.eax)) * s32(s16(" + s + ")); vc3::set16(c.eax, u16(p)); vc3::set16(c.edx, u16(u32(p) >> 16)); ";
+                out_ += "const s32 p = s32(s16(c.eax)) * s32(s16(" + s + ")); gsq::set16(c.eax, u16(p)); gsq::set16(c.edx, u16(u32(p) >> 16)); ";
                 out_ += "c.cf = c.of = p != s32(s16(p));";
             } else {
-                out_ += "const s16 p = s16(s16(s8(c.eax)) * s16(s8(" + s + "))); vc3::set16(c.eax, u16(p)); ";
+                out_ += "const s16 p = s16(s16(s8(c.eax)) * s16(s8(" + s + "))); gsq::set16(c.eax, u16(p)); ";
                 out_ += "c.cf = c.of = p != s16(s8(p));";
             }
             return true;
@@ -688,15 +688,15 @@ private:
         std::string s;
         if (!prelude() || !rd(0, s)) return false;
         if (b == 32) out_ += "const u64 p = u64(c.eax) * u64(" + s + "); c.eax = u32(p); c.edx = u32(p >> 32); c.cf = c.of = c.edx != 0;";
-        else if (b == 16) out_ += "const u32 p = u32(u16(c.eax)) * u32(" + s + "); vc3::set16(c.eax, u16(p)); vc3::set16(c.edx, u16(p >> 16)); c.cf = c.of = (p >> 16) != 0;";
-        else out_ += "const u16 p = u16(u16(u8(c.eax)) * u16(" + s + ")); vc3::set16(c.eax, p); c.cf = c.of = (p >> 8) != 0;";
+        else if (b == 16) out_ += "const u32 p = u32(u16(c.eax)) * u32(" + s + "); gsq::set16(c.eax, u16(p)); gsq::set16(c.edx, u16(p >> 16)); c.cf = c.of = (p >> 16) != 0;";
+        else out_ += "const u16 p = u16(u16(u8(c.eax)) * u16(" + s + ")); gsq::set16(c.eax, p); c.cf = c.of = (p >> 8) != 0;";
         return true;
     }
     bool lift_div(bool sign) {
         const unsigned b = bits(0);
         std::string s;
         if (!prelude() || !rd(0, s)) return false;
-        const std::string trap = F("vc3::guest_trap(c, $0, \"divide error\");", {hex(in_->addr)});
+        const std::string trap = F("gsq::guest_trap(c, $0, \"divide error\");", {hex(in_->addr)});
         if (b == 32) {
             if (sign) out_ += "const s64 n = s64((u64(c.edx) << 32) | c.eax); const s32 d = s32(" + s + "); if (d == 0 || (d == -1 && n == INT64_MIN)) " + trap +
                               " const s64 q = n / d; if (q != s32(q)) " + trap +
@@ -705,14 +705,14 @@ private:
                          " const u64 q = n / d; if (q > 0xFFFFFFFFu) " + trap + " c.eax = u32(q); c.edx = u32(n % d);";
         } else if (b == 16) {
             if (sign) out_ += "const s32 n = s32((u32(u16(c.edx)) << 16) | u16(c.eax)); const s32 d = s16(" + s + "); if (d == 0) " + trap +
-                              " const s32 q = n / d; if (q != s16(q)) " + trap + " vc3::set16(c.eax, u16(q)); vc3::set16(c.edx, u16(n % d));";
+                              " const s32 q = n / d; if (q != s16(q)) " + trap + " gsq::set16(c.eax, u16(q)); gsq::set16(c.edx, u16(n % d));";
             else out_ += "const u32 n = (u32(u16(c.edx)) << 16) | u16(c.eax); const u32 d = " + s + "; if (d == 0) " + trap +
-                         " const u32 q = n / d; if (q > 0xFFFFu) " + trap + " vc3::set16(c.eax, u16(q)); vc3::set16(c.edx, u16(n % d));";
+                         " const u32 q = n / d; if (q > 0xFFFFu) " + trap + " gsq::set16(c.eax, u16(q)); gsq::set16(c.edx, u16(n % d));";
         } else {
             if (sign) out_ += "const s32 n = s16(c.eax); const s32 d = s8(" + s + "); if (d == 0) " + trap +
-                              " const s32 q = n / d; if (q != s8(q)) " + trap + " vc3::set8l(c.eax, u8(q)); vc3::set8h(c.eax, u8(n % d));";
+                              " const s32 q = n / d; if (q != s8(q)) " + trap + " gsq::set8l(c.eax, u8(q)); gsq::set8h(c.eax, u8(n % d));";
             else out_ += "const u32 n = u16(c.eax); const u32 d = " + s + "; if (d == 0) " + trap +
-                         " const u32 q = n / d; if (q > 0xFFu) " + trap + " vc3::set8l(c.eax, u8(q)); vc3::set8h(c.eax, u8(n % d));";
+                         " const u32 q = n / d; if (q > 0xFFu) " + trap + " gsq::set8l(c.eax, u8(q)); gsq::set8h(c.eax, u8(n % d));";
         }
         return true;
     }
@@ -737,7 +737,7 @@ private:
         if (b != 32) return false;
         std::string d, s, w;
         if (!prelude() || !rd(0, d) || !rd(1, s) || !wrt(0, "src", w)) return false;
-        out_ += "const u32 dst = " + d + ", src = " + s + "; vc3::flags_sub<u32>(c, c.eax, dst); ";
+        out_ += "const u32 dst = " + d + ", src = " + s + "; gsq::flags_sub<u32>(c, c.eax, dst); ";
         out_ += "if (c.eax == dst) { " + w + " } else { c.eax = dst; }";
         return true;
     }
@@ -762,8 +762,8 @@ private:
             // bit-string addressing: register offset may reach outside the operand
             out_ += "const u32 ea2 = ea + u32(" + S + "(off) >> " + (b == 32 ? "5" : "4") + ") * " +
                     std::to_string(b / 8) + "; const unsigned bit = off & " + std::to_string(b - 1) + "; ";
-            a = "vc3::rd<" + T + ">(ea2)";
-            w = "vc3::wr<" + T + ">(ea2, r);";
+            a = "gsq::rd<" + T + ">(ea2)";
+            w = "gsq::wr<" + T + ">(ea2, r);";
         } else {
             out_ += "const unsigned bit = off & " + std::to_string(b - 1) + "; ";
             if (!rd(0, a) || !wrt(0, "r", w)) return false;
@@ -779,7 +779,7 @@ private:
         const auto m = in_->insn.mnemonic;
         const auto at = in_->insn.attributes;
         const bool rep = at & (ZYDIS_ATTRIB_HAS_REP | ZYDIS_ATTRIB_HAS_REPE | ZYDIS_ATTRIB_HAS_REPNE);
-        const char* repmode = (at & ZYDIS_ATTRIB_HAS_REPNE) ? "vc3::kRepNE" : (at & ZYDIS_ATTRIB_HAS_REPE) ? "vc3::kRepE" : "vc3::kNoRep";
+        const char* repmode = (at & ZYDIS_ATTRIB_HAS_REPNE) ? "gsq::kRepNE" : (at & ZYDIS_ATTRIB_HAS_REPE) ? "gsq::kRepE" : "gsq::kNoRep";
         std::string fn, T;
         switch (m) {
             case ZYDIS_MNEMONIC_MOVSB: fn = "movs"; T = "u8"; break;
@@ -801,8 +801,8 @@ private:
         }
         // Segment overrides on the source (e.g. fs:) are not supported.
         if (in_->insn.attributes & ZYDIS_ATTRIB_HAS_SEGMENT_FS) return false;
-        if (fn == "scas" || fn == "cmps") out_ += "vc3::str_" + fn + "<" + T + ">(c, " + repmode + ");";
-        else out_ += "vc3::str_" + fn + "<" + T + ">(c, " + (rep ? "true" : "false") + ");";
+        if (fn == "scas" || fn == "cmps") out_ += "gsq::str_" + fn + "<" + T + ">(c, " + repmode + ");";
+        else out_ += "gsq::str_" + fn + "<" + T + ">(c, " + (rep ? "true" : "false") + ");";
         return true;
     }
 
@@ -834,26 +834,26 @@ private:
             std::set<uint32_t> seen;
             for (uint32_t x : tbl)
                 if (seen.insert(x).second) out_ += "case " + hex(x) + ": " + jump_to(x) + " ";
-            out_ += "default: vc3::jump_indirect(c, t); return; }";
+            out_ += "default: gsq::jump_indirect(c, t); return; }";
             return true;
         }
-        out_ += "vc3::jump_indirect(c, t); return;";
+        out_ += "gsq::jump_indirect(c, t); return;";
         return true;
     }
     bool lift_call() {
         if (op(0).type == ZYDIS_OPERAND_TYPE_IMMEDIATE) {
             const uint32_t t = rel_target(*in_);
             if (t == next_) {  // `call $+5; pop reg` get-EIP idiom: just push the address
-                out_ += "vc3::push32(c, " + hex(next_) + ");";
+                out_ += "gsq::push32(c, " + hex(next_) + ");";
                 return true;
             }
-            if (an_.is_function(t)) out_ += "vc3::push32(c, " + hex(next_) + "); " + fn_name(t) + "(c);";
-            else out_ += F("vc3::call_indirect(c, $0, $1);", {hex(t), hex(next_)});
+            if (an_.is_function(t)) out_ += "gsq::push32(c, " + hex(next_) + "); " + fn_name(t) + "(c);";
+            else out_ += F("gsq::call_indirect(c, $0, $1);", {hex(t), hex(next_)});
             return true;
         }
         std::string t;
         if (!prelude() || !rd(0, t)) return false;
-        out_ += "const u32 t = " + t + "; vc3::call_indirect(c, t, " + hex(next_) + ");";
+        out_ += "const u32 t = " + t + "; gsq::call_indirect(c, t, " + hex(next_) + ");";
         return true;
     }
     bool lift_ret() {
@@ -868,23 +868,23 @@ private:
     static int st_index(ZydisRegister r) {
         return (r >= ZYDIS_REGISTER_ST0 && r <= ZYDIS_REGISTER_ST7) ? int(r - ZYDIS_REGISTER_ST0) : -1;
     }
-    std::string stx(int i) const { return "vc3::st(c, " + std::to_string(i) + ")"; }
+    std::string stx(int i) const { return "gsq::st(c, " + std::to_string(i) + ")"; }
 
     // Floating-point value of operand i (st register or m32/m64/m80).
     bool fval(int i, std::string& out) const {
         const auto& o = op(i);
         if (o.type == ZYDIS_OPERAND_TYPE_REGISTER && st_index(o.reg.value) >= 0) { out = stx(st_index(o.reg.value)); return true; }
         if (o.type != ZYDIS_OPERAND_TYPE_MEMORY) return false;
-        if (o.size == 32) out = "double(vc3::rdf32(ea))";
-        else if (o.size == 64) out = "vc3::rdf64(ea)";
-        else if (o.size == 80) out = "vc3::rdf80(ea)";
+        if (o.size == 32) out = "double(gsq::rdf32(ea))";
+        else if (o.size == 64) out = "gsq::rdf64(ea)";
+        else if (o.size == 80) out = "gsq::rdf80(ea)";
         else return false;
         return true;
     }
     bool fival(int i, std::string& out) const {
         const auto& o = op(i);
         if (o.type != ZYDIS_OPERAND_TYPE_MEMORY) return false;
-        out = "double(" + st(o.size) + "(vc3::rd<" + ut(o.size) + ">(ea)))";
+        out = "double(" + st(o.size) + "(gsq::rd<" + ut(o.size) + ">(ea)))";
         return o.size == 16 || o.size == 32 || o.size == 64;
     }
 
@@ -909,7 +909,7 @@ private:
             else if (base == "divr") e = "s / d";
             else return 0;
             out_ += "const double s = " + s + "; double& d = " + d + "; d = " + e + ";";
-            if (pop) out_ += " vc3::fpop(c);";
+            if (pop) out_ += " gsq::fpop(c);";
             return 1;
         };
         static const char* kArith[] = {"add", "sub", "subr", "mul", "div", "divr"};
@@ -926,8 +926,8 @@ private:
                 const int i = nops() == 2 ? 1 : 0;
                 if (!(integer ? fival(i, s) : fval(i, s))) return 0;
             }
-            out_ += "vc3::fcom(c, " + stx(0) + ", " + s + ");";
-            for (int i = 0; i < pops; ++i) out_ += " vc3::fpop(c);";
+            out_ += "gsq::fcom(c, " + stx(0) + ", " + s + ");";
+            for (int i = 0; i < pops; ++i) out_ += " gsq::fpop(c);";
             return 1;
         };
         if (name == "fcom" || name == "fucom") return compare(false, 0);
@@ -938,19 +938,19 @@ private:
         if (name == "fcomi" || name == "fucomi" || name == "fcomip" || name == "fucomip") {
             std::string s;
             if (nops() != 2 || !fval(1, s)) return 0;
-            out_ += "vc3::fcomi(c, " + stx(0) + ", " + s + ");";
-            if (name.back() == 'p') out_ += " vc3::fpop(c);";
+            out_ += "gsq::fcomi(c, " + stx(0) + ", " + s + ");";
+            if (name.back() == 'p') out_ += " gsq::fpop(c);";
             return 1;
         }
 
         switch (m) {
             case ZYDIS_MNEMONIC_FLD:
                 if (!fval(0, v)) return 0;
-                out_ += "const double v = " + v + "; vc3::fpush(c, v);";
+                out_ += "const double v = " + v + "; gsq::fpush(c, v);";
                 return 1;
             case ZYDIS_MNEMONIC_FILD:
                 if (!fival(0, v)) return 0;
-                out_ += "vc3::fpush(c, " + v + ");";
+                out_ += "gsq::fpush(c, " + v + ");";
                 return 1;
             case ZYDIS_MNEMONIC_FST: case ZYDIS_MNEMONIC_FSTP: {
                 const auto& o = op(0);
@@ -958,18 +958,18 @@ private:
                     const int i = st_index(o.reg.value);
                     if (i < 0) return 0;
                     out_ += stx(i) + " = " + stx(0) + ";";
-                } else if (o.size == 32) out_ += "vc3::wrf32(ea, " + stx(0) + ");";
-                else if (o.size == 64) out_ += "vc3::wrf64(ea, " + stx(0) + ");";
-                else if (o.size == 80) out_ += "vc3::wrf80(ea, " + stx(0) + ");";
+                } else if (o.size == 32) out_ += "gsq::wrf32(ea, " + stx(0) + ");";
+                else if (o.size == 64) out_ += "gsq::wrf64(ea, " + stx(0) + ");";
+                else if (o.size == 80) out_ += "gsq::wrf80(ea, " + stx(0) + ");";
                 else return 0;
-                if (m == ZYDIS_MNEMONIC_FSTP) out_ += " vc3::fpop(c);";
+                if (m == ZYDIS_MNEMONIC_FSTP) out_ += " gsq::fpop(c);";
                 return 1;
             }
             case ZYDIS_MNEMONIC_FIST: case ZYDIS_MNEMONIC_FISTP: {
                 const unsigned b = op(0).size;
                 if (b != 16 && b != 32 && b != 64) return 0;
-                out_ += "vc3::wr<" + ut(b) + ">(ea, " + ut(b) + "(vc3::fist<" + st(b) + ">(c, " + stx(0) + ")));";
-                if (m == ZYDIS_MNEMONIC_FISTP) out_ += " vc3::fpop(c);";
+                out_ += "gsq::wr<" + ut(b) + ">(ea, " + ut(b) + "(gsq::fist<" + st(b) + ">(c, " + stx(0) + ")));";
+                if (m == ZYDIS_MNEMONIC_FISTP) out_ += " gsq::fpop(c);";
                 return 1;
             }
             case ZYDIS_MNEMONIC_FXCH: {
@@ -978,50 +978,50 @@ private:
                 out_ += "std::swap(" + stx(0) + ", " + stx(i == 0 && nops() == 2 ? st_index(op(0).reg.value) : i) + ");";
                 return 1;
             }
-            case ZYDIS_MNEMONIC_FLD1: out_ += "vc3::fpush(c, 1.0);"; return 1;
-            case ZYDIS_MNEMONIC_FLDZ: out_ += "vc3::fpush(c, 0.0);"; return 1;
-            case ZYDIS_MNEMONIC_FLDPI: out_ += "vc3::fpush(c, 3.14159265358979323846);"; return 1;
-            case ZYDIS_MNEMONIC_FLDL2E: out_ += "vc3::fpush(c, 1.44269504088896340736);"; return 1;
-            case ZYDIS_MNEMONIC_FLDL2T: out_ += "vc3::fpush(c, 3.32192809488736234787);"; return 1;
-            case ZYDIS_MNEMONIC_FLDLN2: out_ += "vc3::fpush(c, 0.69314718055994530942);"; return 1;
-            case ZYDIS_MNEMONIC_FLDLG2: out_ += "vc3::fpush(c, 0.30102999566398119521);"; return 1;
+            case ZYDIS_MNEMONIC_FLD1: out_ += "gsq::fpush(c, 1.0);"; return 1;
+            case ZYDIS_MNEMONIC_FLDZ: out_ += "gsq::fpush(c, 0.0);"; return 1;
+            case ZYDIS_MNEMONIC_FLDPI: out_ += "gsq::fpush(c, 3.14159265358979323846);"; return 1;
+            case ZYDIS_MNEMONIC_FLDL2E: out_ += "gsq::fpush(c, 1.44269504088896340736);"; return 1;
+            case ZYDIS_MNEMONIC_FLDL2T: out_ += "gsq::fpush(c, 3.32192809488736234787);"; return 1;
+            case ZYDIS_MNEMONIC_FLDLN2: out_ += "gsq::fpush(c, 0.69314718055994530942);"; return 1;
+            case ZYDIS_MNEMONIC_FLDLG2: out_ += "gsq::fpush(c, 0.30102999566398119521);"; return 1;
             case ZYDIS_MNEMONIC_FCHS: out_ += stx(0) + " = -" + stx(0) + ";"; return 1;
             case ZYDIS_MNEMONIC_FABS: out_ += stx(0) + " = std::fabs(" + stx(0) + ");"; return 1;
             case ZYDIS_MNEMONIC_FSQRT: out_ += stx(0) + " = std::sqrt(" + stx(0) + ");"; return 1;
-            case ZYDIS_MNEMONIC_FSIN: out_ += stx(0) + " = vc3::x87_sin(" + stx(0) + "); c.fpu_sw &= ~0x0400;"; return 1;
-            case ZYDIS_MNEMONIC_FCOS: out_ += stx(0) + " = vc3::x87_cos(" + stx(0) + "); c.fpu_sw &= ~0x0400;"; return 1;
+            case ZYDIS_MNEMONIC_FSIN: out_ += stx(0) + " = gsq::x87_sin(" + stx(0) + "); c.fpu_sw &= ~0x0400;"; return 1;
+            case ZYDIS_MNEMONIC_FCOS: out_ += stx(0) + " = gsq::x87_cos(" + stx(0) + "); c.fpu_sw &= ~0x0400;"; return 1;
             case ZYDIS_MNEMONIC_FSINCOS:
-                out_ += "const double v = " + stx(0) + "; " + stx(0) + " = vc3::x87_sin(v); vc3::fpush(c, vc3::x87_cos(v)); c.fpu_sw &= ~0x0400;";
+                out_ += "const double v = " + stx(0) + "; " + stx(0) + " = gsq::x87_sin(v); gsq::fpush(c, gsq::x87_cos(v)); c.fpu_sw &= ~0x0400;";
                 return 1;
             case ZYDIS_MNEMONIC_FPTAN:
-                out_ += stx(0) + " = vc3::x87_tan(" + stx(0) + "); vc3::fpush(c, 1.0); c.fpu_sw &= ~0x0400;";
+                out_ += stx(0) + " = gsq::x87_tan(" + stx(0) + "); gsq::fpush(c, 1.0); c.fpu_sw &= ~0x0400;";
                 return 1;
             case ZYDIS_MNEMONIC_FPATAN:
-                out_ += stx(1) + " = vc3::x87_atan2(" + stx(1) + ", " + stx(0) + "); vc3::fpop(c);";
+                out_ += stx(1) + " = gsq::x87_atan2(" + stx(1) + ", " + stx(0) + "); gsq::fpop(c);";
                 return 1;
             case ZYDIS_MNEMONIC_FYL2X:
-                out_ += stx(1) + " = " + stx(1) + " * vc3::x87_log2(" + stx(0) + "); vc3::fpop(c);";
+                out_ += stx(1) + " = " + stx(1) + " * gsq::x87_log2(" + stx(0) + "); gsq::fpop(c);";
                 return 1;
-            case ZYDIS_MNEMONIC_F2XM1: out_ += stx(0) + " = vc3::x87_exp2(" + stx(0) + ") - 1.0;"; return 1;
+            case ZYDIS_MNEMONIC_F2XM1: out_ += stx(0) + " = gsq::x87_exp2(" + stx(0) + ") - 1.0;"; return 1;
             case ZYDIS_MNEMONIC_FSCALE:
                 out_ += stx(0) + " = std::ldexp(" + stx(0) + ", int(std::trunc(" + stx(1) + ")));";
                 return 1;
-            case ZYDIS_MNEMONIC_FRNDINT: out_ += stx(0) + " = vc3::fround(c, " + stx(0) + ");"; return 1;
+            case ZYDIS_MNEMONIC_FRNDINT: out_ += stx(0) + " = gsq::fround(c, " + stx(0) + ");"; return 1;
             case ZYDIS_MNEMONIC_FPREM:
                 out_ += stx(0) + " = std::fmod(" + stx(0) + ", " + stx(1) + "); c.fpu_sw &= ~0x0400;";
                 return 1;
             case ZYDIS_MNEMONIC_FPREM1:
                 out_ += stx(0) + " = std::remainder(" + stx(0) + ", " + stx(1) + "); c.fpu_sw &= ~0x0400;";
                 return 1;
-            case ZYDIS_MNEMONIC_FTST: out_ += "vc3::fcom(c, " + stx(0) + ", 0.0);"; return 1;
+            case ZYDIS_MNEMONIC_FTST: out_ += "gsq::fcom(c, " + stx(0) + ", 0.0);"; return 1;
             case ZYDIS_MNEMONIC_FNSTSW:
-                if (op(0).type == ZYDIS_OPERAND_TYPE_REGISTER) out_ += "vc3::set16(c.eax, vc3::fnstsw(c));";
-                else out_ += "vc3::wr<u16>(ea, vc3::fnstsw(c));";
+                if (op(0).type == ZYDIS_OPERAND_TYPE_REGISTER) out_ += "gsq::set16(c.eax, gsq::fnstsw(c));";
+                else out_ += "gsq::wr<u16>(ea, gsq::fnstsw(c));";
                 return 1;
-            case ZYDIS_MNEMONIC_FNSTCW: out_ += "vc3::wr<u16>(ea, c.fpu_cw);"; return 1;
-            case ZYDIS_MNEMONIC_FLDCW: out_ += "c.fpu_cw = vc3::rd<u16>(ea);"; return 1;
+            case ZYDIS_MNEMONIC_FNSTCW: out_ += "gsq::wr<u16>(ea, c.fpu_cw);"; return 1;
+            case ZYDIS_MNEMONIC_FLDCW: out_ += "c.fpu_cw = gsq::rd<u16>(ea);"; return 1;
             case ZYDIS_MNEMONIC_FNCLEX: out_ += "c.fpu_sw &= u16(~0x80FFu);"; return 1;
-            case ZYDIS_MNEMONIC_FNINIT: out_ += "vc3::fninit(c);"; return 1;
+            case ZYDIS_MNEMONIC_FNINIT: out_ += "gsq::fninit(c);"; return 1;
             case ZYDIS_MNEMONIC_FFREE: case ZYDIS_MNEMONIC_FWAIT: case ZYDIS_MNEMONIC_FNOP: return 1;
             case ZYDIS_MNEMONIC_FINCSTP: out_ += "c.fpu_top = (c.fpu_top + 1) & 7;"; return 1;
             case ZYDIS_MNEMONIC_FDECSTP: out_ += "c.fpu_top = (c.fpu_top - 1) & 7;"; return 1;
@@ -1042,13 +1042,13 @@ private:
         return (r >= ZYDIS_REGISTER_MM0 && r <= ZYDIS_REGISTER_MM7) ? int(r - ZYDIS_REGISTER_MM0) : -1;
     }
     bool v4(int i, std::string& out) const {  // packed source
-        if (int x = xmm_index(op(i)); x >= 0) { out = "vc3::ld_x(c, " + std::to_string(x) + ")"; return true; }
-        if (op(i).type == ZYDIS_OPERAND_TYPE_MEMORY) { out = "vc3::ld_v4(ea)"; return true; }
+        if (int x = xmm_index(op(i)); x >= 0) { out = "gsq::ld_x(c, " + std::to_string(x) + ")"; return true; }
+        if (op(i).type == ZYDIS_OPERAND_TYPE_MEMORY) { out = "gsq::ld_v4(ea)"; return true; }
         return false;
     }
     bool f1(int i, std::string& out) const {  // scalar float source
-        if (int x = xmm_index(op(i)); x >= 0) { out = "vc3::xf(c, " + std::to_string(x) + ")[0]"; return true; }
-        if (op(i).type == ZYDIS_OPERAND_TYPE_MEMORY) { out = "vc3::rdf32(ea)"; return true; }
+        if (int x = xmm_index(op(i)); x >= 0) { out = "gsq::xf(c, " + std::to_string(x) + ")[0]"; return true; }
+        if (op(i).type == ZYDIS_OPERAND_TYPE_MEMORY) { out = "gsq::rdf32(ea)"; return true; }
         return false;
     }
 
@@ -1068,25 +1068,25 @@ private:
         static const Lane kPacked[] = {
             {ZYDIS_MNEMONIC_ADDPS, "a + b"}, {ZYDIS_MNEMONIC_SUBPS, "a - b"}, {ZYDIS_MNEMONIC_MULPS, "a * b"},
             {ZYDIS_MNEMONIC_DIVPS, "a / b"}, {ZYDIS_MNEMONIC_MINPS, "a < b ? a : b"}, {ZYDIS_MNEMONIC_MAXPS, "a > b ? a : b"},
-            {ZYDIS_MNEMONIC_SQRTPS, "std::sqrt(b)"}, {ZYDIS_MNEMONIC_RSQRTPS, "vc3::rsqrt(b)"}, {ZYDIS_MNEMONIC_RCPPS, "1.0f / b"},
+            {ZYDIS_MNEMONIC_SQRTPS, "std::sqrt(b)"}, {ZYDIS_MNEMONIC_RSQRTPS, "gsq::rsqrt(b)"}, {ZYDIS_MNEMONIC_RCPPS, "1.0f / b"},
         };
         static const Lane kScalar[] = {
             {ZYDIS_MNEMONIC_ADDSS, "a + b"}, {ZYDIS_MNEMONIC_SUBSS, "a - b"}, {ZYDIS_MNEMONIC_MULSS, "a * b"},
             {ZYDIS_MNEMONIC_DIVSS, "a / b"}, {ZYDIS_MNEMONIC_MINSS, "a < b ? a : b"}, {ZYDIS_MNEMONIC_MAXSS, "a > b ? a : b"},
-            {ZYDIS_MNEMONIC_SQRTSS, "std::sqrt(b)"}, {ZYDIS_MNEMONIC_RSQRTSS, "vc3::rsqrt(b)"}, {ZYDIS_MNEMONIC_RCPSS, "1.0f / b"},
+            {ZYDIS_MNEMONIC_SQRTSS, "std::sqrt(b)"}, {ZYDIS_MNEMONIC_RSQRTSS, "gsq::rsqrt(b)"}, {ZYDIS_MNEMONIC_RCPSS, "1.0f / b"},
         };
         for (const auto& l : kPacked)
             if (l.m == m) {
                 if (d < 0 || !v4(1, s)) return 0;
-                out_ += "vc3::V4 x = vc3::ld_x(c, " + D + "); const vc3::V4 y = " + s +
+                out_ += "gsq::V4 x = gsq::ld_x(c, " + D + "); const gsq::V4 y = " + s +
                         "; for (int i = 0; i < 4; ++i) { const float a = x.f[i], b = y.f[i]; (void)a; x.f[i] = " + l.expr +
-                        "; } vc3::st_x(c, " + D + ", x);";
+                        "; } gsq::st_x(c, " + D + ", x);";
                 return 1;
             }
         for (const auto& l : kScalar)
             if (l.m == m) {
                 if (d < 0 || !f1(1, s)) return 0;
-                out_ += "const float a = vc3::xf(c, " + D + ")[0], b = " + s + "; (void)a; vc3::xf(c, " + D + ")[0] = " + l.expr + ";";
+                out_ += "const float a = gsq::xf(c, " + D + ")[0], b = " + s + "; (void)a; gsq::xf(c, " + D + ")[0] = " + l.expr + ";";
                 return 1;
             }
 
@@ -1094,38 +1094,38 @@ private:
 
         switch (m) {
             case ZYDIS_MNEMONIC_MOVAPS: case ZYDIS_MNEMONIC_MOVUPS: case ZYDIS_MNEMONIC_MOVNTPS:
-                if (d >= 0) { if (!v4(1, s)) return 0; out_ += "vc3::st_x(c, " + D + ", " + s + ");"; return 1; }
+                if (d >= 0) { if (!v4(1, s)) return 0; out_ += "gsq::st_x(c, " + D + ", " + s + ");"; return 1; }
                 if (xmm_index(op(1)) < 0) return 0;
-                out_ += "vc3::st_v4(ea, vc3::ld_x(c, " + std::to_string(xmm_index(op(1))) + "));";
+                out_ += "gsq::st_v4(ea, gsq::ld_x(c, " + std::to_string(xmm_index(op(1))) + "));";
                 return 1;
             case ZYDIS_MNEMONIC_MOVSS:
                 if (d >= 0 && op(1).type == ZYDIS_OPERAND_TYPE_MEMORY) {
-                    out_ += "vc3::st_x(c, " + D + ", vc3::V4{{vc3::rdf32(ea), 0, 0, 0}});";
+                    out_ += "gsq::st_x(c, " + D + ", gsq::V4{{gsq::rdf32(ea), 0, 0, 0}});";
                     return 1;
                 }
-                if (d >= 0) { if (!f1(1, s)) return 0; out_ += "vc3::xf(c, " + D + ")[0] = " + s + ";"; return 1; }
+                if (d >= 0) { if (!f1(1, s)) return 0; out_ += "gsq::xf(c, " + D + ")[0] = " + s + ";"; return 1; }
                 if (xmm_index(op(1)) < 0) return 0;
-                out_ += "vc3::wr<float>(ea, vc3::xf(c, " + std::to_string(xmm_index(op(1))) + ")[0]);";
+                out_ += "gsq::wr<float>(ea, gsq::xf(c, " + std::to_string(xmm_index(op(1))) + ")[0]);";
                 return 1;
             case ZYDIS_MNEMONIC_SHUFPS:
                 if (d < 0 || !v4(1, s)) return 0;
-                out_ += "vc3::st_x(c, " + D + ", vc3::shufps(vc3::ld_x(c, " + D + "), " + s + ", " +
+                out_ += "gsq::st_x(c, " + D + ", gsq::shufps(gsq::ld_x(c, " + D + "), " + s + ", " +
                         hex(op(2).imm.value.u & 0xFF) + "));";
                 return 1;
             case ZYDIS_MNEMONIC_UNPCKLPS: case ZYDIS_MNEMONIC_UNPCKHPS: {
                 if (d < 0 || !v4(1, s)) return 0;
                 const char* k = m == ZYDIS_MNEMONIC_UNPCKLPS ? "0" : "2";
                 const char* k1 = m == ZYDIS_MNEMONIC_UNPCKLPS ? "1" : "3";
-                out_ += std::string("const vc3::V4 a = vc3::ld_x(c, ") + D + "), b = " + s + "; vc3::st_x(c, " + D +
-                        ", vc3::V4{{a.f[" + k + "], b.f[" + k + "], a.f[" + k1 + "], b.f[" + k1 + "]}});";
+                out_ += std::string("const gsq::V4 a = gsq::ld_x(c, ") + D + "), b = " + s + "; gsq::st_x(c, " + D +
+                        ", gsq::V4{{a.f[" + k + "], b.f[" + k + "], a.f[" + k1 + "], b.f[" + k1 + "]}});";
                 return 1;
             }
             case ZYDIS_MNEMONIC_MOVLPS: case ZYDIS_MNEMONIC_MOVHPS: {
                 const std::string off = m == ZYDIS_MNEMONIC_MOVLPS ? "0" : "8";
-                if (d >= 0) { out_ += "std::memcpy(c.xmm[" + D + "] + " + off + ", vc3::host_ptr(ea), 8);"; return 1; }
+                if (d >= 0) { out_ += "std::memcpy(c.xmm[" + D + "] + " + off + ", gsq::host_ptr(ea), 8);"; return 1; }
                 const int x = xmm_index(op(1));
                 if (x < 0) return 0;
-                out_ += "std::memcpy(vc3::host_ptr(ea), c.xmm[" + std::to_string(x) + "] + " + off + ", 8);";
+                out_ += "std::memcpy(gsq::host_ptr(ea), c.xmm[" + std::to_string(x) + "] + " + off + ", 8);";
                 return 1;
             }
             case ZYDIS_MNEMONIC_MOVHLPS: case ZYDIS_MNEMONIC_MOVLHPS: {
@@ -1140,24 +1140,24 @@ private:
                 if (d < 0 || !v4(1, s)) return 0;
                 const char* e = m == ZYDIS_MNEMONIC_ANDPS ? "a & b" : m == ZYDIS_MNEMONIC_ANDNPS ? "~a & b"
                               : m == ZYDIS_MNEMONIC_ORPS ? "a | b" : "a ^ b";
-                out_ += "const vc3::V4 y = " + s + "; u32 bv[4]; std::memcpy(bv, y.f, 16); u32* xv = vc3::xu(c, " + D +
+                out_ += "const gsq::V4 y = " + s + "; u32 bv[4]; std::memcpy(bv, y.f, 16); u32* xv = gsq::xu(c, " + D +
                         "); for (int i = 0; i < 4; ++i) { const u32 a = xv[i], b = bv[i]; xv[i] = " + e + "; }";
                 return 1;
             }
             case ZYDIS_MNEMONIC_COMISS: case ZYDIS_MNEMONIC_UCOMISS:
                 if (d < 0 || !f1(1, s)) return 0;
-                out_ += "vc3::fcomi(c, vc3::xf(c, " + D + ")[0], " + s + ");";
+                out_ += "gsq::fcomi(c, gsq::xf(c, " + D + ")[0], " + s + ");";
                 return 1;
             case ZYDIS_MNEMONIC_CVTSI2SS: {
                 std::string v;
                 if (d < 0 || !rd(1, v)) return 0;
-                out_ += "vc3::xf(c, " + D + ")[0] = float(s32(" + v + "));";
+                out_ += "gsq::xf(c, " + D + ")[0] = float(s32(" + v + "));";
                 return 1;
             }
             case ZYDIS_MNEMONIC_CVTSS2SI: case ZYDIS_MNEMONIC_CVTTSS2SI: {
                 std::string w;
                 if (!f1(1, s)) return 0;
-                const std::string e = m == ZYDIS_MNEMONIC_CVTSS2SI ? "vc3::cvt_f2i_mxcsr(c, " + s + ")" : "vc3::cvt_f2i_trunc(" + s + ")";
+                const std::string e = m == ZYDIS_MNEMONIC_CVTSS2SI ? "gsq::cvt_f2i_mxcsr(c, " + s + ")" : "gsq::cvt_f2i_trunc(" + s + ")";
                 if (!wrt(0, "u32(" + e + ")", w)) return 0;
                 out_ += w;
                 return 1;
@@ -1166,21 +1166,21 @@ private:
                 const int x = xmm_index(op(1));
                 std::string w;
                 if (x < 0 || !wrt(0, "msk", w)) return 0;
-                out_ += "const u32* xv = vc3::xu(c, " + std::to_string(x) + "); const u32 msk = (xv[0] >> 31) | ((xv[1] >> 31) << 1) | ((xv[2] >> 31) << 2) | ((xv[3] >> 31) << 3); " + w;
+                out_ += "const u32* xv = gsq::xu(c, " + std::to_string(x) + "); const u32 msk = (xv[0] >> 31) | ((xv[1] >> 31) << 1) | ((xv[2] >> 31) << 2) | ((xv[3] >> 31) << 3); " + w;
                 return 1;
             }
             case ZYDIS_MNEMONIC_SFENCE: case ZYDIS_MNEMONIC_PREFETCHNTA: case ZYDIS_MNEMONIC_PREFETCHT0:
             case ZYDIS_MNEMONIC_PREFETCHT1: case ZYDIS_MNEMONIC_PREFETCHT2:
                 return 1;
-            case ZYDIS_MNEMONIC_LDMXCSR: out_ += "vc3::ldmxcsr(c, vc3::rd<u32>(ea));"; return 1;
-            case ZYDIS_MNEMONIC_STMXCSR: out_ += "vc3::wr<u32>(ea, c.mxcsr);"; return 1;
+            case ZYDIS_MNEMONIC_LDMXCSR: out_ += "gsq::ldmxcsr(c, gsq::rd<u32>(ea));"; return 1;
+            case ZYDIS_MNEMONIC_STMXCSR: out_ += "gsq::wr<u32>(ea, c.mxcsr);"; return 1;
 
             // MMX (only data movement shows up: memcpy-style loops)
             case ZYDIS_MNEMONIC_MOVQ: case ZYDIS_MNEMONIC_MOVNTQ: {
                 const int a = mm_index(op(0)), b = mm_index(op(1));
                 if (a >= 0 && b >= 0) out_ += "c.mm[" + std::to_string(a) + "] = c.mm[" + std::to_string(b) + "];";
-                else if (a >= 0 && op(1).type == ZYDIS_OPERAND_TYPE_MEMORY) out_ += "c.mm[" + std::to_string(a) + "] = vc3::rd<u64>(ea);";
-                else if (b >= 0 && op(0).type == ZYDIS_OPERAND_TYPE_MEMORY) out_ += "vc3::wr<u64>(ea, c.mm[" + std::to_string(b) + "]);";
+                else if (a >= 0 && op(1).type == ZYDIS_OPERAND_TYPE_MEMORY) out_ += "c.mm[" + std::to_string(a) + "] = gsq::rd<u64>(ea);";
+                else if (b >= 0 && op(0).type == ZYDIS_OPERAND_TYPE_MEMORY) out_ += "gsq::wr<u64>(ea, c.mm[" + std::to_string(b) + "]);";
                 else return 0;
                 return 1;
             }
@@ -1198,41 +1198,41 @@ private:
 
     // MMX packed-integer ops on c.mm[] (and the SSE<->MMX conversions). -1 = not MMX.
     int lift_mmx(ZydisMnemonic m) {
-        // Every MMX operation maps to a named helper (vc3::mmx, SSE2-backed); a = dest, b = source.
+        // Every MMX operation maps to a named helper (gsq::mmx, SSE2-backed); a = dest, b = source.
         struct Whole { ZydisMnemonic m; const char* e; };
         static const Whole kWhole[] = {
-            {ZYDIS_MNEMONIC_PADDB, "vc3::mmx::paddb(a, b)"}, {ZYDIS_MNEMONIC_PADDW, "vc3::mmx::paddw(a, b)"},
-            {ZYDIS_MNEMONIC_PADDD, "vc3::mmx::paddd(a, b)"}, {ZYDIS_MNEMONIC_PSUBB, "vc3::mmx::psubb(a, b)"},
-            {ZYDIS_MNEMONIC_PSUBW, "vc3::mmx::psubw(a, b)"}, {ZYDIS_MNEMONIC_PSUBD, "vc3::mmx::psubd(a, b)"},
-            {ZYDIS_MNEMONIC_PADDSB, "vc3::mmx::paddsb(a, b)"}, {ZYDIS_MNEMONIC_PADDSW, "vc3::mmx::paddsw(a, b)"},
-            {ZYDIS_MNEMONIC_PSUBSB, "vc3::mmx::psubsb(a, b)"}, {ZYDIS_MNEMONIC_PSUBSW, "vc3::mmx::psubsw(a, b)"},
-            {ZYDIS_MNEMONIC_PADDUSB, "vc3::mmx::paddusb(a, b)"}, {ZYDIS_MNEMONIC_PADDUSW, "vc3::mmx::paddusw(a, b)"},
-            {ZYDIS_MNEMONIC_PSUBUSB, "vc3::mmx::psubusb(a, b)"}, {ZYDIS_MNEMONIC_PSUBUSW, "vc3::mmx::psubusw(a, b)"},
-            {ZYDIS_MNEMONIC_PMULLW, "vc3::mmx::pmullw(a, b)"}, {ZYDIS_MNEMONIC_PMULHW, "vc3::mmx::pmulhw(a, b)"},
-            {ZYDIS_MNEMONIC_PMULHUW, "vc3::mmx::pmulhuw(a, b)"},
-            {ZYDIS_MNEMONIC_PCMPEQB, "vc3::mmx::pcmpeqb(a, b)"}, {ZYDIS_MNEMONIC_PCMPEQW, "vc3::mmx::pcmpeqw(a, b)"},
-            {ZYDIS_MNEMONIC_PCMPEQD, "vc3::mmx::pcmpeqd(a, b)"}, {ZYDIS_MNEMONIC_PCMPGTB, "vc3::mmx::pcmpgtb(a, b)"},
-            {ZYDIS_MNEMONIC_PCMPGTW, "vc3::mmx::pcmpgtw(a, b)"}, {ZYDIS_MNEMONIC_PCMPGTD, "vc3::mmx::pcmpgtd(a, b)"},
-            {ZYDIS_MNEMONIC_PAVGB, "vc3::mmx::pavgb(a, b)"}, {ZYDIS_MNEMONIC_PAVGW, "vc3::mmx::pavgw(a, b)"},
-            {ZYDIS_MNEMONIC_PMINUB, "vc3::mmx::pminub(a, b)"}, {ZYDIS_MNEMONIC_PMAXUB, "vc3::mmx::pmaxub(a, b)"},
-            {ZYDIS_MNEMONIC_PMINSW, "vc3::mmx::pminsw(a, b)"}, {ZYDIS_MNEMONIC_PMAXSW, "vc3::mmx::pmaxsw(a, b)"},
+            {ZYDIS_MNEMONIC_PADDB, "gsq::mmx::paddb(a, b)"}, {ZYDIS_MNEMONIC_PADDW, "gsq::mmx::paddw(a, b)"},
+            {ZYDIS_MNEMONIC_PADDD, "gsq::mmx::paddd(a, b)"}, {ZYDIS_MNEMONIC_PSUBB, "gsq::mmx::psubb(a, b)"},
+            {ZYDIS_MNEMONIC_PSUBW, "gsq::mmx::psubw(a, b)"}, {ZYDIS_MNEMONIC_PSUBD, "gsq::mmx::psubd(a, b)"},
+            {ZYDIS_MNEMONIC_PADDSB, "gsq::mmx::paddsb(a, b)"}, {ZYDIS_MNEMONIC_PADDSW, "gsq::mmx::paddsw(a, b)"},
+            {ZYDIS_MNEMONIC_PSUBSB, "gsq::mmx::psubsb(a, b)"}, {ZYDIS_MNEMONIC_PSUBSW, "gsq::mmx::psubsw(a, b)"},
+            {ZYDIS_MNEMONIC_PADDUSB, "gsq::mmx::paddusb(a, b)"}, {ZYDIS_MNEMONIC_PADDUSW, "gsq::mmx::paddusw(a, b)"},
+            {ZYDIS_MNEMONIC_PSUBUSB, "gsq::mmx::psubusb(a, b)"}, {ZYDIS_MNEMONIC_PSUBUSW, "gsq::mmx::psubusw(a, b)"},
+            {ZYDIS_MNEMONIC_PMULLW, "gsq::mmx::pmullw(a, b)"}, {ZYDIS_MNEMONIC_PMULHW, "gsq::mmx::pmulhw(a, b)"},
+            {ZYDIS_MNEMONIC_PMULHUW, "gsq::mmx::pmulhuw(a, b)"},
+            {ZYDIS_MNEMONIC_PCMPEQB, "gsq::mmx::pcmpeqb(a, b)"}, {ZYDIS_MNEMONIC_PCMPEQW, "gsq::mmx::pcmpeqw(a, b)"},
+            {ZYDIS_MNEMONIC_PCMPEQD, "gsq::mmx::pcmpeqd(a, b)"}, {ZYDIS_MNEMONIC_PCMPGTB, "gsq::mmx::pcmpgtb(a, b)"},
+            {ZYDIS_MNEMONIC_PCMPGTW, "gsq::mmx::pcmpgtw(a, b)"}, {ZYDIS_MNEMONIC_PCMPGTD, "gsq::mmx::pcmpgtd(a, b)"},
+            {ZYDIS_MNEMONIC_PAVGB, "gsq::mmx::pavgb(a, b)"}, {ZYDIS_MNEMONIC_PAVGW, "gsq::mmx::pavgw(a, b)"},
+            {ZYDIS_MNEMONIC_PMINUB, "gsq::mmx::pminub(a, b)"}, {ZYDIS_MNEMONIC_PMAXUB, "gsq::mmx::pmaxub(a, b)"},
+            {ZYDIS_MNEMONIC_PMINSW, "gsq::mmx::pminsw(a, b)"}, {ZYDIS_MNEMONIC_PMAXSW, "gsq::mmx::pmaxsw(a, b)"},
             {ZYDIS_MNEMONIC_PAND, "a & b"}, {ZYDIS_MNEMONIC_POR, "a | b"}, {ZYDIS_MNEMONIC_PXOR, "a ^ b"},
             {ZYDIS_MNEMONIC_PANDN, "~a & b"}, {ZYDIS_MNEMONIC_PADDQ, "a + b"}, {ZYDIS_MNEMONIC_PSUBQ, "a - b"},
-            {ZYDIS_MNEMONIC_PMADDWD, "vc3::mmx::pmaddwd_x(a, b)"}, {ZYDIS_MNEMONIC_PSADBW, "vc3::mmx::psadbw_x(a, b)"},
-            {ZYDIS_MNEMONIC_PACKSSWB, "vc3::mmx::packsswb(a, b)"}, {ZYDIS_MNEMONIC_PACKSSDW, "vc3::mmx::packssdw(a, b)"},
-            {ZYDIS_MNEMONIC_PACKUSWB, "vc3::mmx::packuswb(a, b)"},
-            {ZYDIS_MNEMONIC_PUNPCKLBW, "vc3::mmx::punpcklbw(a, b)"}, {ZYDIS_MNEMONIC_PUNPCKHBW, "vc3::mmx::punpckhbw(a, b)"},
-            {ZYDIS_MNEMONIC_PUNPCKLWD, "vc3::mmx::punpcklwd(a, b)"}, {ZYDIS_MNEMONIC_PUNPCKHWD, "vc3::mmx::punpckhwd(a, b)"},
-            {ZYDIS_MNEMONIC_PUNPCKLDQ, "vc3::mmx::punpckldq(a, b)"}, {ZYDIS_MNEMONIC_PUNPCKHDQ, "vc3::mmx::punpckhdq(a, b)"},
-            {ZYDIS_MNEMONIC_PSLLW, "vc3::mmx::psllw(a, b)"}, {ZYDIS_MNEMONIC_PSLLD, "vc3::mmx::pslld(a, b)"},
-            {ZYDIS_MNEMONIC_PSLLQ, "b >= 64 ? 0 : a << b"}, {ZYDIS_MNEMONIC_PSRLW, "vc3::mmx::psrlw(a, b)"},
-            {ZYDIS_MNEMONIC_PSRLD, "vc3::mmx::psrld(a, b)"}, {ZYDIS_MNEMONIC_PSRLQ, "b >= 64 ? 0 : a >> b"},
-            {ZYDIS_MNEMONIC_PSRAW, "vc3::mmx::psraw(a, b)"}, {ZYDIS_MNEMONIC_PSRAD, "vc3::mmx::psrad(a, b)"},
+            {ZYDIS_MNEMONIC_PMADDWD, "gsq::mmx::pmaddwd_x(a, b)"}, {ZYDIS_MNEMONIC_PSADBW, "gsq::mmx::psadbw_x(a, b)"},
+            {ZYDIS_MNEMONIC_PACKSSWB, "gsq::mmx::packsswb(a, b)"}, {ZYDIS_MNEMONIC_PACKSSDW, "gsq::mmx::packssdw(a, b)"},
+            {ZYDIS_MNEMONIC_PACKUSWB, "gsq::mmx::packuswb(a, b)"},
+            {ZYDIS_MNEMONIC_PUNPCKLBW, "gsq::mmx::punpcklbw(a, b)"}, {ZYDIS_MNEMONIC_PUNPCKHBW, "gsq::mmx::punpckhbw(a, b)"},
+            {ZYDIS_MNEMONIC_PUNPCKLWD, "gsq::mmx::punpcklwd(a, b)"}, {ZYDIS_MNEMONIC_PUNPCKHWD, "gsq::mmx::punpckhwd(a, b)"},
+            {ZYDIS_MNEMONIC_PUNPCKLDQ, "gsq::mmx::punpckldq(a, b)"}, {ZYDIS_MNEMONIC_PUNPCKHDQ, "gsq::mmx::punpckhdq(a, b)"},
+            {ZYDIS_MNEMONIC_PSLLW, "gsq::mmx::psllw(a, b)"}, {ZYDIS_MNEMONIC_PSLLD, "gsq::mmx::pslld(a, b)"},
+            {ZYDIS_MNEMONIC_PSLLQ, "b >= 64 ? 0 : a << b"}, {ZYDIS_MNEMONIC_PSRLW, "gsq::mmx::psrlw(a, b)"},
+            {ZYDIS_MNEMONIC_PSRLD, "gsq::mmx::psrld(a, b)"}, {ZYDIS_MNEMONIC_PSRLQ, "b >= 64 ? 0 : a >> b"},
+            {ZYDIS_MNEMONIC_PSRAW, "gsq::mmx::psraw(a, b)"}, {ZYDIS_MNEMONIC_PSRAD, "gsq::mmx::psrad(a, b)"},
         };
         const int d = mm_index(op(0));
         auto mmsrc = [&](int i, std::string& out) -> bool {
             if (const int x = mm_index(op(i)); x >= 0) { out = "c.mm[" + std::to_string(x) + "]"; return true; }
-            if (op(i).type == ZYDIS_OPERAND_TYPE_MEMORY) { out = "vc3::rd<u64>(ea)"; return true; }
+            if (op(i).type == ZYDIS_OPERAND_TYPE_MEMORY) { out = "gsq::rd<u64>(ea)"; return true; }
             if (op(i).type == ZYDIS_OPERAND_TYPE_IMMEDIATE) { out = "u64(" + hex(op(i).imm.value.u & 0xFF) + ")"; return true; }
             return false;
         };
@@ -1247,7 +1247,7 @@ private:
         switch (m) {
             case ZYDIS_MNEMONIC_PSHUFW:
                 if (d < 0 || !mmsrc(1, src)) return 0;
-                out_ += "c.mm[" + std::to_string(d) + "] = vc3::mmx::pshufw(" + src + ", " + hex(op(2).imm.value.u & 0xFF) + ");";
+                out_ += "c.mm[" + std::to_string(d) + "] = gsq::mmx::pshufw(" + src + ", " + hex(op(2).imm.value.u & 0xFF) + ");";
                 return 1;
             case ZYDIS_MNEMONIC_PEXTRW: {
                 const int s = mm_index(op(1));
@@ -1269,7 +1269,7 @@ private:
                 const int s = mm_index(op(1));
                 std::string w;
                 if (s < 0) return -1;
-                if (!wrt(0, "vc3::mmx::pmovmskb(c.mm[" + std::to_string(s) + "])", w)) return 0;
+                if (!wrt(0, "gsq::mmx::pmovmskb(c.mm[" + std::to_string(s) + "])", w)) return 0;
                 out_ += w;
                 return 1;
             }
@@ -1278,13 +1278,13 @@ private:
                 const bool t = m == ZYDIS_MNEMONIC_CVTTPS2PI;
                 std::string f0, f1;
                 if (const int x = xmm_index(op(1)); x >= 0) {
-                    f0 = "vc3::xf(c, " + std::to_string(x) + ")[0]";
-                    f1 = "vc3::xf(c, " + std::to_string(x) + ")[1]";
+                    f0 = "gsq::xf(c, " + std::to_string(x) + ")[0]";
+                    f1 = "gsq::xf(c, " + std::to_string(x) + ")[1]";
                 } else {
-                    f0 = "vc3::rdf32(ea)";
-                    f1 = "vc3::rdf32(ea + 4)";
+                    f0 = "gsq::rdf32(ea)";
+                    f1 = "gsq::rdf32(ea + 4)";
                 }
-                out_ += "c.mm[" + std::to_string(d) + "] = vc3::mmx::cvtps2pi(c, " + f0 + ", " + f1 + ", " + (t ? "true" : "false") + ");";
+                out_ += "c.mm[" + std::to_string(d) + "] = gsq::mmx::cvtps2pi(c, " + f0 + ", " + f1 + ", " + (t ? "true" : "false") + ");";
                 return 1;
             }
             case ZYDIS_MNEMONIC_CVTPI2PS: {
@@ -1292,8 +1292,8 @@ private:
                 if (x < 0) return 0;
                 std::string v;
                 if (const int s = mm_index(op(1)); s >= 0) v = "c.mm[" + std::to_string(s) + "]";
-                else v = "vc3::rd<u64>(ea)";
-                out_ += "const u64 v = " + v + "; vc3::xf(c, " + std::to_string(x) + ")[0] = float(s32(u32(v))); vc3::xf(c, " +
+                else v = "gsq::rd<u64>(ea)";
+                out_ += "const u64 v = " + v + "; gsq::xf(c, " + std::to_string(x) + ")[0] = float(s32(u32(v))); gsq::xf(c, " +
                         std::to_string(x) + ")[1] = float(s32(u32(v >> 32)));";
                 return 1;
             }
@@ -1331,4 +1331,4 @@ std::string lift_function(const Analyzer& an, const Function& f, LiftStats& stat
     return FunctionLifter(an, f, stats).run();
 }
 
-}  // namespace vc3
+}  // namespace gsq

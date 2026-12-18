@@ -20,7 +20,7 @@
 
 namespace fs = std::filesystem;
 
-namespace vc3::install {
+namespace gsq::install {
 namespace {
 // Picked paths are UTF-8 (file dialog, launcher); a std::string path would be read in the ANSI
 // code page on Windows and fail for names outside it, so convert explicitly.
@@ -483,7 +483,7 @@ bool use_location(const std::string& dir) {
 Files find() {
     Files out;
     // Beside the program (the .AppImage file, or the executable) first. A roms folder there
-    // (older versions made one) and the data folder (a project tree's vcop3/) are only looked
+    // (older versions made one) and the data folder (a project tree's ghostsqu/) are only looked
     // in; nothing is created.
     const fs::path exe = exe_dir();
     const std::vector<fs::path> dirs = {exe, exe / "roms", exe / "roms" / "ghostsqu", fs::path(data_root()) / "roms",
@@ -620,7 +620,6 @@ bool run(const Files& files) {
     fs::remove_all("work/fs.old", ec);
     // The decrypted disc image (~460 MiB) was only needed to unpack it: the game runs from work/fs.
     fs::remove(img, ec);
-    fs::remove("work/vc3.img", ec);  // (left by older versions)
     set_status("Game files installed", 1.0f);
     g_progress.state = 2;
     return true;
@@ -632,4 +631,4 @@ void start(const Files& f) {
     std::thread([f] { run(f); }).detach();
 }
 
-}  // namespace vc3::install
+}  // namespace gsq::install

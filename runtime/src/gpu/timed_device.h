@@ -8,7 +8,7 @@
 
 #include "gpu/device.h"
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 
 Device* timed(Device* inner);
 // The backend's copies into streamed memory (vertices, indices, uniforms): reported as "stream writes".
@@ -28,4 +28,4 @@ struct StreamWriteTimer {
 // "draws 4.1 ms (1203), uploads 0.3 ms (12), ..." per guest frame on average since the last call; resets.
 std::string take_timing_report(double frames, double* total_ms = nullptr);  // (total: all categories, ms per frame)
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev
