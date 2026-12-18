@@ -510,6 +510,7 @@ bool players_share_pad() {
 bool preset_row_hidden(const char*) { return false; }
 
 bool crosshair_row_hidden(const char* key) {
+    if (!std::strcmp(key, "movie_wide")) return get("widescreen") == "0";  // (no side bars in 4:3: nothing to choose)
     if (std::strncmp(key, "crosshair_", 10)) return false;
     if (get("crosshair") == "off") return true;
     if (!std::strncmp(key, "crosshair_color_", 16)) {
