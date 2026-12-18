@@ -3115,9 +3115,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
         // (the card entry screen: the left's edge colour drawn out across the bar -- from just inside the picture's dark
         // edge line, short of the ENTRY bar's green glow; the right's texture cross-faded in (card_bars); both fading
-        // to black over the bars' outer half)
+        // to black from the picture's edge to the bars' middle)
         card_bars(g_cur_gw, g_cur_gh, side_w, side_w + g_cur_native_w * g_scale, 3 * g_scale, side_w / 2);
-        clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
+        clip_in = 0.0f, soft_px = float(std::max(side_w / 2, 1));  // (black from the bars' middle out)
         // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
         // texture its alpha is 0, and the right one was discarded)
         float umid = 0.0f;
