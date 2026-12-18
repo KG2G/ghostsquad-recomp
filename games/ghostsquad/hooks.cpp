@@ -64,6 +64,9 @@ uint32_t player_weapon(int p) {
 }  // namespace
 
 bool player_in_game(int p) { return p >= 0 && p < kMaxPlayers && (player_state(p) == 2 || player_state(p) == 8); }
+// The game's flow state (0x458460; names at 0x28fee0): 2 GameInstruction, 3 GameCard, 7 GameStageSelect, 12 GameStart
+// (loading), 14 GameLoop (playing).
+bool gameplay_active() { return rd<int32_t>(0x458460) == 14; }
 // The gun blocks (0x4584D8 + gun * 0x1A0): +0x14 / +0x18 the aim from the picture's centre (y up).
 bool game_aim(int p, float& x, float& y) {
     if (p < 0 || p >= kMaxPlayers) return false;
@@ -310,6 +313,12 @@ void per_vblank() {
     const unsigned long vb = g_vblanks.fetch_add(1, std::memory_order_relaxed) + 1;
     game::progress_tick(vb);
     apply_game_options();
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_GAMESTATE") != nullptr; tr) {
+        static int last = -1;
+        const int st = rd<int32_t>(0x458460);
+        if (st != last) std::fprintf(stderr, "[gamestate] vblank %lu: %d\n", vb, st);
+        last = st;
+    }
     game_outputs();
     cheats();
     remember_outputs();

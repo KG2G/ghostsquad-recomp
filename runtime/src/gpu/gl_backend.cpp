@@ -1635,7 +1635,7 @@ bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
 // last drawn in, per player (game_cursor_shown). GSQUAD_TRACE_CURSOR=1: each such draw's texture and box, once per
 // texture.
 std::atomic<u64> g_game_cursor_epoch[2] = {~0ull, ~0ull};
-std::atomic<bool> g_cursor_watch{false};
+std::atomic<bool> g_cursor_watch{true};  // (always: crosshairs give way to the game's cursor)
 void note_game_cursor(const DrawState& d) {
     if (!g_cursor_watch.load(std::memory_order_relaxed) || !d.qflat) return;
     // (its texture: the cursor atlas -- other sprites at the aim point, e.g. muzzle flashes, aren't cursors)

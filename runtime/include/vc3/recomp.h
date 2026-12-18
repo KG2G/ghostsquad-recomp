@@ -85,6 +85,8 @@ void request_scene_skip();  // testing: end the current section (see hooks.cpp)
 bool player_in_game(int p);
 // Where the game aims player p's gun, in 640 x 480 picture coordinates (its cursor's centre); false when unknown.
 bool game_aim(int p, float& x, float& y);
+// Whether the game is in its gameplay (not a menu, entry or loading screen): crosshairs are shown only then.
+bool gameplay_active();
 GuestFunc lookup_function(uint32_t addr);
 
 [[noreturn]] void unimplemented(Cpu& c, uint32_t func_addr, const char* file, int line);
