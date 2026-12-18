@@ -244,6 +244,22 @@ void remember_outputs() {
 // fn_0009c9a0.)
 void restore_fired();
 void cheats() {
+    // GSQUAD_TEST_WEAPON=id (testing; ids as in kTrigById, e.g. 23 M4E shotgun): player 1's gun in hand becomes that
+    // weapon (its parameters: class, magazine, firing) during play, without a card's weapon choice. The HUD keeps
+    // showing the chosen gun's name and picture.
+    static const int test_weapon = [] {
+        const char* e = std::getenv("GSQUAD_TEST_WEAPON");
+        const int v = e ? std::atoi(e) : 0;
+        return v >= 1 && v <= 25 ? v : 0;
+    }();
+    if (test_weapon && player_state(0) == 2) {
+        const uint32_t w = player_weapon(0), prm = 0x244000u + uint32_t(test_weapon) * 0x64u;
+        if (w && rd<uint32_t>(w) != prm && rd<int32_t>(rd<uint32_t>(w) + 0x60) != 4) {  // (sniper scenes keep their rifle)
+            wr<uint32_t>(w, prm);
+            wr<int32_t>(w + 0x0C, rd<int32_t>(prm + 4));
+            std::fprintf(stderr, "[test] player 1's weapon -> id %d\n", test_weapon);
+        }
+    }
     static const bool ammo = cheat_setting("GSQUAD_CHEAT_AMMO") != 0;
     if (!ammo) return;
     restore_fired();
