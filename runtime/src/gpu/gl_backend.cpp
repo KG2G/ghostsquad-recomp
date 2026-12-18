@@ -2523,7 +2523,8 @@ void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blu
             const int mx = side ? side_w + g_cur_native_w * s - w - mirror_off * s : side_w + mirror_off * s;
             const dev::Tex mt = staging(w, r1 - r0);
             g_dev->blit(g_cur_color_tex, mx, r0, mx + w, r1, mt, 0, 0, w, r1 - r0, false);
-            g_dev->blit(mt, 0, 0, w, r1 - r0, g_cur_color_tex, dx + side_w, r0, dx, r1, false);
+            const int sh = side ? -inset * s : inset * s;  // (inset: mirrored about a line that far inside the edge)
+            g_dev->blit(mt, 0, 0, w, r1 - r0, g_cur_color_tex, dx + side_w + sh, r0, dx + sh, r1, false);
             continue;
         }
         if (blur) {  // (soft vertically: halved four times, then stretched back -- thin lines in the column don't streak)
@@ -2951,6 +2952,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     const bool frame_last = g_draw_tex0_hash == kGsFrame && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f &&
                             d.by0 > 300.0f && d.by1 < 450.0f;
     const bool card_last = g_draw_tex0_hash == 0x15b624f44e88852cull && g_card_epoch == g_epoch && d.bx0 <= 1.0f;
+    if (side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsFrame && d.by1 - d.by0 > 400.0f &&
+        (d.bx0 <= 1.0f || d.bx1 >= float(d.surf.width) - 1.0f) && d.bx1 - d.bx0 < 200.0f)
+        black_bars();  // (a side panel: the bars black also while the screen fades in, before the subtitle band is drawn)
     if (side_w > 0 && d.flat2d && (frame_last || card_last)) {
         edge_copy(0), edge_copy(1);
         soft_y0 = 0.0f, soft_y1 = float(d.surf.height);
@@ -3056,9 +3060,23 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
         // (the card entry screen: its edge colours drawn out across the bars, fading to black over their outer half)
-        edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 6);  // (the left: the panel's lines carry on)
-        edge_extend(2, 0.0f, float(d.surf.height), false, true, false, 0, 4);  // (the right: softened -- the texts there)
+        // (the left: the blue panel drawn out, past the picture's dark edge line -- further in is the ENTRY bar's green
+        // glow; the right: mirrored about a line just inside the edge, past its dark edge line)
+        edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 3);
+        edge_extend(2, 0.0f, float(d.surf.height), false, false, true, 3, 3);
+        {  // (the right's outer half, fading to black: the mirror's last column drawn out -- further out the mirror would
+           // show the emblem again)
+            const int s = g_scale, half = side_w / 2, x = g_cur_gw - side_w + half;
+            const dev::Tex col = staging(s, g_cur_gh);
+            g_dev->blit(g_cur_color_tex, x - s, 0, x, g_cur_gh, col, 0, 0, s, g_cur_gh, false);
+            g_dev->blit(col, 0, 0, s, g_cur_gh, g_cur_color_tex, x, 0, g_cur_gw, g_cur_gh, true);
+        }
         clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
+        // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
+        // texture its alpha is 0, and the right one was discarded)
+        float umid = 0.0f;
+        for (const Vertex& v : tris) umid += v.t[0][0] / float(tris.size());
+        for (Vertex& v : soft_tris) v.t[0][0] = umid;
     } else if (soft_mode > 3.5f) {
         clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
         for (Vertex& v : soft_tris) {
@@ -3077,11 +3095,14 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_draw_ubo.clip_x[2] = soft_px;
         g_draw_ubo.clip_x[3] = soft_mode;
         g_draw_ubo.wide = g_cur_wide;  // (positions past 0..640 land in the bars)
+        const float saved_shift = g_draw_ubo.wide_shift;
+        g_draw_ubo.wide_shift = 0.0f;  // (not moved as a HUD piece would be: the card screen's ENTRY bar is one)
         g_dc.rs.scissor = true;
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
         g_dc.vbuf[0] = ss;
         g_dc.count = u32(soft_tris.size());
         submit_draw();
+        g_draw_ubo.wide_shift = saved_shift;
         std::memcpy(g_draw_ubo.clip_x, saved_clip, sizeof saved_clip);
     }
     g_draw_ubo.wide = saved_wide;
