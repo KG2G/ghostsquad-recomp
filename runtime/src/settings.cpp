@@ -87,12 +87,13 @@ const std::vector<Option> kOptions = {
      "A crosshair at each player's aim point (colors below), shown while that player is "
      "playing (either side can play alone). One player only: e.g. "
      "a light gun player without one and a gamepad player with one. Shown in gameplay only, never in the menus or "
-     "loading screens.\nGame cursor: none of these, the game's own cursor instead (in its menus and some scenes). "
-     "With every other choice the game's cursor is left out.",
-     {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"game", "Game cursor"}, {"off", "Off"}}, "on"},
+     "loading screens (style Game cursor: the game's own cursor, where the game shows it).",
+     {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"off", "Off"}}, "on"},
     {"crosshair_style", "GSQUAD_CROSSHAIR_STYLE", "Display", "Crosshair style",
-     "Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.",
-     {{"standard", "Standard"}, {"custom", "Custom"}}, "standard"},
+     "Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.\n"
+     "Game cursor: the game's own cursor, where the game shows it (its menus and some scenes). With the other "
+     "styles the game's cursor is left out.",
+     {{"standard", "Standard"}, {"custom", "Custom"}, {"game", "Game cursor"}}, "standard"},
     {"crosshair_color_p1", "GSQUAD_CROSSHAIR_COLOR_P1", "Display", "P1 crosshair color",
      "Player 1's crosshair. A custom crosshair image is shown in its own colors.",
      {{"ff2828", "Red"}, {"288cff", "Blue"}, {"28dc3c", "Green"}, {"ffdc28", "Yellow"}, {"ff8c1e", "Orange"}, {"b450ff", "Purple"}, {"ff64c8", "Pink"}, {"28e6e6", "Cyan"}, {"ffffff", "White"}}, "ff2828"},
@@ -436,6 +437,8 @@ void load() {
     // Crosshair images from before the style setting: they were used whenever set, so the style is Custom.
     if (!seen.count("crosshair_style") && (!g_values["crosshair_image_p1"].empty() || !g_values["crosshair_image_p2"].empty()))
         g_values["crosshair_style"] = "custom";
+    // Crosshair "game" (a choice for one build): now the style.
+    if (g_values["crosshair"] == "game") g_values["crosshair"] = "on", g_values["crosshair_style"] = "game";
     // Difficulty preset (v0.1.27; Normal by default). Settings from before it: Custom if they set any of its four
     // settings themselves (their choices stay), else Normal. A preset whose settings were changed in the file by hand:
     // Custom. Otherwise the preset's values (a new settings file: Normal's).
@@ -555,6 +558,7 @@ bool crosshair_row_hidden(const char* key) {
         const std::string on = get("crosshair");  // (a player without one: no colour row)
         if ((on == "p1" && key[17] == '2') || (on == "p2" && key[17] == '1')) return true;
     }
+    if (!std::strcmp(key, "crosshair_size")) return get("crosshair_style") == "game";  // (the game's own size)
     return !std::strncmp(key, "crosshair_color_", 16) && get("crosshair_style") != "standard";
 }
 

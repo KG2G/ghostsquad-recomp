@@ -30,57 +30,9 @@ struct Source {
 };
 Source g_src[2];
 uint64_t g_version = 0;
-std::atomic<int> g_style{-1};  // 0 standard, 1 the game's own cursor, 2 custom images; -1: from GSQUAD_CROSSHAIR_STYLE
+std::atomic<int> g_style{-1};  // 0 standard, 1 the game's own cursor (drawn by the game, none of ours), 2 custom images; -1: from GSQUAD_CROSSHAIR_STYLE
 std::atomic<bool> g_reload{false};  // 1: the game's own cursor (no custom image set); -1: from GSQUAD_CROSSHAIR_STYLE
 
-// The game's own aiming cursors (the rings it shows in its menus: player 1 cyan, player 2 red), read at
-// run time from the installed game (work/fs/media/spr_select.xts: an XPR0 bundle; its 512x256 A8R8G8B8
-// texture, swizzled and upside down, holds them as 20x20 pictures at x 420 / 440 of its top row).
-bool load_game_cursor(int p, Source& s) {
-    std::FILE* f = std::fopen("work/fs/media/spr_select.xts", "rb");
-    if (!f) return false;
-    std::vector<uint8_t> d;
-    uint8_t buf[65536];
-    for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) d.insert(d.end(), buf, buf + n);
-    std::fclose(f);
-    auto rd = [&](size_t o) -> uint32_t {
-        uint32_t v = 0;
-        if (o + 4 <= d.size()) std::memcpy(&v, d.data() + o, 4);
-        return v;
-    };
-    size_t base = 0;
-    while (base + 12 <= d.size() && std::memcmp(d.data() + base, "XPR0", 4) != 0) base += 4;
-    if (base + 12 > d.size()) return false;
-    const size_t hdr = rd(base + 8);
-    for (size_t off = base + 12; off + 20 <= base + hdr && off + 20 <= d.size(); off += 20) {
-        const uint32_t common = rd(off);
-        if (common == 0xffffffffu || (common & 0x00070000u) != 0x00040000u) break;
-        const uint32_t fmt = rd(off + 12), lw = (fmt >> 20) & 15, lh = (fmt >> 24) & 15;
-        if (((fmt >> 8) & 0xff) != 6 || lw != 9 || lh != 8) continue;  // A8R8G8B8 512x256
-        const size_t px = base + hdr + rd(off + 4);
-        if (px + 512u * 256u * 4u > d.size()) return false;
-        auto swz = [&](uint32_t x, uint32_t y) {
-            uint32_t o = 0, b = 0;
-            for (uint32_t i = 0; i < 9; ++i) {
-                o |= ((x >> i) & 1u) << b++;
-                if (i < 8) o |= ((y >> i) & 1u) << b++;
-            }
-            return o;
-        };
-        s.w = s.h = 20;
-        s.rgba.assign(20 * 20 * 4, 0);
-        for (uint32_t y = 0; y < 20; ++y)
-            for (uint32_t x = 0; x < 20; ++x) {
-                const uint8_t* q = d.data() + px + size_t(swz(420 + 20 * p + x, 255 - y)) * 4;
-                uint8_t* o = &s.rgba[(y * 20 + x) * 4];
-                o[0] = q[2], o[1] = q[1], o[2] = q[0], o[3] = q[3];
-            }
-        s.game = true;
-        std::fprintf(stderr, "[crosshair] player %d: the game's cursor\n", p + 1);
-        return true;
-    }
-    return false;
-}
 int style() {
     if (g_style < 0) {
         const char* e = std::getenv("GSQUAD_CROSSHAIR_STYLE");
@@ -96,11 +48,6 @@ int style() {
 
 void load(int p, Source& s) {
     s.tried = true;
-    if (style() == 1) {
-        if (!load_game_cursor(p, s))
-            std::fprintf(stderr, "[crosshair] player %d: the game's cursor wasn't found; using the standard crosshair\n", p + 1);
-        return;
-    }
     if (style() != 2) return;  // standard
     const char* path = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_IMAGE_P1" : "GSQUAD_CROSSHAIR_IMAGE_P2");
     if (!path || !*path) return;  // (custom without an image for this player: the standard crosshair)
@@ -194,6 +141,7 @@ void set_style(const std::string& name) {
     g_style = v;
     g_reload = true;  // (get() loads again, on the drawing thread)
 }
+bool game_style() { return style() == 1; }
 bool probe(const char* path, int& w, int& h) {
     int n = 0;
     return path && *path && stbi_info(path, &w, &h, &n) && w > 0 && h > 0;

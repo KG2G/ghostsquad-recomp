@@ -1636,7 +1636,7 @@ bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
 // texture.
 std::atomic<u64> g_game_cursor_epoch[2] = {~0ull, ~0ull};
 std::atomic<bool> g_cursor_watch{true};  // (always: the game's cursor is drawn only with crosshair "game")
-std::atomic<bool> g_show_game_cursor{false};  // crosshair "game": the game's cursor drawn; otherwise left out
+std::atomic<int> g_show_game_cursor{0};  // crosshair style "game": players (bit p) whose cursor the game draws; others left out
 void note_game_cursor(const DrawState& d) {
     if (!g_cursor_watch.load(std::memory_order_relaxed) || !d.qflat) return;
     // (its texture: the cursor atlas -- other sprites at the aim point, e.g. muzzle flashes, aren't cursors)
@@ -1648,7 +1648,7 @@ void note_game_cursor(const DrawState& d) {
         float ax, ay;
         if (!vc3::game_aim(p, ax, ay) || std::fabs(cx - ax) > 12.0f || std::fabs(cy - ay) > 12.0f) continue;
         g_game_cursor_epoch[p] = g_epoch;
-        if (!g_show_game_cursor.load(std::memory_order_relaxed)) g_skip_draw = true;
+        if (!(g_show_game_cursor.load(std::memory_order_relaxed) & (1 << p))) g_skip_draw = true;
         static const bool tr = std::getenv("GSQUAD_TRACE_CURSOR") != nullptr;
         static std::set<u64> seen;
         if (tr && seen.insert(g_draw_tex0_hash).second)
@@ -4154,7 +4154,7 @@ void configure() {
 bool shared() { return g_shared; }
 bool widescreen() { return g_wide_k < 1.0; }
 void watch_game_cursor(bool on) { g_cursor_watch = on; }
-void show_game_cursor(bool on) { g_show_game_cursor = on; }
+void show_game_cursor(int players) { g_show_game_cursor = players; }
 bool watching_game_cursor() { return g_cursor_watch.load(std::memory_order_relaxed); }
 bool game_cursor_shown(int p) {
     const u64 e = g_game_cursor_epoch[p & 1].load(), now = g_epoch;
