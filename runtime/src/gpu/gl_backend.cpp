@@ -2873,7 +2873,10 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // A movie frame (the attract video: a full-screen 640x480 picture the CPU writes each frame; the mission briefings:
     // a linear 512x512 the GPU decodes into) in widescreen: black side bars (the game's clear colour there is white), or zoomed to fill the width (VC3_MOVIE_WIDE=zoom: the top and
     // bottom cropped; texts drawn over it stay where the game put them).
-    static const bool movie_zoom_set = std::getenv("VC3_MOVIE_WIDE") && !std::strcmp(std::getenv("VC3_MOVIE_WIDE"), "zoom");
+    // (VC3_MOVIE_WIDE=bars: zoomed the same, with black bars over the top and bottom -- a 2:1 picture, a cinema look)
+    static const char* movie_wide_env = std::getenv("VC3_MOVIE_WIDE");
+    static const bool movie_bars_set = movie_wide_env && !std::strcmp(movie_wide_env, "bars");
+    static const bool movie_zoom_set = movie_wide_env && (!std::strcmp(movie_wide_env, "zoom") || movie_bars_set);
     const bool movie = g_cur_wide < 1.0f && d.full_screen_2d && d.surf.width == 640 && d.surf.height == 480 && d.tex_used &&
                        ((d.tex[0].w == 640 && d.tex[0].h == 480 && (g_draw_tex0_hash != 0 || !rendered_texture(d.tex[0]))) ||
                         (d.tex[0].w == 512 && d.tex[0].h == 512 && d.tex[0].linear));
@@ -3075,6 +3078,14 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     g_dc.rs = saved_rs;
     if (extend) edge_extend(extend, d.by0, d.by1, true);
     if (movie && !movie_zoom && !fading_bars) black_bars();
+    if (movie && movie_zoom && movie_bars_set) {  // (the cinema bars: the picture's height to half its width)
+        static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        const int bar = std::max(0, (g_cur_gh - g_cur_gw / 2) / 2);
+        if (bar > 0) {
+            g_dev->clear(0, 0, g_cur_gw, bar, true, 0xF, black, false, 0.0f, false, 0);
+            g_dev->clear(0, g_cur_gh - bar, g_cur_gw, bar, true, 0xF, black, false, 0.0f, false, 0);
+        }
+    }
     side_fill(d, tris);
     map_title_fill(d, tris);
     if (d.color_mask_bits) cs->gl_dirty = true;

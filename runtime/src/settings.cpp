@@ -35,8 +35,9 @@ const std::vector<Option> kOptions = {
      "uses your screen's shape (16:9, 16:10 on the Steam Deck, ultrawide; 4:3 on 4:3 screens).",
      {{"auto", "Match display"}, {"0", "4:3 (original)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}}, "auto"},
     {"movie_wide", "VC3_MOVIE_WIDE", "Graphics", "Videos in widescreen",
-     "The attract mode video: black bars at the sides, or zoomed to fill the width (a little of the top and bottom cut).",
-     {{"black", "Black bars"}, {"zoom", "Zoom to fill"}}, "black"},
+     "The attract mode video: kept 4:3 with black side bars, zoomed to fill the width with black bars at the top and "
+     "bottom (a cinema look), or zoomed to fill the screen (a little of the top and bottom cut).",
+     {{"black", "4:3"}, {"bars", "Black bars"}, {"zoom", "Zoom to fill"}}, "black"},
     {"wide_hud", "VC3_WIDE_HUD", "Graphics", "HUD in widescreen",
      "Move each player's life, ammo and weapon panels out to the screen edges in widescreen.",
      {{"1", "At the edges"}, {"0", "In the 4:3 area"}}, "1"},
