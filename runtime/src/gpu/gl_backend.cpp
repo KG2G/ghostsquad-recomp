@@ -210,12 +210,12 @@ dev::Tex staging(int w, int h) {
 }
 
 // The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
-// columns l..r; k = its edge columns painted over too (the right's last one is dark). The left: column l+k drawn
-// out, its rows' stripes (the panel's scanlines) smoothed away going out -- the ENTRY bar's glow starts ~2 native
-// columns in, no strip to mirror. The right: a strip of h columns inside the picture's edge mirrored, its brightness
-// kept at the edge's -- the picture darkens towards its right edge, a plain mirror
-// brightens again past it. (Drawn out, each row's colour looked stretched; matched row by row, the rows' stripes ran
-// across.) (The darkening of the bars' outer half: the soft pass after.)
+// columns l..r; k = its edge columns painted over too (2k at the right: its last columns are darker). The left:
+// column l+k drawn out, the panel's scanlines smoothed away going out (over a native row pair: its lines stay) --
+// the ENTRY bar's glow starts ~2 native columns in, no strip to mirror. The right: a strip of h columns inside the
+// picture's edge copied (mirrored at the join), its brightness carrying on the picture's darkening towards its edge
+// (a plain copy or mirror brightens again past the edge). (Drawn out, each row's colour looked stretched; matched row
+// by row, the rows' stripes ran across.) (The darkening of the bars' outer half: the soft pass after.)
 dev::Program g_card_bar_prog;
 void card_bars(int gw, int gh, int l, int r, int k, int h) {
     static constexpr const char* kVs =
@@ -228,7 +228,7 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "}\n";
     static constexpr const char* kFs =
         "#version 450\n"
-        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh w (window); l r k h\n"
+        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh w (window) v (scanline smoothing); l r k h\n"
         "layout(binding = 4) uniform sampler2D src;\n"
         "layout(location = 0) in vec2 vTex;\n"
         "layout(location = 0) out vec4 oColor;\n"
@@ -244,15 +244,15 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "        }\n"
         "    return s / n;\n"
         "}\n"
-        "// Step d out from the picture's edge column e0 (inwards: dir): the strip of n columns from e0 inwards mirrored\n"
-        "// back and forth, each pixel's brightness scaled so the strip's mean matches the edge's.\n"
-        "vec4 bar(int e0, int dir, int n, int d, int y) {\n"
-        "    int q = d % (2 * n);\n"
-        "    if (q >= n) q = 2 * n - 1 - q;\n"
-        "    int c = e0 + dir * q, b = e0 + dir * (n - 1);\n"
-        "    float edge = around(e0, y, e0, b), mean = around(c, y, e0, b);\n"
+        "// The right bar, step d out from e: a pixel of the strip [e-h, e) at column c, scaled from its surroundings'\n"
+        "// brightness to the picture's darkening towards its edge carried on (mean of the last 2w+1 columns, the slope\n"
+        "// from the 2w+1 before).\n"
+        "vec4 right_px(int e, int h, int c, int d, int y) {\n"
+        "    float a = around(e - 1 - w, y, e - 1, e - h), b = around(e - 1 - 3 * w, y, e - 1, e - h);\n"
+        "    float target = clamp(a - (b - a) / float(2 * w) * float(w + 1 + d), 0.0, 2.0 * a);\n"
+        "    float mean = around(c, y, e - 1, e - h);\n"
         "    vec4 m = texelFetch(src, ivec2(c, y), 0);\n"
-        "    return vec4(m.rgb * (mean > 0.004 ? min(edge / mean, 2.0) : 0.0), m.a);\n"
+        "    return vec4(m.rgb * (mean > 0.004 ? min(target / mean, 2.0) : 0.0), m.a);\n"
         "}\n"
         "void main() {\n"
         "    ivec2 p = ivec2(vTex * uSize.xy);\n"
@@ -260,22 +260,28 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "    int l = int(uBar.x), r = int(uBar.y), k = int(uBar.z), h = int(uBar.w);\n"
         "    if (p.x < l + k) {  // (the left: no strip to mirror -- the ENTRY bar's glow starts ~2 columns in)\n"
         "        vec4 c = texelFetch(src, ivec2(l + k, p.y), 0), sm = vec4(0.0);\n"
-        "        for (int i = -2 * w; i <= 2 * w; ++i) sm += texelFetch(src, ivec2(l + k, clamp(p.y + i, 0, gh - 1)), 0);\n"
-        "        oColor = mix(c, sm / float(4 * w + 1), smoothstep(0.0, float(h) * 0.6, float(l + k - 1 - p.x)));\n"
+        "        int v = int(uSize.w);  // (the scanlines' period: a native row pair)\n"
+        "        for (int i = -v; i <= v; ++i) sm += texelFetch(src, ivec2(l + k, clamp(p.y + i, 0, gh - 1)), 0);\n"
+        "        oColor = mix(c, sm / float(2 * v + 1), smoothstep(0.0, float(h) * 0.6, float(l + k - 1 - p.x)));\n"
         "        return;\n"
         "    }\n"
-        "    int e = r - k;\n"
+        "    int e = r - 2 * k;  // (the picture's last ~5 native columns are darker: a mirror of them, a dark stripe)\n"
         "    if (p.x < e) { oColor = texelFetch(src, p, 0); return; }\n"
-        "    oColor = bar(e - 1, -1, h, p.x - e, p.y);\n"
+        "    // (a mirror of the picture's last columns at the join, turning into a copy of the strip within ~8 native\n"
+        "    // columns: a mirror alone shows a spine of mirrored grain)\n"
+        "    int d = p.x - e, j = 8 * int(uSize.w);\n"
+        "    vec4 c = right_px(e, h, e - h + d % h, d, p.y);\n"
+        "    if (d >= j) { oColor = c; return; }\n"
+        "    oColor = mix(right_px(e, h, e - 1 - d, d, p.y), c, smoothstep(0.0, float(j), float(d)));\n"
         "}\n";
-    if (h < 2 || l + k >= r - k) return;
+    if (h < 2 || l + k >= r - 2 * k) return;
     if (!g_card_bar_prog) g_card_bar_prog = g_dev->program(kVs, kFs);
     const dev::Tex src = staging(gw, gh);
     g_dev->blit(g_cur_color_tex, 0, 0, gw, gh, src, 0, 0, gw, gh, false);
     dev::Slice ubo;
     float* u = reinterpret_cast<float*>(g_dev->stream(32, g_dev->ubo_align(), ubo));
     if (!u) return;
-    u[0] = float(gw), u[1] = float(gh), u[2] = float(4 * g_scale), u[3] = 0.0f;
+    u[0] = float(gw), u[1] = float(gh), u[2] = float(4 * g_scale), u[3] = float(g_scale);
     u[4] = float(l), u[5] = float(r), u[6] = float(k), u[7] = float(h);
     dev::DrawCall dc;
     dc.prog = g_card_bar_prog;
@@ -287,7 +293,7 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
     dc.rs.scissor = true;
     dc.rs.sx = 0, dc.rs.sy = 0, dc.rs.sw = l + k, dc.rs.sh = gh;  // the left bar
     g_dev->draw(dc);
-    dc.rs.sx = r - k, dc.rs.sw = gw - (r - k);  // the right
+    dc.rs.sx = r - 2 * k, dc.rs.sw = gw - (r - 2 * k);  // the right
     g_dev->draw(dc);
 }
 
