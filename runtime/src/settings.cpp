@@ -140,22 +140,24 @@ const std::vector<Option> kOptions = {
      "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
     // Difficulty presets: each sets the two settings below it (kPresets); those show only for Custom.
     {"difficulty_preset", nullptr, "Game", "Difficulty",
-     "Sets the game's two difficulty settings at once: the enemies (Easy, Normal or Hard) and the life gauge you start "
-     "with (1 to 7). They are the test menu's DIFFICULTY and LIFE, and override what is set there.\n"
-     "Very easy: easy enemies, life 7 (the longest gauge).\n"
-     "Easy: easy enemies, life 5.\n"
-     "Normal: the game's factory settings (normal enemies, life 4).\n"
-     "Hard: hard enemies, life 3.\n"
-     "Very hard: hard enemies, life 1 (the shortest gauge).\n"
+     "Sets the game's two difficulty settings at once: the enemies (Easy, Normal or Hard) and how many hits a player "
+     "can take (1 to 7). They are the test menu's DIFFICULTY and LIFE, and override what is set there.\n"
+     "Very easy: easy enemies, 7 hits (the most).\n"
+     "Easy: easy enemies, 5 hits.\n"
+     "Normal: the game's factory settings (normal enemies, 4 hits).\n"
+     "Hard: hard enemies, 3 hits.\n"
+     "Very hard: hard enemies, 1 hit (the first one ends the game).\n"
      "Custom: shows the two settings, to set each yourself or leave it to the test menu.",
      {{"very_easy", "Very easy"}, {"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"}, {"very_hard", "Very hard"},
       {"custom", "Custom"}}, "normal"},
     {"difficulty", "GSQUAD_DIFFICULTY", "Game", "Enemies",
-     "How tough the enemies are: Easy, Normal or Hard (the game has these three).\nTest menu: GAME ASSIGNMENTS > "
+     "How hard the enemies are: Easy, Normal or Hard (the game has these three). A hit costs the same at every "
+     "difficulty (see Life).\nTest menu: GAME ASSIGNMENTS > "
      "DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"0", "Easy"}, {"1", "Normal (factory)"}, {"2", "Hard"}}, "menu"},
     {"life", "GSQUAD_LIFE", "Game", "Life",
-     "How long each player's life gauge is at the start: 1 (the shortest) to 7 (the longest; the game's range).\n"
+     "How many hits each player can take before the game is over: 1 to 7 (the game's range; every hit costs one, "
+     "at any difficulty). After a continue the game gives 4, whatever is set here.\n"
      "Test menu: GAME ASSIGNMENTS > LIFE.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4 (factory)"}, {"5", "5"}, {"6", "6"}, {"7", "7"}}, "menu"},
     {"advertise_sound", "GSQUAD_ADVERTISE_SOUND", "Game", "Attract mode sound",
