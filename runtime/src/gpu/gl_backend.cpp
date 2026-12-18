@@ -211,8 +211,10 @@ dev::Tex staging(int w, int h) {
 
 // The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
 // columns l..r; k = its edge columns painted over too (the right's last one is dark). The left: column l+k drawn
-// out to the edge. The right: from e = r-k out, the average of the k columns before e (the picture darkens towards
-// its edge: a copied or mirrored strip brightened again past it).
+// out to the edge. The right: from e = r-k out, a mirror of the picture's last columns (its grain; drawn out, a
+// row's colour looks stretched), its brightness kept at the edge's -- the picture darkens towards its edge, a plain
+// mirror or copy brightens again past it (each pixel scaled by the edge's mean over 2w+1 columns / the mirror's
+// around it).
 // (The darkening of the bars' outer half: the soft pass after.)
 dev::Program g_card_bar_prog;
 void card_bars(int gw, int gh, int l, int r, int k, int h) {
@@ -226,7 +228,7 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "}\n";
     static constexpr const char* kFs =
         "#version 450\n"
-        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh; l r k h\n"
+        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh w; l r k h\n"
         "layout(binding = 4) uniform sampler2D src;\n"
         "layout(location = 0) in vec2 vTex;\n"
         "layout(location = 0) out vec4 oColor;\n"
@@ -236,9 +238,15 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "    if (p.x < l + k) { oColor = texelFetch(src, ivec2(l + k, p.y), 0); return; }\n"
         "    int e = r - k, d = min(p.x - e, h - 1);\n"
         "    if (d < 0) { oColor = texelFetch(src, p, 0); return; }\n"
-        "    vec4 c = vec4(0.0);\n"
-        "    for (int i = 1; i <= k; ++i) c += texelFetch(src, ivec2(e - i, p.y), 0);\n"
-        "    oColor = c / float(max(k, 1));\n"
+        "    const vec3 lw = vec3(0.299, 0.587, 0.114);\n"
+        "    int w = int(uSize.z);\n"
+        "    float edge = 0.0, mean = 0.0;\n"
+        "    for (int j = 0; j <= 2 * w; ++j) {\n"
+        "        edge += dot(texelFetch(src, ivec2(e - 1 - j, p.y), 0).rgb, lw);\n"
+        "        mean += dot(texelFetch(src, ivec2(e - 1 - clamp(d - w + j, 0, h - 1), p.y), 0).rgb, lw);\n"
+        "    }\n"
+        "    vec4 m = texelFetch(src, ivec2(e - 1 - d, p.y), 0);\n"
+        "    oColor = vec4(m.rgb * (mean > 0.004 ? min(edge / mean, 2.0) : 0.0), m.a);\n"
         "}\n";
     if (h < 2 || l + k >= r - k) return;
     if (!g_card_bar_prog) g_card_bar_prog = g_dev->program(kVs, kFs);
@@ -247,7 +255,7 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
     dev::Slice ubo;
     float* u = reinterpret_cast<float*>(g_dev->stream(32, g_dev->ubo_align(), ubo));
     if (!u) return;
-    u[0] = float(gw), u[1] = float(gh), u[2] = 0.0f, u[3] = 0.0f;
+    u[0] = float(gw), u[1] = float(gh), u[2] = float(4 * g_scale), u[3] = 0.0f;
     u[4] = float(l), u[5] = float(r), u[6] = float(k), u[7] = float(h);
     dev::DrawCall dc;
     dc.prog = g_card_bar_prog;
