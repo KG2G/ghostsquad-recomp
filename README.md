@@ -76,7 +76,7 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
   game's own cursor or a custom image per player; size, colours), Sinden lightgun border.
 - **Sound**: sound on / off, master volume, music volume and sound effects volume.
 - **Game**: free play, a difficulty preset (Very easy to Very hard, or Custom: the test menu's enemy (Easy / Normal /
-  Hard) and life (1-7) settings), attract mode sound, language (English / Japanese); they apply while playing and leave the test menu's
+  Hard) and life (1-7 hits) settings), attract mode sound, language (English / Japanese); they apply while playing and leave the test menu's
   own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier).
 - **Cheats**: infinite ammo (the earned firing modes' rounds too), infinite life, all mission levels (Lv. 1-16),
   all weapons, all costumes (a card keeps only what its player really earned), turbo fire (hold the trigger, or a

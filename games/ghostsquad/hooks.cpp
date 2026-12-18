@@ -337,6 +337,13 @@ void player_hit(Cpu& c) {
     static const bool lives = cheat_setting("GSQUAD_CHEAT_LIVES") != 0;
     const uint32_t p = rd<uint32_t>(c.esp + 4);
     if (p < uint32_t(kMaxPlayers) && rd<int32_t>(c.esp + 8) > 0) g_out[p].hit = true;
+    // GSQUAD_TRACE_HITS=1 (testing): each hit's damage and the player's life (now / maximum; the record's start / maximum).
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_HITS") != nullptr; tr && p < uint32_t(kMaxPlayers)) {
+        const uint32_t rec = kPlayers + p * kPlayerStride, obj = player_object(int(p));
+        std::fprintf(stderr, "[hit] P%u damage %d life %d / %d (start %d max %d, taken %d)\n", p + 1, rd<int32_t>(c.esp + 8),
+                     obj ? rd<int32_t>(obj + 0xB8) : -1, obj ? rd<int32_t>(obj + 0xC0) : -1, rd<int16_t>(rec + 0x20),
+                     rd<int16_t>(rec + 0x22), rd<int16_t>(rec + 0x24));
+    }
     if (lives) wr<int32_t>(c.esp + 8, 0);
 }
 
