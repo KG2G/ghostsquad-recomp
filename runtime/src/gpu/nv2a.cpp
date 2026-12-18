@@ -2075,12 +2075,11 @@ void set_crosshair_color(int player, const std::string& rrggbb) {
 }
 // "on" (both players), "p1", "p2" (that player only), "off"
 int crosshair_mask(const char* v) {
-    // (bit 2: "game", both players' only where the game shows no cursor of its own)
-    return !v || !std::strcmp(v, "on") ? 3 : !std::strcmp(v, "game") ? 7 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
+    // ("game", an earlier choice: both players, as every choice now shows none where the game has its own cursor)
+    return !v || !std::strcmp(v, "on") || !std::strcmp(v, "game") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
 }
 void set_crosshair(const char* which, float size) {
     g_crosshair_on = crosshair_mask(which);
-    pgraph::glb::watch_game_cursor(g_crosshair_on & 4);
     g_crosshair_size = std::clamp(size > 0 ? size : 1.0f, 0.25f, 4.0f);
 }
 
@@ -2236,8 +2235,7 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
     if (g_crosshair_on < 0) {
         const char* m = std::getenv("GSQUAD_CROSSHAIR");
         g_crosshair_on = crosshair_mask(m);
-        pgraph::glb::watch_game_cursor(g_crosshair_on & 4);
-        const char* e = std::getenv("GSQUAD_CROSSHAIR_SIZE");
+            const char* e = std::getenv("GSQUAD_CROSSHAIR_SIZE");
         const float v = e ? float(std::atof(e)) : 1.0f;
         g_crosshair_size = std::clamp(v > 0 ? v : 1.0f, 0.25f, 4.0f);
         for (int p = 0; p < 2; ++p)
@@ -2253,7 +2251,10 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
     for (int p = 0; p < 2; ++p) {
         float ax, ay;
         if (!(g_crosshair_on & (1 << p)) || !io::input::crosshair(p, ax, ay) || !vc3::player_in_game(p)) continue;
-        const bool hide = (g_crosshair_on & 4) && pgraph::glb::game_cursor_shown(p);  // (the game's own cursor is there)
+        // Gameplay only (not the menus, entry or loading screens), and not where the game draws its own cursor (the
+        // cutscenes' "hold your fire" mark).
+        if (!vc3::gameplay_active()) continue;
+        const bool hide = pgraph::glb::game_cursor_shown(p);
         if (static const bool tr = std::getenv("GSQUAD_TRACE_CURSOR") != nullptr; tr) {
             static int last[2] = {-1, -1};
             if (last[p] != int(hide)) std::fprintf(stderr, "[cursor] P%d crosshair %s\n", p + 1, hide ? "hidden" : "shown");
