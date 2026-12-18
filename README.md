@@ -26,7 +26,7 @@ recompiled from.
   gamepad stick or gyro, keyboard, a Wiimote with a sensor bar; Sinden border; crosshairs (standard, the game's own
   cursor, or your own image).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
-  weapons and costumes from game to game, and cards carry over to new versions.
+  weapons and costumes from game to game.
 - **Recoil / lamp outputs** for MAMEHooker, QMamehook and similar tools (as MAME sends them), for recoil guns,
   rumble and lamps; also gamepad rumble and DualSense adaptive triggers tuned for each of the game's 25 weapons.
 - **Cheats**: infinite ammo (firing modes included) and life, all mission levels, all weapons, all costumes, turbo
@@ -94,7 +94,7 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
 - **Game files**: install as above.
 - **Updates**: when the launcher starts it checks GitHub for a newer version (on by default). If there is one, its
   changes are shown and you choose whether to update: only the program file is downloaded (its SHA-256 checked
-  against the release) and replaced, then it restarts -- the installed game, settings, cards and saves stay.
+  against the release) and replaced, then it restarts -- the installed game, settings and saves stay.
 
 Default controls (player 1): mouse aims, left button fires, right button reloads, Space is Change (the shot
 selector), middle button or `E` is Action, `1` starts, `5` inserts a coin (player 2: `2` and `6`); F2 / F3 test /
