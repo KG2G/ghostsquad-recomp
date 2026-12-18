@@ -2503,7 +2503,10 @@ float grid_lines(const std::vector<u32>& px, int tw, int th, int lo, int hi, std
 // across the side bar, over guest rows y0..y1 (from_left: both bars from the left edge's columns; blur: softened
 // vertically; mirror: the picture's outer strip mirrored instead).
 // (mirror_off: guest pixels the mirrored strip starts in from the edge, past something drawn there)
-void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blur = false, bool mirror = false, int mirror_off = 0) {
+// (inset: the drawn-out columns cover that many guest pixels of the 4:3 part's edge too, taken from just inside them --
+// past a dark border line at the picture's edge)
+void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blur = false, bool mirror = false, int mirror_off = 0,
+                 int inset = 0) {
     const int side_w = (g_cur_gw - g_cur_native_w * g_scale) / 2;
     const int r0 = std::clamp(int(std::floor(y0)), 0, g_cur_gh / g_scale) * g_scale;
     const int r1 = std::clamp(int(std::ceil(y1)), 0, g_cur_gh / g_scale) * g_scale;
@@ -2512,7 +2515,7 @@ void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blu
     const dev::Tex tmp = staging(strip, r1 - r0);
     for (int side = 0; side < 2; ++side) {
         if (!(sides & (1 << side))) continue;
-        const int sx = side && !from_left ? side_w + g_cur_native_w * s - 4 * s : side_w + 2 * s;
+        const int sx = side && !from_left ? side_w + g_cur_native_w * s - (inset ? inset + 2 : 4) * s : side_w + (inset ? inset : 2) * s;
         g_dev->blit(g_cur_color_tex, sx, r0, sx + strip, r1, tmp, 0, 0, strip, r1 - r0, false);
         const int dx = side ? side_w + g_cur_native_w * s : 0;
         if (mirror) {  // the picture's outer side-bar-wide strip, mirrored about the edge
@@ -2531,10 +2534,11 @@ void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blu
                 g_dev->blit(src, 0, 0, strip, h, half, 0, 0, strip, h / 2, true);
                 src = half, h /= 2;
             }
-            g_dev->blit(src, 0, 0, strip, h, g_cur_color_tex, dx, r0, dx + side_w, r1, true);
+            g_dev->blit(src, 0, 0, strip, h, g_cur_color_tex, side ? dx - inset * s : dx, r0, side ? dx + side_w : dx + side_w + inset * s, r1, true);
             continue;
         }
-        g_dev->blit(tmp, 0, 0, strip, r1 - r0, g_cur_color_tex, dx, r0, dx + side_w, r1, true);
+        const int in = inset * s;  // (the bar and the picture's outer columns)
+        g_dev->blit(tmp, 0, 0, strip, r1 - r0, g_cur_color_tex, side ? dx - in : dx, r0, side ? dx + side_w : dx + side_w + in, r1, true);
     }
 }
 
@@ -3052,7 +3056,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
         // (the card entry screen: its edge colours drawn out across the bars, fading to black over their outer half)
-        edge_extend(3, 0.0f, float(d.surf.height));
+        edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 6);  // (the left: the panel's lines carry on)
+        edge_extend(2, 0.0f, float(d.surf.height), false, true, false, 0, 4);  // (the right: softened -- the texts there)
         clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
     } else if (soft_mode > 3.5f) {
         clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
