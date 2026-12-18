@@ -1564,6 +1564,7 @@ constexpr u64 kGsSelectMap = 0x10e46eb4af818925ull;  // Ghost Squad's mission se
 std::vector<float> g_hud_sides;
 std::vector<TriBox> g_draw_tris;    // this draw's triangles (640x480 bounds)
 std::vector<u32> g_draw_corners;    // their corner vertices (3 each)
+std::vector<float> g_draw_vx;       // each vertex's x (640x480)
 size_t g_draw_vertices = 0;
 int32_t g_hud_base = 0;
 
@@ -1648,6 +1649,21 @@ bool gs_hud(const DrawState& d) {
     return true;
 }
 bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of the older rules below)
+// The sniper scope (mission 3's jungle and others): the dark surround outside the scope's ring ends in two 32-pixel
+// strips at each 4:3 edge (the panel atlas, the full height: x 0-32 and 608-640 outermost). In widescreen the outermost
+// strip's outer vertices go to the screen edge: it stretches over the side area, which darkens like the rest.
+bool gs_scope_strip(const DrawState& d) {
+    if (g_draw_tex0_hash != kGsLifePanel || g_draw_vx.size() != g_draw_vertices) return false;
+    if (d.by0 > 0.5f || d.by1 < 479.5f || d.bx1 - d.bx0 > 40.0f) return false;
+    const bool left = d.bx0 < 0.5f, right = d.bx1 > 639.5f;
+    if (!left && !right) return false;
+    g_hud_sides.assign(g_draw_vertices, 0.0f);
+    for (size_t i = 0; i < g_draw_vertices; ++i) {
+        if (left && g_draw_vx[i] < 0.5f) g_hud_sides[i] = -1.0f;
+        if (right && g_draw_vx[i] > 639.5f) g_hud_sides[i] = 1.0f;
+    }
+    return true;
+}
 
 // The game's own aiming cursor (its menus, the entry and loading screens): a flat 2D square sprite from its textures, 20-90 pixels across,
 // centred on where the game aims a player's gun (gsq::game_aim, 640 x 480 picture coordinates). The frame it was
@@ -1691,8 +1707,9 @@ void note_game_cursor(const DrawState& d) {
 
 bool hud_enabled(const DrawState& d) {
     if (g_gs_rules) {
-        if (!d.flat2d || g_draw_vertices == 0) return false;
-        return g_wide_hud && !d.full_screen_2d && gs_hud(d);
+        if (!d.flat2d || g_draw_vertices == 0 || d.full_screen_2d) return false;
+        if (gs_scope_strip(d)) return true;  // (with the HUD kept in 4:3 too)
+        return g_wide_hud && gs_hud(d);
     }
     // GSQUAD_TRACE_HUD_TEX=1 (testing): each texture drawn flat in 2D during gameplay, with where (up to 12
     // places per texture) -- to find HUD pieces missing from kHudTextures.
@@ -3037,8 +3054,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     if (d.samples_own_target()) d.own_target_bounds(tris.data(), tris.size());
     g_draw_tris.clear();
     g_draw_corners.clear();
+    g_draw_vx.clear();
     g_draw_vertices = 0;
-    if (g_wide_hud && d.flat2d && d.gl_prim == 0x0004 && d.surf.width == 640 && d.surf.height == 480) {
+    if (g_wide_k < 1.0 && d.flat2d && d.gl_prim == 0x0004 && d.surf.width == 640 && d.surf.height == 480) {
         for (size_t t = 0; t + 2 < tris.size(); t += 3) {
             const Vertex &a = tris[t], &b = tris[t + 1], &c = tris[t + 2];
             g_draw_tris.push_back({std::min({a.x, b.x, c.x}), std::min({a.y, b.y, c.y}), std::max({a.x, b.x, c.x}), std::max({a.y, b.y, c.y}),
@@ -3046,6 +3064,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
                                    std::max({a.t[0][0], b.t[0][0], c.t[0][0]}), std::max({a.t[0][1], b.t[0][1], c.t[0][1]})});
             g_draw_corners.insert(g_draw_corners.end(), {u32(t), u32(t + 1), u32(t + 2)});
         }
+        for (const Vertex& v : tris) g_draw_vx.push_back(v.x);
         g_draw_vertices = tris.size();
     }
     poll_readbacks();
