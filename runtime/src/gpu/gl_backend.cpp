@@ -3056,16 +3056,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     std::memcpy(g_draw_ubo.clip_x, saved_clip_x, sizeof saved_clip_x);
     // Mode 4: black bars, the picture's outer kEdgeFade pixels fading into them (the quads reach into the 4:3 part).
     // The card entry screen: see below.
-    constexpr float kEdgeFade = 32.0f;
+    constexpr float kEdgeFade = 32.0f, kCardBarEdge = 14.0f;
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
-        // (the card entry screen: its edges drawn out across the bars, fading smoothly to black across them)
-        // (the left: the blue panel drawn out, past the picture's dark edge line -- further in is the ENTRY bar's green
-        // glow; the right: its edge colour too, softened up and down -- a mirror there would show the texts and the
-        // emblem)
-        edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 3);
-        edge_extend(2, 0.0f, float(d.surf.height), false, true, false, 0, 3);
-        clip_in = 0.0f, soft_px = float(side_w);  // (fading out across the whole bar)
+        // (the card entry screen: black bars. At the left the strip outside the ENTRY bar fades into black from the bar's
+        // black outline (14 pixels in); at the right the picture's edge fades into black over kEdgeFade pixels. Two
+        // passes, below: the quads' first half is the left's, the second the right's.)
+        for (size_t i = 0; i < soft_tris.size(); ++i) {
+            Vertex& v = soft_tris[i];
+            if (i < soft_tris.size() / 2) { if (std::fabs(v.x) < 0.5f) v.x = kCardBarEdge; }
+            else if (std::fabs(v.x - float(d.surf.width)) < 0.5f) v.x = float(d.surf.width) - kEdgeFade;
+        }
         // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
         // texture its alpha is 0, and the right one was discarded)
         float umid = 0.0f;
@@ -3095,6 +3096,19 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
         g_dc.vbuf[0] = ss;
         g_dc.count = u32(soft_tris.size());
+        if (card_last && soft_mode > 3.5f) {  // (the card screen: each side its own fade)
+            const float s = float(g_scale), right = float(side_w + g_cur_native_w * g_scale);
+            g_dc.count = u32(soft_tris.size() / 2);
+            g_draw_ubo.clip_x[0] = float(side_w) + kCardBarEdge * s, g_draw_ubo.clip_x[1] = 1e9f;
+            g_draw_ubo.clip_x[2] = kCardBarEdge * s;
+            submit_draw();
+            dev::Slice sr;
+            GpuVertex* rv = reinterpret_cast<GpuVertex*>(g_dev->stream(soft_tris.size() / 2 * sizeof(GpuVertex), 16, sr));
+            for (size_t i = soft_tris.size() / 2; i < soft_tris.size(); ++i) to_gpu(soft_tris[i], rv[i - soft_tris.size() / 2]);
+            g_dc.vbuf[0] = sr;
+            g_draw_ubo.clip_x[0] = -1e9f, g_draw_ubo.clip_x[1] = right - kEdgeFade * s;
+            g_draw_ubo.clip_x[2] = kEdgeFade * s;
+        }
         submit_draw();
         g_draw_ubo.wide_shift = saved_shift;
         std::memcpy(g_draw_ubo.clip_x, saved_clip, sizeof saved_clip);
