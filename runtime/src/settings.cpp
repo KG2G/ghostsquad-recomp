@@ -133,7 +133,19 @@ const std::vector<Option> kOptions = {
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
     {"freeplay", "VC3_FREEPLAY", "Game", "Free play",
      "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
-    {"difficulty", "VC3_DIFFICULTY", "Game", "Difficulty",
+    // Difficulty presets: each sets the two settings below it (kPresets); those show only for Custom.
+    {"difficulty_preset", nullptr, "Game", "Difficulty",
+     "Sets the enemies' toughness and the life you start with at once:\n"
+     "Very easy: easy enemies, 9 life.\n"
+     "Easy: easy enemies, 6 life.\n"
+     "Normal: the game's factory settings (normal enemies, 4 life).\n"
+     "Hard: hard enemies, 3 life.\n"
+     "Very hard: hard enemies, 2 life.\n"
+     "Impossible: hard enemies, 1 life.\n"
+     "Custom: shows those two settings, to set each yourself (from the test menu's DIFFICULTY and LIFE).",
+     {{"very_easy", "Very easy"}, {"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"}, {"very_hard", "Very hard"},
+      {"impossible", "Impossible"}, {"custom", "Custom"}}, "normal"},
+    {"difficulty", "VC3_DIFFICULTY", "Game", "Enemies",
      "How tough the enemies are.\nTest menu: GAME ASSIGNMENTS > DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"0", "Easy"}, {"1", "Normal (factory)"}, {"2", "Hard"}}, "menu"},
     {"life", "VC3_LIFE", "Game", "Life",
@@ -356,12 +368,12 @@ std::string file_path() {
     return g_file;
 }
 
-// Difficulty presets: reaction time (test menu DIFFICULTY), lives, collision, gun looseness.
-struct Preset { const char* name; const char* values[4]; };
-constexpr const char* kPresetKeys[4] = {"difficulty", "life", "collision", "gun_looseness"};
-constexpr Preset kPresets[] = {{"very_easy", {"0", "5", "5", "9"}}, {"easy", {"1", "4", "4", "7"}},
-                               {"normal", {"2", "3", "3", "5"}},    {"hard", {"3", "3", "2", "3"}},
-                               {"very_hard", {"4", "2", "2", "1"}}, {"impossible", {"4", "1", "1", "0"}}};
+// Difficulty presets: the test menu's DIFFICULTY (0 easy, 1 normal, 2 hard) and LIFE (1-9).
+constexpr int kPresetN = 2;
+struct Preset { const char* name; const char* values[kPresetN]; };
+constexpr const char* kPresetKeys[kPresetN] = {"difficulty", "life"};
+constexpr Preset kPresets[] = {{"very_easy", {"0", "9"}}, {"easy", {"0", "6"}},     {"normal", {"1", "4"}},
+                               {"hard", {"2", "3"}},      {"very_hard", {"2", "2"}}, {"impossible", {"2", "1"}}};
 const Preset* find_preset(const std::string& name) {
     for (const Preset& p : kPresets)
         if (name == p.name) return &p;
@@ -369,7 +381,7 @@ const Preset* find_preset(const std::string& name) {
 }
 // The preset the four settings match now (Custom if none).
 bool preset_matches(const Preset& p) {
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < kPresetN; ++i)
         if (g_values[kPresetKeys[i]] != p.values[i]) return false;
     return true;
 }
@@ -418,10 +430,10 @@ void load() {
             if (seen.count(k) && g_values[k] != "menu") g_values["difficulty_preset"] = "custom";
     if (const Preset* p = find_preset(g_values["difficulty_preset"])) {
         bool own = false;  // (the file sets one of them, differently)
-        for (int i = 0; i < 4; ++i) own |= seen.count(kPresetKeys[i]) && g_values[kPresetKeys[i]] != p->values[i];
+        for (int i = 0; i < kPresetN; ++i) own |= seen.count(kPresetKeys[i]) && g_values[kPresetKeys[i]] != p->values[i];
         if (own && seen.count("difficulty_preset")) g_values["difficulty_preset"] = "custom";
         else
-            for (int i = 0; i < 4; ++i) g_values[kPresetKeys[i]] = p->values[i];
+            for (int i = 0; i < kPresetN; ++i) g_values[kPresetKeys[i]] = p->values[i];
     }
     // Rumble / adaptive triggers of before (one setting for both players): to each player who hasn't one of their own.
     for (const auto& [k, v] : old_shared)
@@ -493,7 +505,7 @@ void set(const char* key, const std::string& value) {
     g_values[key] = value;
     if (!std::strcmp(key, "difficulty_preset")) {
         if (const Preset* p = find_preset(value))
-            for (int i = 0; i < 4; ++i) g_values[kPresetKeys[i]] = p->values[i];
+            for (int i = 0; i < kPresetN; ++i) g_values[kPresetKeys[i]] = p->values[i];
         return;
     }
     for (const char* k : kPresetKeys)
@@ -514,7 +526,11 @@ bool players_share_pad() {
 }
 
 // (Ghost Squad has no difficulty presets yet: its difficulty and life rows always show.)
-bool preset_row_hidden(const char*) { return false; }
+bool preset_row_hidden(const char* key) {
+    for (const char* k : kPresetKeys)
+        if (!std::strcmp(key, k)) return get("difficulty_preset") != "custom";
+    return false;
+}
 
 bool crosshair_row_hidden(const char* key) {
     if (!std::strcmp(key, "movie_wide") || !std::strcmp(key, "wide_hud"))

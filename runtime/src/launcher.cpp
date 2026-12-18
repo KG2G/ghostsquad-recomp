@@ -978,7 +978,7 @@ void np_lobby(float label_w) {
         const settings::Option* opt = nullptr;
         for (const auto& o : settings::options())
             if (!std::strcmp(o.key, "difficulty_preset")) opt = &o;
-        uint8_t* vals[4] = {&l.difficulty, &l.life, &l.collision, &l.looseness};
+        uint8_t* vals[2] = {&l.difficulty, &l.life};  // (settings.cpp kPresetKeys)
         auto as_text = [](uint8_t v) { return v == netplay::kMenu ? std::string("menu") : std::to_string(v); };
         static bool np_custom = false;  // (Custom chosen here: its rows show though they match a preset)
         const char* cur = "custom";
@@ -986,7 +986,7 @@ void np_lobby(float label_w) {
         for (const auto& c : opt->choices)
             if (const char* const* pv = settings::preset_values(c.value)) {
                 bool match = true;
-                for (int i = 0; i < 4; ++i) match &= as_text(*vals[i]) == pv[i];
+                for (int i = 0; i < 2; ++i) match &= as_text(*vals[i]) == pv[i];
                 if (match && !(np_custom && can)) cur = c.value, cur_label = c.label;
             }
         ImGui::AlignTextToFramePadding();
@@ -1000,7 +1000,7 @@ void np_lobby(float label_w) {
                 if (ImGui::Selectable(c.label, sel) && !sel) {
                     np_custom = !settings::preset_values(c.value);
                     if (const char* const* pv = settings::preset_values(c.value)) {
-                        for (int i = 0; i < 4; ++i) *vals[i] = uint8_t(std::atoi(pv[i]));
+                        for (int i = 0; i < 2; ++i) *vals[i] = uint8_t(std::atoi(pv[i]));
                         changed = true;
                     }
                 }
