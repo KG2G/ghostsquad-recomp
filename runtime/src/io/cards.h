@@ -2,6 +2,10 @@
 // card is a file in the cards folder (work/cards in the data folder): the card's memory as the reader sees it.
 // Each player's card is a setting (card_p1 / card_p2, GSQUAD_CARD_P1 / P2): "" none, "new" a new card (made when the
 // game first looks for it, then that player's setting), else a card's file name.
+//
+// KEEP COMPATIBLE: players' progress lives on these cards. Never change between versions: the folder (work/cards in the
+// data folder), the file format (the card's 648 bytes as the reader sees them, nothing added), the .bin names, the
+// serial made from the card's number (serial()), or how a setting names a card. Backups: work/cards/backup (cards.cpp).
 #pragma once
 #include <cstdint>
 #include <string>
