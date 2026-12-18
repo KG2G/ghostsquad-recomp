@@ -35,7 +35,7 @@ std::atomic<unsigned long> g_vblanks{0};  // per_vblank calls (for logs)
 // 0x465A20 + p*0x1AC: player record. +0x08 state byte (0 not playing, 2 playing, 8 continue), +0x20 / +0x22 life
 // at the start / maximum (words, from the LIFE setting: 25 per step), +0x24 damage taken (word), +0x30 score,
 // +0xF4 the player object: +0xB8 life now, +0xC0 maximum.
-// Weapons: task 3's data (task list from 0x451030: id at +0 and +4, data at +0x10, next at +0x38) + p*0x31C + 0x18:
+// Weapons: task 3's data (task list from 0x451030: id at +0 and +4, data at +0x10, next at +0x38) + p*0x650 + 0x18:
 // +0x20 the weapon in hand, +0x24 the weapons (0x24 each): +0 its parameters (table 0x244000, 0x64 each; +4 the
 // magazine size, +0x54 shots per trigger pull: 4 automatic), +0x0C rounds in the magazine.
 // fn_0009c9a0(p, damage): a hit (life -= damage, damage taken += damage).
@@ -49,6 +49,9 @@ uint32_t player_object(int p) {
     const uint32_t o = rd<uint32_t>(kPlayers + uint32_t(p) * kPlayerStride + 0xF4);
     return ram_addr(o) ? o : 0;
 }
+// Each player's weapons in task 3's data: 0x650 bytes (from + 0x18: two weapon blocks of 0x31C; the first is the gun
+// in hand).
+constexpr uint32_t kWeaponsStride = 0x650;
 uint32_t task_data(uint32_t id) {
     for (uint32_t t = 0x451030, n = 0; ram_addr(t) && n < 512; t = rd<uint32_t>(t + 0x38), ++n)
         if (rd<uint32_t>(t) == id && rd<uint32_t>(t + 4) == id) return rd<uint32_t>(t + 0x10);
@@ -58,7 +61,7 @@ uint32_t task_data(uint32_t id) {
 uint32_t player_weapon(int p) {
     const uint32_t d = task_data(3);
     if (!ram_addr(d)) return 0;
-    const uint32_t b = d + uint32_t(p) * 0x31C + 0x18, w = rd<uint32_t>(b + 0x20);
+    const uint32_t b = d + uint32_t(p) * kWeaponsStride + 0x18, w = rd<uint32_t>(b + 0x20);
     return w >= b + 0x24 && w < b + 0x31C && ram_addr(rd<uint32_t>(w)) ? w : 0;
 }
 }  // namespace
@@ -229,7 +232,7 @@ void cheats() {
 // fn_0001b850 (eax = a shot): takes the shot's rounds from its weapon slot (shot +0x20) -- 1, 20 for a 999-round
 // weapon, none for 1000 -- when it counts (shot +8; the mode's handler can change it first). Infinite ammo: the slot
 // and its count before are noted, and each vblank (cheats) a slot that went down is put back -- every weapon slot of the
-// players (task 3's data + p * 0x31C + 0x18 .. + 0x31C): the firing modes and extra weapons too, in hand or not.
+// players (task 3's data + p * 0x650 + 0x18 .. + 0x650, both blocks): the firing modes and extra weapons too, in hand or not.
 struct FiredSlot {
     uint32_t slot;
     int mag, player;
@@ -238,13 +241,20 @@ FiredSlot g_fired[16];
 int g_fired_n = 0;
 void shot_fired(Cpu& c) {
     static const bool ammo = cheat_setting("GSQUAD_CHEAT_AMMO") != 0;
+    static const bool tr = std::getenv("GSQUAD_TRACE_AMMO") != nullptr;
+    if (tr && ram_addr(c.eax)) {
+        const uint32_t sl = rd<uint32_t>(c.eax + 0x20), d3 = task_data(3);
+        std::fprintf(stderr, "[ammo] shot %08x +8 %d slot %08x mag %d param %08x task3 %08x p1w %08x p2w %08x states %d %d\n", c.eax,
+                     rd<int32_t>(c.eax + 8), sl, ram_addr(sl) ? rd<int32_t>(sl + 0x0C) : -1, ram_addr(sl) ? rd<uint32_t>(sl) : 0, d3,
+                     player_weapon(0), player_weapon(1), player_state(0), player_state(1));
+    }
     if (!ammo || !ram_addr(c.eax)) return;
     const uint32_t slot = rd<uint32_t>(c.eax + 0x20), d = task_data(3);
     if (!ram_addr(slot) || !ram_addr(d)) return;
     int player = -1;
     for (int p = 0; p < kMaxPlayers; ++p) {
-        const uint32_t b = d + uint32_t(p) * 0x31C + 0x18;
-        if (slot >= b + 0x24 && slot < b + 0x31C) player = p;
+        const uint32_t b = d + uint32_t(p) * kWeaponsStride;
+        if (slot >= b + 0x18 + 0x24 && slot < b + kWeaponsStride) player = p;
     }
     if (player < 0) return;
     for (int i = 0; i < g_fired_n; ++i)
