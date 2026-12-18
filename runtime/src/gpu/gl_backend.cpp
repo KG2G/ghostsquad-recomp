@@ -2900,10 +2900,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     }
     // The mission select's red band continues into the side bars: the picture's columns just inside the 4:3 edge drawn
     // out across the bar over its rows (at the left; at the right, over the map's glow, the tile again -- soft_tris).
-    int extend = 0;  // bit 0: left, bit 1: right
-    if (g_cur_wide < 1.0f && d.flat2d && d.bx0 <= 1.0f && select_epoch == g_epoch &&
-        g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f)
-        extend = 1;  // (the right, over the map's blue glow: the tile drawn again beside it -- soft_tris)
+    int extend = 0;  // bit 0: left, bit 1: right (edge_extend; unused now)
     // Pictures keeping their 4:3 shape with something added in the side bars, drawn after them (soft_tris) and fading
     // out to black across the bar (soft_px, framebuffer pixels: the shader's clip fade):
     //  - the instruction screens (at the frame's subtitle band, its last piece), the card entry screen (at its metal
@@ -2961,8 +2958,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             soft_px = float(side_w), soft_mode = 4.0f;
         }
     }
-    if (side_w > 0 && d.flat2d && d.bx1 >= float(d.surf.width) - 1.0f && d.bx1 - d.bx0 < 200.0f && select_epoch == g_epoch &&
-        g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f) {  // the red band at the right, drawn out across the bar
+    if (side_w > 0 && d.flat2d && (d.bx1 >= float(d.surf.width) - 1.0f || d.bx0 <= 1.0f) && d.bx1 - d.bx0 < 200.0f &&
+        select_epoch == g_epoch && g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f) {  // the red band's end tiles, drawn out across the bar
+        const bool at_left = d.bx0 <= 1.0f;
         red_piece = true;  // (drawn with the tile, over the full width: its column at the 4:3 edge stretched across the bar)
         map_tris = tris;
         float x0 = 1e9f, x1 = -1e9f, u0 = 0.0f, u1 = 0.0f;
@@ -2970,14 +2968,15 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             if (v.x < x0) x0 = v.x, u0 = v.t[0][0];
             if (v.x > x1) x1 = v.x, u1 = v.t[0][0];
         }
-        const float xe = float(d.surf.width) - 2.0f, ue = u0 + (xe - x0) * (u1 - u0) / std::max(x1 - x0, 1.0f);
+        const float xe = at_left ? 2.0f : float(d.surf.width) - 2.0f, ue = u0 + (xe - x0) * (u1 - u0) / std::max(x1 - x0, 1.0f);
         const float mid = (x0 + x1) / 2;
-        for (Vertex& v : map_tris) {
-            if (v.x > mid) v.x = xe, v.t[0][0] = ue;  // (the tile up to the edge)
+        for (Vertex& v : map_tris) {  // (the tile up to the edge)
+            if (at_left ? v.x < mid : v.x > mid) v.x = xe, v.t[0][0] = ue;
         }
         for (const Vertex& v : tris) {
             Vertex c = v;
-            c.x = v.x > mid ? float(d.surf.width) + ext : xe;
+            if (at_left) c.x = v.x < mid ? -ext : xe;
+            else c.x = v.x > mid ? float(d.surf.width) + ext : xe;
             c.t[0][0] = ue;
             map_tris.push_back(c);
         }
@@ -3034,10 +3033,16 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_dc.rs.scissor = true;
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
     }
-    const float saved_clip_fade = g_draw_ubo.clip_x[2];
-    if (red_piece) g_draw_ubo.clip_x[2] = 0.0f;  // (not the short fade past the 4:3 edge strips crossing it get)
+    float saved_clip_x[4];
+    std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
+    if (red_piece) {  // (fading out by the middle of the bars)
+        g_draw_ubo.clip_x[0] = float(side_w);
+        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale);
+        g_draw_ubo.clip_x[2] = float(std::max(side_w / 2, 1));
+        g_draw_ubo.clip_x[3] = 2.0f;
+    }
     submit_draw();
-    g_draw_ubo.clip_x[2] = saved_clip_fade;
+    std::memcpy(g_draw_ubo.clip_x, saved_clip_x, sizeof saved_clip_x);
     // Mode 4: black bars, the picture's outer kEdgeFade pixels fading into them (the quads reach into the 4:3 part).
     constexpr float kEdgeFade = 32.0f;
     float clip_in = 0.0f;
