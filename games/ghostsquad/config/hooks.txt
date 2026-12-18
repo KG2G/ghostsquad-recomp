@@ -11,3 +11,4 @@
 0x000283d0  # the calibration screen (a frame of it: no calibration offset meanwhile)
 0x000284c0  # the calibration screen (another of its functions)
 0x0007f110  # mission select: a mission's highest level (all levels cheat)
+0x0002c000  # a player's card record copied: the weapon / costume choices' copies (all weapons / costumes cheats)

@@ -229,6 +229,32 @@ bool mission_max_level(Cpu& c) {
     c.esp += 4;  // (returned)
     return true;
 }
+
+// fn_0002c000(p, buf): copies player p's card record (card manager + 0x50, 0x100 bytes; the manager: task 0x22's data
+// + 8 + p * 0x12A0) to buf; 1 when there is one. The weapon choice at entry (fn_00036xxx, the call returning to 0x36e0c)
+// offers the weapons in the weapon table 0x20d750 (25 of 0x24: +0 name, +4 weapon id) whose bit (1 << id) is set in
+// the record's +0x74 (XM-2119 always); the costume choice (the call returning to 0x362ee), the costumes in the table
+// 0x20d558 (14 of 0x24, the same layout, ids 0-15) by the bits in +0x78. All weapons / all costumes (settings
+// cheat_weapons / cheat_costumes): there, the copy gets every bit; the record itself (what a card saves) stays as it is.
+bool card_record_copy(Cpu& c) {
+    static const bool weapons = cheat_setting("GSQUAD_CHEAT_WEAPONS") != 0;
+    static const bool costumes = cheat_setting("GSQUAD_CHEAT_COSTUMES") != 0;
+    const uint32_t ret = rd<uint32_t>(c.esp);
+    uint32_t off, bits;
+    if (weapons && ret == 0x36e0c) off = 0x74, bits = 0x03FFFFFEu;
+    else if (costumes && ret == 0x362ee) off = 0x78, bits = 0xFFFFu;
+    else return false;
+    const uint32_t p = rd<uint32_t>(c.esp + 4), buf = rd<uint32_t>(c.esp + 8), m = task_data(0x22);
+    c.eax = 0;
+    if (ram_addr(m) && p < 2u && ram_addr(buf)) {
+        const uint32_t rec = m + 8 + p * 0x12A0 + 0x50;
+        for (uint32_t i = 0; i < 0x100; i += 4) wr<uint32_t>(buf + i, rd<uint32_t>(rec + i));
+        wr<uint32_t>(buf + off, rd<uint32_t>(buf + off) | bits);
+        c.eax = 1;
+    }
+    c.esp += 4;  // (returned)
+    return true;
+}
 }  // namespace
 
 void per_vblank() {
@@ -481,6 +507,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0002bec0: card_forget(c); return false;
         case 0x00082210: return wide_aim(c);
         case 0x0007f110: return mission_max_level(c);
+        case 0x0002c000: return card_record_copy(c);
         case 0x00082690: aim_calibrated(c); return false;
         case 0x000283d0: case 0x000284c0: g_cal_screen_vb = g_vblanks.load(std::memory_order_relaxed) + 1; return false;
         case 0x0004e5d0: {
