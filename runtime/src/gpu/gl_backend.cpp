@@ -1635,6 +1635,7 @@ bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
 // last drawn in, per player (game_cursor_shown). GSQUAD_TRACE_CURSOR=1: each such draw's texture and box, once per
 // texture.
 std::atomic<u64> g_game_cursor_epoch[2] = {~0ull, ~0ull};
+float g_aim_hist[2][4][2] = {};  // each player's aim in the last 4 frames (by epoch % 4)
 std::atomic<bool> g_cursor_watch{true};  // (always: the game's cursor is drawn only with crosshair "game")
 std::atomic<int> g_show_game_cursor{0}, g_menu_game_cursor{3};  // players (bit p) whose cursor the game draws: everywhere / outside gameplay; others left out
 void note_game_cursor(const DrawState& d) {
@@ -1646,7 +1647,11 @@ void note_game_cursor(const DrawState& d) {
     const float cx = (d.qx0 + d.qx1) * 0.5f, cy = (d.qy0 + d.qy1) * 0.5f;
     for (int p = 0; p < 2; ++p) {
         float ax, ay;
-        if (!vc3::game_aim(p, ax, ay) || std::fabs(cx - ax) > 12.0f || std::fabs(cy - ay) > 12.0f) continue;
+        if (!vc3::game_aim(p, ax, ay)) continue;
+        bool near = std::fabs(cx - ax) <= 12.0f && std::fabs(cy - ay) <= 12.0f;
+        for (int k = 0; k < 4 && !near; ++k)
+            near = std::fabs(cx - g_aim_hist[p][k][0]) <= 12.0f && std::fabs(cy - g_aim_hist[p][k][1]) <= 12.0f;
+        if (!near) continue;
         g_game_cursor_epoch[p] = g_epoch;
         if (!(g_show_game_cursor.load(std::memory_order_relaxed) & (1 << p)) &&
             !((g_menu_game_cursor.load(std::memory_order_relaxed) & (1 << p)) && !vc3::gameplay_active()))
@@ -1656,6 +1661,12 @@ void note_game_cursor(const DrawState& d) {
         if (tr && seen.insert(g_draw_tex0_hash).second)
             std::fprintf(stderr, "[cursor] P%d epoch %llu tex %016llx box %.0f,%.0f-%.0f,%.0f\n", p + 1, (unsigned long long)g_epoch,
                          (unsigned long long)g_draw_tex0_hash, d.qx0, d.qy0, d.qx1, d.qy1);
+    }
+    if (static const bool all = std::getenv("GSQUAD_TRACE_CURSOR") && !std::strcmp(std::getenv("GSQUAD_TRACE_CURSOR"), "all"); all) {
+        float ax = 0, ay = 0;
+        vc3::game_aim(0, ax, ay);
+        std::fprintf(stderr, "[cursor-all] epoch %llu box %.0f,%.0f-%.0f,%.0f centre %.0f,%.0f aim %.0f,%.0f state %d skip %d\n", (unsigned long long)g_epoch,
+                     d.qx0, d.qy0, d.qx1, d.qy1, cx, cy, ax, ay, int(vc3::gameplay_active()), int(g_skip_draw));
     }
 }
 
@@ -4107,6 +4118,10 @@ void flush() {
     }
     g_dev->flush();  // end of the guest frame: submit it
     ++g_epoch;
+    for (int p = 0; p < 2; ++p) {  // (the aims of the last frames: a moving cursor is drawn where the gun was)
+        float ax, ay;
+        if (vc3::game_aim(p, ax, ay)) g_aim_hist[p][g_epoch % 4][0] = ax, g_aim_hist[p][g_epoch % 4][1] = ay;
+    }
 }
 
 void poll() {
