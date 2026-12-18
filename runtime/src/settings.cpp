@@ -169,6 +169,10 @@ const std::vector<Option> kOptions = {
      "The magazine never runs out (no reloading needed).", {{"0", "Off"}, {"1", "On"}}, "0"},
     {"cheat_lives", "GSQUAD_CHEAT_LIVES", "Cheats", "Infinite life",
      "Getting hit doesn't cost any life.", {{"0", "Off"}, {"1", "On"}}, "0"},
+    {"cheat_levels", "GSQUAD_CHEAT_LEVELS", "Cheats", "All mission levels",
+     "Mission select offers every level of every mission (Lv. 1 to 16; change it with the action button), not "
+     "just the ones played up to. A card keeps what its player really reached.",
+     {{"0", "Off"}, {"1", "On"}}, "0"},
     {"cheat_turbo", "GSQUAD_CHEAT_TURBO", "Cheats", "Turbo fire",
      "Rapid fire with the weapons that fire once (or one burst) per pull: handguns, shotguns, burst rifles; the "
      "automatic weapons fire as usual. Hold the trigger: holding the trigger keeps firing. Turbo button: the trigger "

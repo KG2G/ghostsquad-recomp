@@ -218,6 +218,17 @@ void player_hit(Cpu& c) {
     if (p < uint32_t(kMaxPlayers) && rd<int32_t>(c.esp + 8) > 0) g_out[p].hit = true;
     if (lives) wr<int32_t>(c.esp + 8, 0);
 }
+
+// fn_0007f110(mission): the highest level mission select offers for a mission (0 = Lv. 1; byte 0x458494 + mission,
+// the higher of the players' card records +0x58 + mission; 3 without a card). All levels (setting cheat_levels):
+// 15, Lv. 16 (the game's highest: LV_01..LV_16).
+bool mission_max_level(Cpu& c) {
+    static const bool all = cheat_setting("GSQUAD_CHEAT_LEVELS") != 0;
+    if (!all) return false;
+    c.eax = 15;
+    c.esp += 4;  // (returned)
+    return true;
+}
 }  // namespace
 
 void per_vblank() {
@@ -469,6 +480,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0002bec0: card_forget(c); return false;
         case 0x00082210: return wide_aim(c);
+        case 0x0007f110: return mission_max_level(c);
         case 0x00082690: aim_calibrated(c); return false;
         case 0x000283d0: case 0x000284c0: g_cal_screen_vb = g_vblanks.load(std::memory_order_relaxed) + 1; return false;
         case 0x0004e5d0: {
