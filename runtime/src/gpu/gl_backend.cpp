@@ -3059,11 +3059,36 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     constexpr float kEdgeFade = 32.0f, kCardBarEdge = 14.0f;
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
-        // (the card entry screen: the picture's edge colours drawn out across the bars -- the left from just inside its dark
-        // edge line, short of the ENTRY bar's green glow; the right softened up and down, past the texts there -- fading
-        // to black over the bars' outer half)
+        // (the card entry screen: the left's edge colour drawn out across the bar -- from just inside the picture's dark
+        // edge line, short of the ENTRY bar's green glow; the right's texture copied; both fading to black over the
+        // bars' outer half)
         edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 3);
-        edge_extend(2, 0.0f, float(d.surf.height), false, true, false, 0, 3);
+        {
+            const int sc = g_scale, gh = g_cur_gh, half = side_w / 2;
+            // The left: where the drawn-out blue meets the picture (its dark edge line, the ENTRY bar's glow) softened --
+            // that stretch of columns blurred sideways (shrunk to a quarter, stretched back).
+            const int bx = std::max(side_w - 6 * sc, 0), bw = 14 * sc, sw = std::max(bw / 4, 1);
+            const dev::Tex small = staging(sw, gh), back = staging(bw, gh);
+            g_dev->blit(g_cur_color_tex, bx, 0, bx + bw, gh, small, 0, 0, sw, gh, true);
+            g_dev->blit(small, 0, 0, sw, gh, back, 0, 0, bw, gh, true);
+            g_dev->blit(back, 0, 0, bw, gh, g_cur_color_tex, bx, 0, bx + bw, gh, false);
+            // The right: the picture's strip just inside its edge (past its dark edge line) copied out across the bar's
+            // inner half, its last column drawn on over the outer half (darkened there, below).
+            const int e = side_w + g_cur_native_w * sc - 3 * sc;
+            const dev::Tex strip = staging(half, gh);
+            g_dev->blit(g_cur_color_tex, e - half, 0, e, gh, strip, 0, 0, half, gh, false);
+            g_dev->blit(strip, 0, 0, half, gh, g_cur_color_tex, e, 0, e + half, gh, false);
+            {  // (the join softened as at the left: the picture darkens towards its edge, the copy starts lighter)
+                const int jx = e - 10 * sc, jw = 20 * sc, jsw = std::max(jw / 5, 1);
+                const dev::Tex js = staging(jsw, gh), jb = staging(jw, gh);
+                g_dev->blit(g_cur_color_tex, jx, 0, jx + jw, gh, js, 0, 0, jsw, gh, true);
+                g_dev->blit(js, 0, 0, jsw, gh, jb, 0, 0, jw, gh, true);
+                g_dev->blit(jb, 0, 0, jw, gh, g_cur_color_tex, jx, 0, jx + jw, gh, false);
+            }
+            const dev::Tex col = staging(sc, gh);
+            g_dev->blit(g_cur_color_tex, e + half - sc, 0, e + half, gh, col, 0, 0, sc, gh, false);
+            g_dev->blit(col, 0, 0, sc, gh, g_cur_color_tex, e + half, 0, g_cur_gw, gh, true);
+        }
         clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
         // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
         // texture its alpha is 0, and the right one was discarded)
