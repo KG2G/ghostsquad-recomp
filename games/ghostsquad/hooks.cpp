@@ -340,7 +340,7 @@ void player_hit(Cpu& c) {
     // GSQUAD_TRACE_HITS=1 (testing): each hit's damage and the player's life (now / maximum; the record's start / maximum).
     if (static const bool tr = std::getenv("GSQUAD_TRACE_HITS") != nullptr; tr && p < uint32_t(kMaxPlayers)) {
         const uint32_t rec = kPlayers + p * kPlayerStride, obj = player_object(int(p));
-        std::fprintf(stderr, "[hit] P%u damage %d life %d / %d (start %d max %d, taken %d)\n", p + 1, rd<int32_t>(c.esp + 8),
+        std::fprintf(stderr, "[hit] vblank %lu: P%u damage %d life %d / %d (start %d max %d, taken %d)\n", g_vblanks.load(), p + 1, rd<int32_t>(c.esp + 8),
                      obj ? rd<int32_t>(obj + 0xB8) : -1, obj ? rd<int32_t>(obj + 0xC0) : -1, rd<int16_t>(rec + 0x20),
                      rd<int16_t>(rec + 0x22), rd<int16_t>(rec + 0x24));
     }
@@ -394,6 +394,15 @@ void per_vblank() {
         const int st = rd<int32_t>(0x458460);
         if (st != last) std::fprintf(stderr, "[gamestate] vblank %lu: %d\n", vb, st);
         last = st;
+    }
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_HITS") != nullptr; tr) {
+        static int last_st = -1, last_life = -2;
+        const int st = rd<uint8_t>(kPlayers + 8);
+        const uint32_t obj = player_object(0);
+        const int life = obj ? rd<int32_t>(obj + 0xB8) : -1;
+        if (st != last_st || life != last_life)
+            std::fprintf(stderr, "[hit] vblank %lu: P1 state %d life %d\n", vb, st, life);
+        last_st = st, last_life = life;
     }
     game_outputs();
     cheats();
