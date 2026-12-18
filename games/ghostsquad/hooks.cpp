@@ -190,16 +190,38 @@ void game_outputs() {
         // handguns / shotguns, 3 bursts; 4 = automatic, fires while held).
         const int per_pull = w ? rd<int32_t>(rd<uint32_t>(w) + 0x54) : 0;
         io::set_single_shot_weapon(p, per_pull >= 1 && per_pull <= 3);
-        // DualSense adaptive triggers (io/input.cpp's effect per weapon type): the weapon's class (parameters +0x60,
-        // the game's four kinds: 0 HANDGUN -- the starting gun, whatever its shot selector -- 1 MACHINEGUN, 2 CHAINGUN
-        // incl. the 100-round machine gun, 3 SHOTGUN) as input.cpp's handgun / rifle / LMG / shotgun.
+        // DualSense adaptive triggers (io/input.cpp's effect per weapon type), per weapon (id = (parameters - 0x244000) /
+        // 0x64; the game's classes at +0x60: 0 machine pistols, 1 assault rifles, 2 machine guns, 3 handguns, 4 sniper
+        // rifles, 5 shotguns, 6 grenade launcher). The XM-2119 and others with a shot selector: semi-automatic (firing
+        // mode 1) clicks like a handgun. None where players can't shoot (menus, loading).
         {
-            static constexpr int kTrigType[4] = {7, 2, 10, 4};
-            const int cls = w ? rd<int32_t>(rd<uint32_t>(w) + 0x60) : -1;
-            io::input::trigger_weapon(p, cls >= 0 && cls < 4 ? kTrigType[cls] : -1, mag == 0);
-            static int last_cls[kMaxPlayers] = {-2, -2};
-            if (trace && cls != last_cls[p]) std::fprintf(stderr, "[outputs] P%d weapon class %d\n", p + 1, cls);
-            last_cls[p] = cls;
+            static constexpr int kTrigById[26] = {
+                -1,
+                3,      // 1 XM-2119: light, fast buzz
+                12,     // 2 M94R machine pistol: lighter, faster
+                3, 3, 3,  // 3 MP10, 4 TK1B, 5 CPG7
+                2,      // 6 AR4A: rifle rattle
+                13,     // 7 TR14 battle rifle: heavier, slower
+                2,      // 8 G50
+                10, 10,  // 9 SAW24, 10 XMW21: heavy hammering
+                7, 7,   // 11 M209, 12 TM9V: handgun click
+                5,      // 13 PM6 (6 rounds): magnum break
+                7,      // 14 P4512
+                5,      // 15 P44M magnum
+                7, 7, 7,  // 16 M45R, 17/18 GUARDIAN
+                11, 11, 11, 11,  // 19 CAC82, 20 SPR3, 21 SR308, 22 SPR11: sniper -- long pull, hard break
+                4, 4,   // 23 M4E, 24 SG112: shotgun
+                9,      // 25 ABG1 grenade launcher: stiff, deep
+            };
+            const uint32_t prm = w ? rd<uint32_t>(w) : 0;
+            const int id = prm >= 0x244000 && (prm - 0x244000) % 0x64 == 0 ? int((prm - 0x244000) / 0x64) : -1;
+            int type = id >= 0 && id < 26 ? kTrigById[id] : -1;
+            if (type >= 0 && (type == 3 || type == 12 || type == 2 || type == 13) && rd<int32_t>(w + 0x20) == 1) type = 7;
+            if (!gameplay_active() || !player_in_game(p)) type = -1;
+            io::input::trigger_weapon(p, type, mag == 0);
+            static int last_type[kMaxPlayers] = {-2, -2};
+            if (trace && type != last_type[p]) std::fprintf(stderr, "[outputs] P%d trigger type %d (weapon %d)\n", p + 1, type, id);
+            last_type[p] = type;
         }
         if (trace && shot) std::fprintf(stderr, "[outputs] P%d shot (%d left)\n", p + 1, mag);
         if (trace && hit) std::fprintf(stderr, "[outputs] P%d hit (life %d)\n", p + 1, life);
@@ -220,6 +242,22 @@ void cheats() {
     static const bool ammo = cheat_setting("GSQUAD_CHEAT_AMMO") != 0;
     if (!ammo) return;
     restore_fired();
+    // The earned firing modes' own rounds (full auto: 100 on the XM-2119), at the end of each weapon block (+0x304 ..
+    // +0x318; the HUD's number beside the mode pips): one that went down since the last vblank is put back.
+    static int32_t last[kMaxPlayers][2][6];
+    static bool have[kMaxPlayers] = {};
+    const uint32_t d3 = task_data(3);
+    for (int p = 0; p < kMaxPlayers; ++p) {
+        if (player_state(p) != 2 || !ram_addr(d3)) { have[p] = false; continue; }
+        for (int b = 0; b < 2; ++b)
+            for (int k = 0; k < 6; ++k) {
+                const uint32_t a = d3 + uint32_t(p) * kWeaponsStride + 0x18 + uint32_t(b) * 0x31C + 0x304 + uint32_t(k) * 4;
+                const int32_t v = rd<int32_t>(a), was = last[p][b][k];
+                if (have[p] && v < was && v >= 0 && was > 0 && was <= 999) wr<int32_t>(a, was);
+                else last[p][b][k] = v;
+            }
+        have[p] = true;
+    }
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) != 2) continue;
         const uint32_t w = player_weapon(p);

@@ -1363,7 +1363,7 @@ void fx_galloping(uint8_t* d, int start, int end, int first_foot, int second_foo
     d[3] = uint8_t(((second_foot & 7) << 3) | (first_foot & 7)), d[4] = uint8_t(hz);
 }
 // Weapon types (as Virtua Cop 3's; the game's hooks.cpp maps its weapons onto them -- Ghost Squad: 7 handgun,
-// 2 machine gun, 10 chaingun, 4 shotgun): 7 handgun (6: the 99-round one), 2 G36C, 3 MP7, 4 M4 shotgun, 5 M629
+// 2 machine gun, 10 chaingun, 4 shotgun; also 11 sniper, 12 machine pistol, 13 battle rifle): 7 handgun (6: the 99-round one), 2 G36C, 3 MP7, 4 M4 shotgun, 5 M629
 // magnum, 9 SAM-92A missile launcher, 10 LMG249.
 void weapon_effect(uint8_t* d, int type, bool empty) {
     if (type < 0) return fx_off(d);
@@ -1377,6 +1377,9 @@ void weapon_effect(uint8_t* d, int type, bool empty) {
         case 2: return fx_vibration(d, 3, 6, 11);    // G36C: rifle rattle
         case 3: return fx_vibration(d, 2, 4, 17);    // MP7: light, fast buzz
         case 10: return fx_vibration(d, 3, 8, 8);    // LMG249: heavy, slow hammering
+        case 11: return fx_weapon(d, 5, 8, 6);       // sniper rifle: a long take-up, then a hard break
+        case 12: return fx_vibration(d, 2, 3, 22);   // machine pistol: very light, very fast
+        case 13: return fx_vibration(d, 3, 7, 9);    // battle rifle: heavier, slower rattle
         default: return fx_off(d);
     }
 }
@@ -1391,6 +1394,9 @@ void reload_effect(uint8_t* d, int type) {
         case 2: return fx_weapon(d, 4, 7, 5);      // G36C: a magazine slap
         case 3: return fx_weapon(d, 5, 7, 3);      // MP7: quick and light, late
         case 10: return fx_weapon(d, 3, 8, 8);     // LMG249: a long, heavy belt change
+        case 11: return fx_weapon(d, 3, 7, 6);     // sniper rifle: a firm bolt
+        case 12: return fx_weapon(d, 5, 7, 2);     // machine pistol: quick and light
+        case 13: return fx_weapon(d, 4, 7, 6);     // battle rifle: a heavier magazine slap
         default: return fx_off(d);
     }
 }
