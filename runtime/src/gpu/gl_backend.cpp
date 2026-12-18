@@ -2917,7 +2917,6 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // layers over a copy of the last frame, so drawn copies would hardly show: the finished picture's edge columns are
     // copied across the bars instead (edge_extend), then darkened towards their outer end.)
     float soft_mode = 2.0f;
-    int soft_sides = 3;  // (mode 4: the bars copied across)
     const int side_w = g_cur_wide < 1.0f ? (g_cur_gw - g_cur_native_w * g_scale) / 2 : 0;
     const float ext = (1.0f / g_cur_wide - 1.0f) * float(d.surf.width) * 0.5f + 2.0f;  // a side bar's width (+ a little)
     auto black_bars = [&] {
@@ -2943,25 +2942,20 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             soft_tris.push_back(c);
         }
     };
-    float soft_y0 = d.by0, soft_y1 = d.by1;  // (mode 4: the rows mirrored and darkened)
+    float soft_y0 = d.by0, soft_y1 = d.by1;  // (mode 4: the rows darkened)
     // (the instruction frame's subtitle band and the card screen's ENTRY bar: the last pieces at the picture's edges)
     const bool frame_last = g_draw_tex0_hash == kGsFrame && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f &&
                             d.by0 > 300.0f && d.by1 < 450.0f;
     const bool card_last = g_draw_tex0_hash == 0x15b624f44e88852cull && g_card_epoch == g_epoch && d.bx0 <= 1.0f;
-    bool soft_mirror = true;  // (mode 4: mirrored, else the edge columns drawn out)
     if (side_w > 0 && d.flat2d && (frame_last || card_last)) {
-        // (the card screen's left: its edge columns -- a mirror would show a second ENTRY bar and the text box's edge)
-        if (card_last) edge_copy(0), soft_sides = 1, soft_mirror = false;
-        else edge_copy(0), edge_copy(1);
+        edge_copy(0), edge_copy(1);
         soft_y0 = 0.0f, soft_y1 = float(d.surf.height);
         const float ym = (d.by0 + d.by1) / 2;
         for (Vertex& v : soft_tris) v.y = v.y < ym ? soft_y0 : soft_y1;
         soft_px = float(side_w), soft_mode = 4.0f;
     } else if (side_w > 0 && d.flat2d && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f) {
         if (d.full_screen_2d && g_draw_tex0_hash == kGsCardBackground) {
-            g_card_epoch = g_epoch;  // (the right mirrored now -- the steel and the emblem; the left at the ENTRY bar)
-            edge_copy(1), soft_sides = 2;
-            soft_px = float(side_w), soft_mode = 4.0f;
+            g_card_epoch = g_epoch;  // (faded at the ENTRY bar, above)
         } else if (wide_map) {
             edge_copy(0), edge_copy(1);
             soft_px = float(side_w), soft_mode = 4.0f;
@@ -3044,8 +3038,15 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     if (red_piece) g_draw_ubo.clip_x[2] = 0.0f;  // (not the short fade past the 4:3 edge strips crossing it get)
     submit_draw();
     g_draw_ubo.clip_x[2] = saved_clip_fade;
-    if (!soft_tris.empty() && !g_skip_draw && soft_mode > 3.5f) {
-        edge_extend(soft_sides, soft_y0, soft_y1, false, false, soft_mirror);
+    // Mode 4: black bars, the picture's outer kEdgeFade pixels fading into them (the quads reach into the 4:3 part).
+    constexpr float kEdgeFade = 32.0f;
+    float clip_in = 0.0f;
+    if (soft_mode > 3.5f) {
+        clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
+        for (Vertex& v : soft_tris) {
+            if (std::fabs(v.x) < 0.5f) v.x = kEdgeFade;
+            else if (std::fabs(v.x - float(d.surf.width)) < 0.5f) v.x = float(d.surf.width) - kEdgeFade;
+        }
     }
     if (!soft_tris.empty() && !g_skip_draw) {  // (see soft_tris above)
         dev::Slice ss;
@@ -3053,8 +3054,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         for (size_t i = 0; i < soft_tris.size(); ++i) to_gpu(soft_tris[i], sv[i]);
         float saved_clip[4];
         std::memcpy(saved_clip, g_draw_ubo.clip_x, sizeof saved_clip);
-        g_draw_ubo.clip_x[0] = float(side_w);
-        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale);
+        g_draw_ubo.clip_x[0] = float(side_w) + clip_in;
+        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - clip_in;
         g_draw_ubo.clip_x[2] = soft_px;
         g_draw_ubo.clip_x[3] = soft_mode;
         g_draw_ubo.wide = g_cur_wide;  // (positions past 0..640 land in the bars)
