@@ -1492,6 +1492,7 @@ constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
 // screen's metal background, the instruction screens' metal frame bands.
 constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
+constexpr float kCardPanelBottom = 398.0f;  // (the card entry screen's blue panel: its bevel's last row)
 u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was last drawn in
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
@@ -2892,7 +2893,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         if (g_draw_tex0_hash == 0xcd5f6051380cc8b6ull && d.by1 - d.by0 <= 12.0f) {  // a red line
             red_piece = true;
             map_tris = tris;
-            for (Vertex& v : map_tris) {
+            for (Vertex& v : map_tris) {  // (its outer end: the texture's solid end)
                 if (v.x <= 1.0f) v.x = -ext;
                 else if (v.x >= float(d.surf.width) - 1.0f) v.x = float(d.surf.width) + ext;
             }
@@ -2954,10 +2955,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         // (the bands and the side panels, each mirrored about the edge(s) it touches, all darkening the same way)
         const bool full = d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
         if (full && d.by1 >= float(d.surf.height) - 1.0f) black_bars();  // (the bottom band: the frame's first piece)
-        for (const float edge : {0.0f, float(d.surf.width)}) {
-            if (!full && (edge == 0.0f) != (d.bx0 <= 1.0f)) continue;
-            for (const Vertex& v : tris) { soft_tris.push_back(v); soft_tris.back().x = 2.0f * edge - v.x; }
-        }
+        if (d.bx0 <= 1.0f) edge_copy(0);
+        if (d.bx1 >= float(d.surf.width) - 1.0f) edge_copy(1);
         soft_px = float(side_w), soft_mode = 3.0f;
     } else if (side_w > 0 && d.flat2d && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f) {
         if (d.full_screen_2d && g_draw_tex0_hash == kGsCardBackground) {
@@ -2965,14 +2964,30 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             edge_copy(0), edge_copy(1);  // (just covering the bars)
             soft_px = float(side_w), soft_mode = 4.0f;
         } else if (wide_map) {
-            edge_copy(0);  // (the right: the mirror reaching the screen's edge, not darkened)
-            soft_px = 40.0f * float(g_scale), soft_mode = 4.0f;
+            edge_copy(0), edge_copy(1);
+            soft_px = float(side_w), soft_mode = 4.0f;
         }
     }
     if (side_w > 0 && d.flat2d && d.bx1 >= float(d.surf.width) - 1.0f && d.bx1 - d.bx0 < 200.0f && select_epoch == g_epoch &&
-        g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f) {  // the red band at the right: the tile again beside it
-        for (const Vertex& v : tris) { soft_tris.push_back(v); soft_tris.back().x += d.bx1 - d.bx0; }
-        soft_px = float(side_w);
+        g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f) {  // the red band at the right, drawn out across the bar
+        red_piece = true;  // (drawn with the tile, over the full width: its column at the 4:3 edge stretched across the bar)
+        map_tris = tris;
+        float x0 = 1e9f, x1 = -1e9f, u0 = 0.0f, u1 = 0.0f;
+        for (const Vertex& v : tris) {
+            if (v.x < x0) x0 = v.x, u0 = v.t[0][0];
+            if (v.x > x1) x1 = v.x, u1 = v.t[0][0];
+        }
+        const float xe = float(d.surf.width) - 2.0f, ue = u0 + (xe - x0) * (u1 - u0) / std::max(x1 - x0, 1.0f);
+        const float mid = (x0 + x1) / 2;
+        for (Vertex& v : map_tris) {
+            if (v.x > mid) v.x = xe, v.t[0][0] = ue;  // (the tile up to the edge)
+        }
+        for (const Vertex& v : tris) {
+            Vertex c = v;
+            c.x = v.x > mid ? float(d.surf.width) + ext : xe;
+            c.t[0][0] = ue;
+            map_tris.push_back(c);
+        }
     }
     // A briefing (blended: it cross-fades into the mission's opening): mirrored copies over the bars, the colour fading
     // to black (a soft edge, then black bars) at the picture's own alpha -- the bars fade out with it.
@@ -3026,14 +3041,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_dc.rs.scissor = true;
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
     }
+    const float saved_clip_fade = g_draw_ubo.clip_x[2];
+    if (red_piece) g_draw_ubo.clip_x[2] = 0.0f;  // (not the short fade past the 4:3 edge strips crossing it get)
     submit_draw();
+    g_draw_ubo.clip_x[2] = saved_clip_fade;
     if (!soft_tris.empty() && !g_skip_draw && soft_mode > 3.5f) {
         if (g_card_epoch == g_epoch && g_draw_tex0_hash == kGsCardBackground) {
             // The card screen: the right edge mirrored (seamless, then darkened); the left edge columns drawn out (the
             // blue panel's extension covers them later), under the panel the steel past the ENTRY bar mirrored.
             edge_extend(1, d.by0, d.by1);
             edge_extend(2, d.by0, d.by1, false, false, true);
-            edge_extend(1, 410.0f, d.by1, false, false, true, 62);
+            edge_extend(1, kCardPanelBottom, d.by1, false, false, true, 62);
         } else {
             edge_extend(soft_sides, d.by0, d.by1, false, false, wide_map);
         }
@@ -3058,7 +3076,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     }
     g_draw_ubo.wide = saved_wide;
     g_dc.rs = saved_rs;
-    if (extend) edge_extend(extend, d.by0, d.by1, true);
+    if (extend)  // (the card panel: down to its bevel; the steel below it is mirrored -- see the card background)
+        edge_extend(extend, d.by0, g_draw_tex0_hash == 0x0940c0f05511a622ull ? std::min(d.by1, kCardPanelBottom) : d.by1, true);
     if (movie && !movie_zoom && !fading_bars) black_bars();
     side_fill(d, tris);
     map_title_fill(d, tris);
