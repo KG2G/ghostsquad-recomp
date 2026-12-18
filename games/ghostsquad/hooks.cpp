@@ -101,7 +101,7 @@ std::vector<uint32_t> hex_list(const char* env) {
 void apply_game_options() {
     struct Opt { const char* env; uint32_t addr; int lo, hi; };
     static const Opt kOpts[] = {
-        {"GSQUAD_DIFFICULTY", 0x447258, 0, 2}, {"GSQUAD_LIFE", 0x447259, 1, 9},
+        {"GSQUAD_DIFFICULTY", 0x447258, 0, 2}, {"GSQUAD_LIFE", 0x447259, 1, 7},
         {"GSQUAD_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"GSQUAD_REGION", 0x44725C, 0, 1}, {"GSQUAD_CALIBRATION", 0x44725D, 0, 1}, {"GSQUAD_IC_CARDS", 0x447265, 0, 1},
     };
     static int values[std::size(kOpts)];

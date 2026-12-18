@@ -140,22 +140,24 @@ const std::vector<Option> kOptions = {
      "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
     // Difficulty presets: each sets the two settings below it (kPresets); those show only for Custom.
     {"difficulty_preset", nullptr, "Game", "Difficulty",
-     "Sets the enemies' toughness and the life you start with at once:\n"
-     "Very easy: easy enemies, 9 life.\n"
-     "Easy: easy enemies, 6 life.\n"
-     "Normal: the game's factory settings (normal enemies, 4 life).\n"
-     "Hard: hard enemies, 3 life.\n"
-     "Very hard: hard enemies, 2 life.\n"
-     "Impossible: hard enemies, 1 life.\n"
-     "Custom: shows those two settings, to set each yourself (from the test menu's DIFFICULTY and LIFE).",
+     "Sets the game's two difficulty settings at once: the enemies (Easy, Normal or Hard) and the life gauge you start "
+     "with (1 to 7). They are the test menu's DIFFICULTY and LIFE, and override what is set there.\n"
+     "Very easy: easy enemies, life 7 (the longest gauge).\n"
+     "Easy: easy enemies, life 5.\n"
+     "Normal: the game's factory settings (normal enemies, life 4).\n"
+     "Hard: hard enemies, life 3.\n"
+     "Very hard: hard enemies, life 1 (the shortest gauge).\n"
+     "Custom: shows the two settings, to set each yourself or leave it to the test menu.",
      {{"very_easy", "Very easy"}, {"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"}, {"very_hard", "Very hard"},
-      {"impossible", "Impossible"}, {"custom", "Custom"}}, "normal"},
+      {"custom", "Custom"}}, "normal"},
     {"difficulty", "GSQUAD_DIFFICULTY", "Game", "Enemies",
-     "How tough the enemies are.\nTest menu: GAME ASSIGNMENTS > DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.",
+     "How tough the enemies are: Easy, Normal or Hard (the game has these three).\nTest menu: GAME ASSIGNMENTS > "
+     "DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"0", "Easy"}, {"1", "Normal (factory)"}, {"2", "Hard"}}, "menu"},
     {"life", "GSQUAD_LIFE", "Game", "Life",
-     "The life gauge you start with.\nTest menu: GAME ASSIGNMENTS > LIFE.\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4 (factory)"}, {"5", "5"}, {"6", "6"}, {"7", "7"}, {"8", "8"}, {"9", "9"}}, "menu"},
+     "How long each player's life gauge is at the start: 1 (the shortest) to 7 (the longest; the game's range).\n"
+     "Test menu: GAME ASSIGNMENTS > LIFE.\nTest menu selection: whatever is set in the game's test menu.",
+     {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4 (factory)"}, {"5", "5"}, {"6", "6"}, {"7", "7"}}, "menu"},
     {"advertise_sound", "GSQUAD_ADVERTISE_SOUND", "Game", "Attract mode sound",
      "Sound during the attract demo.\nTest menu: GAME ASSIGNMENTS > ADVERTISE SOUND.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "On (factory)"}, {"0", "Off"}}, "menu"},
@@ -385,12 +387,17 @@ std::string file_path() {
     return g_file;
 }
 
-// Difficulty presets: the test menu's DIFFICULTY (0 easy, 1 normal, 2 hard) and LIFE (1-9).
+// Difficulty presets: the test menu's DIFFICULTY (0 easy, 1 normal, 2 hard) and LIFE (1-7: the game's range).
 constexpr int kPresetN = 2;
 struct Preset { const char* name; const char* values[kPresetN]; };
 constexpr const char* kPresetKeys[kPresetN] = {"difficulty", "life"};
-constexpr Preset kPresets[] = {{"very_easy", {"0", "9"}}, {"easy", {"0", "6"}},     {"normal", {"1", "4"}},
-                               {"hard", {"2", "3"}},      {"very_hard", {"2", "2"}}, {"impossible", {"2", "1"}}};
+constexpr Preset kPresets[] = {{"very_easy", {"0", "7"}}, {"easy", {"0", "5"}}, {"normal", {"1", "4"}},
+                               {"hard", {"2", "3"}},      {"very_hard", {"2", "1"}}};
+// The presets of builds up to 2026-12-18 (life up to 9, beyond the game's 7; an "impossible" preset): a file saved with
+// one of them, its values unchanged, gets the preset of the same feel.
+constexpr struct { const char* name; const char* to; const char* values[kPresetN]; } kOldPresets[] = {
+    {"very_easy", "very_easy", {"0", "9"}}, {"easy", "easy", {"0", "6"}}, {"very_hard", "very_hard", {"2", "2"}},
+    {"impossible", "very_hard", {"2", "1"}}};
 const Preset* find_preset(const std::string& name) {
     for (const Preset& p : kPresets)
         if (name == p.name) return &p;
@@ -413,7 +420,7 @@ void load() {
     std::ifstream f(g_file);
     std::string line;
     std::set<std::string> seen;  // keys the file sets
-    std::map<std::string, std::string> old_shared;
+    std::map<std::string, std::string> old_shared, raw;
     while (std::getline(f, line)) {
         line = trim(line);
         if (line.empty() || line[0] == '#' || line[0] == '[') continue;
@@ -421,6 +428,7 @@ void load() {
         if (eq == std::string::npos) continue;
         const std::string k = trim(line.substr(0, eq)), v = trim(line.substr(eq + 1));
         if (k == "rumble" || k == "adaptive_triggers") old_shared[k] = v;  // (before v0.1.27: both players)
+        if (k == "difficulty_preset" || k == "life") raw[k] = v;  // (values older builds offered: below)
         const Option* o = find(k.c_str());
         if (!o) continue;
         seen.insert(k);
@@ -444,6 +452,22 @@ void load() {
     // Difficulty preset (v0.1.27; Normal by default). Settings from before it: Custom if they set any of its four
     // settings themselves (their choices stay), else Normal. A preset whose settings were changed in the file by hand:
     // Custom. Otherwise the preset's values (a new settings file: Normal's).
+    // (life 8 / 9 of before: the longest the game has)
+    if (raw.count("life") && std::atoi(raw["life"].c_str()) > 7) g_values["life"] = "7";
+    for (const auto& o : kOldPresets)
+        if (raw.count("difficulty_preset") && raw["difficulty_preset"] == o.name) {
+            bool same = true;
+            for (int i = 0; i < kPresetN; ++i) {
+                const std::string k = kPresetKeys[i], v = k == "life" && raw.count(k) ? raw[k] : g_values[k];
+                same &= !seen.count(k) || v == o.values[i];
+            }
+            if (same) {
+                g_values["difficulty_preset"] = o.to;
+                for (int i = 0; i < kPresetN; ++i) seen.erase(kPresetKeys[i]);  // (the preset sets them again below)
+            } else {
+                g_values["difficulty_preset"] = "custom";  // (its values changed by hand: kept, as Custom)
+            }
+        }
     if (!seen.count("difficulty_preset"))
         for (const char* k : kPresetKeys)
             if (seen.count(k) && g_values[k] != "menu") g_values["difficulty_preset"] = "custom";

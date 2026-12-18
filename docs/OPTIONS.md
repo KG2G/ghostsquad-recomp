@@ -59,7 +59,7 @@ GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./ghostsquad
 | `GSQUAD_CHECK_UPDATES` | Check for updates | `1`, `0` |
 | `GSQUAD_FREEPLAY` | Free play | `1`, `0` |
 | `GSQUAD_DIFFICULTY` | Enemies (test menu GAME ASSIGNMENTS > DIFFICULTY) | `menu` (the test menu selection), `0` easy, `1` normal (factory), `2` hard |
-| `GSQUAD_LIFE` | Life | `menu`, `1`-`9` (factory `4`) |
+| `GSQUAD_LIFE` | Life (the life gauge at the start) | `menu`, `1`-`7` (factory `4`) |
 | `GSQUAD_ADVERTISE_SOUND` | Attract mode sound | `menu`, `1` on, `0` off |
 | `GSQUAD_CALIBRATION` | Aim calibration screen at game start | `0` no (launcher default), `1` yes, `menu` |
 | `GSQUAD_REGION` | Language of the screens and subtitles | `menu` (default), `1` English, `0` Japanese |
