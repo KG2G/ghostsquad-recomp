@@ -2,6 +2,7 @@
 // bytes. Every new host instruction address that writes one is logged once (the instruction
 // after the write); `addr2line -f -e build/runtime/vc3 0xOFFSET` names the recompiled
 // function (OFFSET: the logged address minus the executable's load base, also logged).
+// GSQUAD_HW_WATCH_RW=1: reads too (read-or-write breakpoints).
 // Set up before any guest thread starts: threads created later inherit the breakpoints.
 #ifndef _WIN32  // (Linux-only developer tool; Windows gets the empty version below)
 #include <linux/hw_breakpoint.h>
@@ -33,7 +34,7 @@ void on_trap(int, siginfo_t* si, void* ctx) {
         if (cur == ip) return;
         if (cur == 0 && s.compare_exchange_strong(cur, ip)) {
             char b[160];
-            const int n = std::snprintf(b, sizeof b, "[hwwatch] write to guest %#lx by host ip %#lx (offset %#lx)\n",
+            const int n = std::snprintf(b, sizeof b, "[hwwatch] access to guest %#lx by host ip %#lx (offset %#lx)\n",
                                         (unsigned long)(uintptr_t(si->si_addr) - uintptr_t(g_mem)), (unsigned long)ip,
                                         (unsigned long)(ip - g_base));
             if (n > 0) (void)!write(2, b, size_t(n));
@@ -63,7 +64,7 @@ void init() {
         perf_event_attr attr{};
         attr.type = PERF_TYPE_BREAKPOINT;
         attr.size = sizeof attr;
-        attr.bp_type = HW_BREAKPOINT_W;
+        attr.bp_type = std::getenv("GSQUAD_HW_WATCH_RW") ? HW_BREAKPOINT_RW : HW_BREAKPOINT_W;
         attr.bp_addr = uint64_t(uintptr_t(g_mem + a));
         attr.bp_len = HW_BREAKPOINT_LEN_1;
         attr.sample_period = 1;
