@@ -1858,8 +1858,11 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool flash_piece = d.flat2d && d.blend && d.by0 <= 2.0f && d.by1 >= sh - 2.0f &&
                              ((d.bx0 <= 2.0f && d.bx1 >= sw * 0.55f && d.bx1 < sw - 2.0f) ||
                               (d.bx1 >= sw - 2.0f && d.bx0 <= sw * 0.45f && d.bx0 > 2.0f));
+    // Ghost Squad's instruction screens (attract mode, tutorial): a metal frame of pieces along the screen's edges (its
+    // own texture) and a subtitle band across: stretched out to the widescreen edges; the picture and texts keep their shape.
+    const bool frame_piece = d.flat2d && g_draw_tex0_hash == 0xa1385d3f608c0af3ull && (d.bx0 <= 1.0f || d.bx1 >= sw - 1.0f);
     const bool stretch = ((d.full_screen_2d || d.half_screen_2d) && (!d.textured() || copies_wide || effect_layer)) ||
-                         centred_transition || flash_piece;
+                         centred_transition || flash_piece || frame_piece;
     if (static const bool tf = std::getenv("VC3_TRACE_FS2D") != nullptr; tf && !stretch && d.blend && !(d.tex[0].w == 640 && d.tex[0].h == 480) && d.bx1 - d.bx0 >= 600.0f && d.by1 - d.by0 >= 440.0f) {  // (testing)
         static std::map<std::string, u64> seen;
         char k[200];
