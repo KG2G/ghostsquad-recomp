@@ -22,62 +22,62 @@ Every launcher setting can also be given as an environment variable. One that is
 `settings.ini`, and the launcher shows it locked. Example:
 
 ```sh
-VC3_RENDERER=vulkan VC3_RES_SCALE=3 VC3_WIDESCREEN=16:9 ./vc3
+GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./vc3
 ```
 
 | Variable | Setting | Values |
 |---|---|---|
-| `VC3_RENDERER` | Renderer | `opengl`, `vulkan` |
-| `VC3_RES_SCALE` | Resolution | `auto` (match display), `1`, `2`, `3`, `4`, `6`, `8` (times 640x480) |
-| `VC3_WIDESCREEN` | Aspect ratio | `auto` (match display), `0` (4:3), `16:9`, `16:10`, `21:9` |
-| `VC3_WIDE_HUD` | HUD in widescreen | `1` at the screen edges, `0` in place |
-| `VC3_HAZE` | Haze / blur effect (section 2 of the normal and hard missions; on = arcade accurate) | `0` off (default), `1` on |
-| `VC3_ANISOTROPIC` | Anisotropic filtering | `1` (off), `2`, `4`, `8`, `16` |
-| `VC3_SMAA` | Anti-aliasing (SMAA) | `off`, `low`, `medium`, `high`, `ultra` |
-| `VC3_SHADER_CACHE` | Shader cache | `1` on (default): shaders are kept in `work/shadercache` (about 50 MB; it doesn't grow: older cache versions, a graphics driver's copy unused for 30 days and duplicate entries are removed at startup) and built at startup; `0` off: nothing is kept or precompiled, every shader builds when first needed -- **the game stutters** whenever something new appears, every run. Off also sets `MESA_SHADER_CACHE_DISABLE=true` and `__GL_SHADER_DISK_CACHE=0` (unless already set) so Mesa and NVIDIA drivers keep no cache either; the AMD Windows driver's cache can only be limited or cleared in AMD Software |
-| `VC3_FULLSCREEN` | Display mode | `1` fullscreen (default), `0` windowed |
-| `VC3_WINDOW_SIZE` | Window size (windowed) | e.g. `1280x720` (default), `640x480`, `1920x1080` -- scaled down if larger than the screen; `auto`: the aspect ratio, most of the screen |
-| `VC3_CROSSHAIR_IMAGE_P1`, `VC3_CROSSHAIR_IMAGE_P2` | Crosshair image P1 / P2 | path of an image file (PNG, BMP, TGA, JPG, GIF); used with the Custom style (empty: the built-in crosshair). Larger than the crosshair size, it is scaled down to fit; transparent parts stay see-through |
-| `VC3_CROSSHAIR` | Crosshair | `on` (both players), `p1`, `p2` (that player only), `off` |
-| `VC3_CROSSHAIR_STYLE` | Crosshair style | `standard` (default), `game` (the game's own cursor rings from its menus; P1 cyan, P2 red), `custom` (the images below; unset with images set = `custom`) |
-| `VC3_CROSSHAIR_SIZE` | Crosshair size | `0.5` - `3` (1 = 5% of the screen height) |
-| `VC3_CROSSHAIR_COLOR_P1`, `VC3_CROSSHAIR_COLOR_P2` | P1 / P2 crosshair color (Standard style) | a hex colour `rrggbb`, e.g. `ff2828` (red, P1 default), `288cff` (blue, P2 default) |
-| `VC3_SINDEN_BORDER` | Sinden lightgun border | `0` off, or its thickness in percent of the screen height (`1` - `7`) |
-| `VC3_GAMMA` | Gamma (mid-tones; black and white stay) | `0.8` ... `1` (original) ... `1.6` |
-| `VC3_CONTRAST` | Contrast | `0.8` ... `1` (original) ... `1.3` |
-| `VC3_BRIGHTNESS` | Brightness (added evenly) | `-0.1` ... `0` (original) ... `0.2` |
-| `VC3_VSYNC` | Vertical sync | `1`, `0` |
-| `VC3_AUDIO` | Sound | `1`, `0` |
-| `VC3_VOLUME` | Master volume | `1` (100%) down to `0.1` (10%) in the launcher; any factor works (e.g. `0.25`) |
-| `VC3_MUSIC_VOLUME` | Music volume (music and movie sound), times the master volume | `1` (100%) down to `0` (off) |
-| `VC3_SFX_VOLUME` | Sound effects volume (effects and voices), times the master volume | `1` (100%) down to `0` (off) |
-| `VC3_RUMBLE` | Rumble for both players (a pulse at each shot, a stronger one when hit; otherwise each player's own setting) | `0` off (default), `1` on |
-| `VC3_ADAPTIVE_TRIGGERS` | Adaptive triggers for both players (DualSense: the fire and reload triggers resist like the weapon in hand; otherwise each player's own setting) | `0` off (default), `1` on |
-| `VC3_OUTPUTS` | Recoil / lamp outputs (Controls tab) | `1` on (default), `0` off -- see below |
-| `VC3_RECOIL_MS` | Recoil pulse length: how long `P1/P2_CtmRecoil` stays on per shot (Controls tab) | milliseconds, `50` default (in steps of a game frame, 1/60 s) |
-| `VC3_DAMAGE_MS` | Damage pulse length: how long `P1/P2_Damaged` stays on when hit (Controls tab) | milliseconds, `250` default |
-| `VC3_CHECK_UPDATES` | Check for updates | `1`, `0` |
-| `VC3_FREEPLAY` | Free play | `1`, `0` |
-| `VC3_DIFFICULTY` | Difficulty (test menu GAME ASSIGNMENTS) | `menu` (the test menu selection), `0` very easy ... `2` normal ... `4` very hard |
-| `VC3_LIFE` | Lives | `menu`, `1`-`9` (factory `3`) |
-| `VC3_COLLISION` | Collision | `menu`, `1`-`5` (factory `3`) |
-| `VC3_GUN_LOOSENESS` | Gun looseness | `menu`, `0`-`9` (factory `5`) |
-| `VC3_ADVERTISE_SOUND` | Attract mode sound | `menu`, `1` on, `0` off |
-| `VC3_CALIBRATION` | Aim calibration screen at game start | `0` no (launcher default), `1` yes, `menu` |
-| `VC3_REGION` | Region (Japan: Japanese subtitles and screens; export: English; same voices) | `1` export (default), `0` Japan, `menu` |
-| `VC3_CHEAT_AMMO` | Infinite ammo | `1`, `0` |
-| `VC3_CHEAT_LIVES` | Infinite lives | `1`, `0` |
-| `VC3_CHEAT_SLOWMO` | Infinite E.S. slow motion | `1`, `0` |
-| `VC3_CHEAT_FINAL` | Start at the final stage | `1`, `0` |
-| `VC3_CHEAT_TURBO` | Turbo fire | `0`, `1` (holding the trigger keeps firing the single-shot guns), `2` (each player's Turbo button does that; the trigger fires once per pull) |
-| `VC3_CHEAT_FAST_FORWARD` | Fast-forward | `0` off, `2`, `4`, `8` (times as fast while its key is held: set next to it in the launcher, `fast_forward` in `settings.ini`, default `key:Tab`) |
-| `VC3_CHEAT_WEAPON` | Weapon | `0` none, `3` G36C, `4` MP7, `5` M4, `6` M629, `10` SAM-92A, `11` LMG249, `99` all weapons |
+| `GSQUAD_RENDERER` | Renderer | `opengl`, `vulkan` |
+| `GSQUAD_RES_SCALE` | Resolution | `auto` (match display), `1`, `2`, `3`, `4`, `6`, `8` (times 640x480) |
+| `GSQUAD_WIDESCREEN` | Aspect ratio | `auto` (match display), `0` (4:3), `16:9`, `16:10`, `21:9` |
+| `GSQUAD_WIDE_HUD` | HUD in widescreen | `1` at the screen edges, `0` in place |
+| `GSQUAD_HAZE` | Haze / blur effect (section 2 of the normal and hard missions; on = arcade accurate) | `0` off (default), `1` on |
+| `GSQUAD_ANISOTROPIC` | Anisotropic filtering | `1` (off), `2`, `4`, `8`, `16` |
+| `GSQUAD_SMAA` | Anti-aliasing (SMAA) | `off`, `low`, `medium`, `high`, `ultra` |
+| `GSQUAD_SHADER_CACHE` | Shader cache | `1` on (default): shaders are kept in `work/shadercache` (about 50 MB; it doesn't grow: older cache versions, a graphics driver's copy unused for 30 days and duplicate entries are removed at startup) and built at startup; `0` off: nothing is kept or precompiled, every shader builds when first needed -- **the game stutters** whenever something new appears, every run. Off also sets `MESA_SHADER_CACHE_DISABLE=true` and `__GL_SHADER_DISK_CACHE=0` (unless already set) so Mesa and NVIDIA drivers keep no cache either; the AMD Windows driver's cache can only be limited or cleared in AMD Software |
+| `GSQUAD_FULLSCREEN` | Display mode | `1` fullscreen (default), `0` windowed |
+| `GSQUAD_WINDOW_SIZE` | Window size (windowed) | e.g. `1280x720` (default), `640x480`, `1920x1080` -- scaled down if larger than the screen; `auto`: the aspect ratio, most of the screen |
+| `GSQUAD_CROSSHAIR_IMAGE_P1`, `GSQUAD_CROSSHAIR_IMAGE_P2` | Crosshair image P1 / P2 | path of an image file (PNG, BMP, TGA, JPG, GIF); used with the Custom style (empty: the built-in crosshair). Larger than the crosshair size, it is scaled down to fit; transparent parts stay see-through |
+| `GSQUAD_CROSSHAIR` | Crosshair | `on` (both players), `p1`, `p2` (that player only), `off` |
+| `GSQUAD_CROSSHAIR_STYLE` | Crosshair style | `standard` (default), `game` (the game's own cursor rings from its menus; P1 cyan, P2 red), `custom` (the images below; unset with images set = `custom`) |
+| `GSQUAD_CROSSHAIR_SIZE` | Crosshair size | `0.5` - `3` (1 = 5% of the screen height) |
+| `GSQUAD_CROSSHAIR_COLOR_P1`, `GSQUAD_CROSSHAIR_COLOR_P2` | P1 / P2 crosshair color (Standard style) | a hex colour `rrggbb`, e.g. `ff2828` (red, P1 default), `288cff` (blue, P2 default) |
+| `GSQUAD_SINDEN_BORDER` | Sinden lightgun border | `0` off, or its thickness in percent of the screen height (`1` - `7`) |
+| `GSQUAD_GAMMA` | Gamma (mid-tones; black and white stay) | `0.8` ... `1` (original) ... `1.6` |
+| `GSQUAD_CONTRAST` | Contrast | `0.8` ... `1` (original) ... `1.3` |
+| `GSQUAD_BRIGHTNESS` | Brightness (added evenly) | `-0.1` ... `0` (original) ... `0.2` |
+| `GSQUAD_VSYNC` | Vertical sync | `1`, `0` |
+| `GSQUAD_AUDIO` | Sound | `1`, `0` |
+| `GSQUAD_VOLUME` | Master volume | `1` (100%) down to `0.1` (10%) in the launcher; any factor works (e.g. `0.25`) |
+| `GSQUAD_MUSIC_VOLUME` | Music volume (music and movie sound), times the master volume | `1` (100%) down to `0` (off) |
+| `GSQUAD_SFX_VOLUME` | Sound effects volume (effects and voices), times the master volume | `1` (100%) down to `0` (off) |
+| `GSQUAD_RUMBLE` | Rumble for both players (a pulse at each shot, a stronger one when hit; otherwise each player's own setting) | `0` off (default), `1` on |
+| `GSQUAD_ADAPTIVE_TRIGGERS` | Adaptive triggers for both players (DualSense: the fire and reload triggers resist like the weapon in hand; otherwise each player's own setting) | `0` off (default), `1` on |
+| `GSQUAD_OUTPUTS` | Recoil / lamp outputs (Controls tab) | `1` on (default), `0` off -- see below |
+| `GSQUAD_RECOIL_MS` | Recoil pulse length: how long `P1/P2_CtmRecoil` stays on per shot (Controls tab) | milliseconds, `50` default (in steps of a game frame, 1/60 s) |
+| `GSQUAD_DAMAGE_MS` | Damage pulse length: how long `P1/P2_Damaged` stays on when hit (Controls tab) | milliseconds, `250` default |
+| `GSQUAD_CHECK_UPDATES` | Check for updates | `1`, `0` |
+| `GSQUAD_FREEPLAY` | Free play | `1`, `0` |
+| `GSQUAD_DIFFICULTY` | Difficulty (test menu GAME ASSIGNMENTS) | `menu` (the test menu selection), `0` very easy ... `2` normal ... `4` very hard |
+| `GSQUAD_LIFE` | Lives | `menu`, `1`-`9` (factory `3`) |
+| `GSQUAD_COLLISION` | Collision | `menu`, `1`-`5` (factory `3`) |
+| `GSQUAD_GUN_LOOSENESS` | Gun looseness | `menu`, `0`-`9` (factory `5`) |
+| `GSQUAD_ADVERTISE_SOUND` | Attract mode sound | `menu`, `1` on, `0` off |
+| `GSQUAD_CALIBRATION` | Aim calibration screen at game start | `0` no (launcher default), `1` yes, `menu` |
+| `GSQUAD_REGION` | Region (Japan: Japanese subtitles and screens; export: English; same voices) | `1` export (default), `0` Japan, `menu` |
+| `GSQUAD_CHEAT_AMMO` | Infinite ammo | `1`, `0` |
+| `GSQUAD_CHEAT_LIVES` | Infinite lives | `1`, `0` |
+| `GSQUAD_CHEAT_SLOWMO` | Infinite E.S. slow motion | `1`, `0` |
+| `GSQUAD_CHEAT_FINAL` | Start at the final stage | `1`, `0` |
+| `GSQUAD_CHEAT_TURBO` | Turbo fire | `0`, `1` (holding the trigger keeps firing the single-shot guns), `2` (each player's Turbo button does that; the trigger fires once per pull) |
+| `GSQUAD_CHEAT_FAST_FORWARD` | Fast-forward | `0` off, `2`, `4`, `8` (times as fast while its key is held: set next to it in the launcher, `fast_forward` in `settings.ini`, default `key:Tab`) |
+| `GSQUAD_CHEAT_WEAPON` | Weapon | `0` none, `3` G36C, `4` MP7, `5` M4, `6` M629, `10` SAM-92A, `11` LMG249, `99` all weapons |
 
 Controls are set in the launcher's Controls tab (stored in `settings.ini`).
 
 ### Recoil / lamp outputs (MAMEHooker, QMamehook, ...)
 
-With `VC3_OUTPUTS=1` the game sends its outputs the way MAME does, under the game name `vcop3`,
+With `GSQUAD_OUTPUTS=1` the game sends its outputs the way MAME does, under the game name `vcop3`,
 so recoil guns, rumble and lamp tools can react:
 
 - Windows: MAME's window-message protocol (the hidden `MAMEOutput` window) -- MAMEHooker and
@@ -101,12 +101,12 @@ so recoil guns, rumble and lamp tools can react:
 
 | Variable | Effect |
 |---|---|
-| `VC3_VK_DEVICE` | Vulkan: index of the graphics card to use (`0`, `1`, ...), when there are several. |
-| `VC3_VK_VALIDATION` | Vulkan: `1` enables the validation layer (needs it installed; for reporting renderer bugs). |
-| `VC3_WIDE_AIM` | `0` aims only in the 4:3 middle of a widescreen picture, as on the arcade (by default the whole picture, side areas included). |
-| `VC3_TRACE_HITCH` | `1` writes every slow frame, with its cause, to `vc3.log` (for reporting stutter). |
-| `VC3_GL_STATE_CACHE` | OpenGL: `0` sends every piece of drawing state again for each draw instead of only what changed (for a driver that misbehaves; slower). |
-| `VC3_GL_SAMPLERS` | OpenGL: `0` writes texture filtering into each texture for every draw instead of using sampler objects (the older way; slower on some drivers). |
+| `GSQUAD_VK_DEVICE` | Vulkan: index of the graphics card to use (`0`, `1`, ...), when there are several. |
+| `GSQUAD_VK_VALIDATION` | Vulkan: `1` enables the validation layer (needs it installed; for reporting renderer bugs). |
+| `GSQUAD_WIDE_AIM` | `0` aims only in the 4:3 middle of a widescreen picture, as on the arcade (by default the whole picture, side areas included). |
+| `GSQUAD_TRACE_HITCH` | `1` writes every slow frame, with its cause, to `vc3.log` (for reporting stutter). |
+| `GSQUAD_GL_STATE_CACHE` | OpenGL: `0` sends every piece of drawing state again for each draw instead of only what changed (for a driver that misbehaves; slower). |
+| `GSQUAD_GL_SAMPLERS` | OpenGL: `0` writes texture filtering into each texture for every draw instead of using sampler objects (the older way; slower on some drivers). |
 
 ## Files
 

@@ -223,7 +223,7 @@ void tick(uint32_t frames) {
 }
 
 void init() {
-    g_trace = std::getenv("VC3_TRACE_ACI") != nullptr;
+    g_trace = std::getenv("GSQUAD_TRACE_ACI") != nullptr;
     g_nam[0x26 >> 1] = 0x000F;
     mmio::register_range(kBase, 0x1000, "aci", read, write);
 }

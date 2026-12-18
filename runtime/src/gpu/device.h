@@ -30,7 +30,7 @@ namespace vc3::gpu::dev {
 // A shader met for the first time builds in the background (startup builds every known
 // one, see shader_seed). A draw that needs one still building waits until it is ready,
 // so nothing ever pops in; that can cost one frame once, the first time a shader not in
-// the cache shows up. VC3_SHADER_WAIT_MS=N caps the wait per guest frame (testing).
+// the cache shows up. GSQUAD_SHADER_WAIT_MS=N caps the wait per guest frame (testing).
 class ShaderWait {
 public:
     void new_frame() { left_ns_ = budget_ns(); }
@@ -54,7 +54,7 @@ public:
 private:
     static long long budget_ns() {
         static const long long ns = [] {
-            const char* e = std::getenv("VC3_SHADER_WAIT_MS");
+            const char* e = std::getenv("GSQUAD_SHADER_WAIT_MS");
             return e ? (long long)(std::atof(e) * 1e6) : (1LL << 62);  // default: no cap
         }();
         return ns;
@@ -170,7 +170,7 @@ struct DrawCall {
     u32 query = 0;          // non-zero: count the samples this draw passes, for query_result(query)
 };
 
-// Requested anisotropic filtering (VC3_ANISOTROPIC: 1 = off, 2, 4, 8, 16).
+// Requested anisotropic filtering (GSQUAD_ANISOTROPIC: 1 = off, 2, 4, 8, 16).
 float anisotropy_setting();
 
 class Device {

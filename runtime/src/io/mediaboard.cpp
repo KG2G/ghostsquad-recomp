@@ -54,7 +54,7 @@ void run_command() {
 long mbcom_read(uint64_t off, uint8_t* buf, uint32_t len) {
     std::lock_guard lk(g_m);
     std::memset(buf, 0, len);
-    static const bool trd = std::getenv("VC3_TRACE_MBCOM") != nullptr;
+    static const bool trd = std::getenv("GSQUAD_TRACE_MBCOM") != nullptr;
     if (trd && off / 512 != kReplySector) std::fprintf(stderr, "[mbcom] read lba %#llx len %u\n", (unsigned long long)(off / 512), len);
     for (uint32_t i = 0; i < len; i += 512) {
         const uint64_t lba = (off + i) / 512;
@@ -66,8 +66,8 @@ long mbcom_read(uint64_t off, uint8_t* buf, uint32_t len) {
 
 long mbcom_write(uint64_t off, uint8_t* buf, uint32_t len) {
     std::lock_guard lk(g_m);
-    static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
-    static const bool trd = std::getenv("VC3_TRACE_MBCOM") != nullptr;
+    static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
+    static const bool trd = std::getenv("GSQUAD_TRACE_MBCOM") != nullptr;
     if (trd && off / 512 != kCommandSector) std::fprintf(stderr, "[mbcom] write lba %#llx len %u\n", (unsigned long long)(off / 512), len);
     for (uint32_t i = 0; i < len; i += 512) {
         const uint64_t lba = (off + i) / 512;
@@ -93,13 +93,13 @@ uint32_t read(void*, uint32_t port, unsigned size) {
     const uint32_t off = port & 0xFF;
     uint32_t v = 0;
     std::memcpy(&v, g_regs + off, std::min<unsigned>(size, 0x100 - off));
-    static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
+    static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
     if (tr) std::fprintf(stderr, "[mediaboard] in  %#x (%u) -> %#x\n", port, size, v);
     return v;
 }
 
 void write(void*, uint32_t port, uint32_t v, unsigned size) {
-    static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
+    static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
     if (tr) std::fprintf(stderr, "[mediaboard] out %#x (%u) = %#x\n", port, size, v);
     const uint32_t off = port & 0xFF;
     // 0xE0 (high byte, i.e. port 0x40E1) acknowledges IRQ 10.
@@ -119,7 +119,7 @@ void init() {
     set16(0xF4, 0x0002);  // DIMM size: 512 MB
     mmio::register_ports(0x4000, 0x100, "mediaboard", read, write);
 
-    const char* dir = std::getenv("VC3_BIOS_DIR");
+    const char* dir = std::getenv("GSQUAD_BIOS_DIR");
     const std::string path = std::string(dir ? dir : "work/bios") + "/fpr21042_m29w160et.bin";
     if (std::FILE* f = std::fopen(path.c_str(), "rb")) {
         g_flash.resize(0x200000);

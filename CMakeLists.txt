@@ -5,8 +5,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(VC3_BUILD_RECOMPILER "Build the XBE -> C++ recompiler" ON)
-option(VC3_BUILD_RUNTIME    "Build the runtime + game executable" ON)
+option(GSQUAD_BUILD_RECOMPILER "Build the XBE -> C++ recompiler" ON)
+option(GSQUAD_BUILD_RUNTIME    "Build the runtime + game executable" ON)
 
 include(FetchContent)
 set(ZYDIS_BUILD_TOOLS    OFF CACHE BOOL "" FORCE)
@@ -65,10 +65,10 @@ FetchContent_MakeAvailable(stb)
 
 add_subdirectory(common)
 
-if(VC3_BUILD_RECOMPILER)
+if(GSQUAD_BUILD_RECOMPILER)
   add_subdirectory(recompiler)
 endif()
-if(VC3_BUILD_RUNTIME)
+if(GSQUAD_BUILD_RUNTIME)
   add_subdirectory(third_party/portable_libm)
   add_subdirectory(runtime)
 endif()

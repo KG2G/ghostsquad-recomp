@@ -241,7 +241,7 @@ void win_loop() {
 }  // namespace
 
 void start() {
-    const char* e = std::getenv("VC3_OUTPUTS");
+    const char* e = std::getenv("GSQUAD_OUTPUTS");
     if (e && !std::strcmp(e, "0")) return;
 #ifdef _WIN32
     WSADATA wsa;

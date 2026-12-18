@@ -30,10 +30,10 @@ namespace detail {
 
 Host g_host;
 
-// VC3_FPS profiling counters (ns / counts since last report)
+// GSQUAD_FPS profiling counters (ns / counts since last report)
 std::atomic<u64> g_ns_state{0}, g_ns_assemble{0}, g_ns_xform{0}, g_xf_gpu{0};
 std::atomic<u64> g_ns_clear{0}, g_ns_vertex{0}, g_ns_raster{0}, g_draws{0}, g_pixels{0}, g_xf_verts{0}, g_xf_ff{0};
-// Feature usage per draw (VC3_GPU_STATS=1), to find what the renderer is missing.
+// Feature usage per draw (GSQUAD_GPU_STATS=1), to find what the renderer is missing.
 std::map<std::string, u64> g_feature_use;
 struct ScopedNs {
     std::atomic<u64>& acc;
@@ -780,7 +780,7 @@ void clear_surface(u32 flags) {
         glb::clear(s, flags, k(0x1D98), k(0x1D9C), k(0x1D90), k(0x1D8C));
         return;
     }
-    static const bool tr = std::getenv("VC3_TRACE_GPU") != nullptr;
+    static const bool tr = std::getenv("GSQUAD_TRACE_GPU") != nullptr;
     if (tr)
         std::fprintf(stderr, "[pgraph] clear %02x rect %08x %08x color %08x+%u fmt %x zeta %08x+%u fmt %x (dma %05x lim %x) size %dx%d aa %dx%d swz %d\n",
                      flags, k(0x1D98), k(0x1D9C), s.color_base, s.color_pitch, s.color_fmt, s.zeta_base, s.zeta_pitch,
@@ -1204,7 +1204,7 @@ DrawState make_draw_state() {
     d.blend = k(0x304) & 1;
     d.depth_test = (k(0x30C) & 1) && d.surf.zeta_fmt;
     d.depth_write = (k(0x35C) & 1) && d.surf.zeta_fmt;
-    if (static const bool tz = std::getenv("VC3_TRACE_ZMODE") != nullptr; tz && d.depth_test) {  // (testing)
+    if (static const bool tz = std::getenv("GSQUAD_TRACE_ZMODE") != nullptr; tz && d.depth_test) {  // (testing)
         static std::set<std::tuple<u32, u32, u32, u32>> seen;
         if (seen.insert({k(0x290), d.surf.zeta_fmt, k(0x1D78), k(0x354)}).second)
             std::fprintf(stderr, "[zmode] control0 %08x zeta_fmt %u zminmax %08x depth_func %x\n", k(0x290), d.surf.zeta_fmt, k(0x1D78), k(0x354));
@@ -1498,7 +1498,7 @@ void draw_triangle(const DrawState& d, const Vertex& a0, const Vertex& b0, const
     // Big triangles are split into row bands across worker threads. Pixels of one
     // triangle never overlap, so this preserves ordering/blending semantics.
     g_pixels += u64((x1 - x0 + 1) * (y1 - y0 + 1));
-    static const long par_min = std::getenv("VC3_PAR_MIN") ? std::atol(std::getenv("VC3_PAR_MIN")) : 8192;
+    static const long par_min = std::getenv("GSQUAD_PAR_MIN") ? std::atol(std::getenv("GSQUAD_PAR_MIN")) : 8192;
     if ((x1 - x0 + 1) * (y1 - y0 + 1) >= par_min) parallel_rows(y0, y1, rows);
     else rows(y0, y1);
 }
@@ -1515,7 +1515,7 @@ bool culled(const Vertex& a, const Vertex& b, const Vertex& c) {
 }
 
 void count_features() {
-    static const bool on = std::getenv("VC3_GPU_STATS") != nullptr;
+    static const bool on = std::getenv("GSQUAD_GPU_STATS") != nullptr;
     if (!on) return;
     auto& f = g_feature_use;
     const bool program = (k(0x1E94) & 3) == 2;
@@ -1640,7 +1640,7 @@ void draw_primitives(const std::vector<Vertex>& v) {
 // GPU vertex path for a draw from vertex arrays (fixed function or vertex program). Returns false if the
 // draw has to take the CPU path (unsupported formats, sparse/huge index range).
 bool try_draw_ff_gpu() {
-    static const bool cpu_only = std::getenv("VC3_CPU_VERTEX") != nullptr;
+    static const bool cpu_only = std::getenv("GSQUAD_CPU_VERTEX") != nullptr;
     if (cpu_only || !glb::active() || !g_inline.empty()) return false;
     if (g_indices.empty() && g_ranges.empty()) return false;
     GpuArrays arr;
@@ -1749,9 +1749,9 @@ bool try_draw_ff_gpu() {
         }
         if (x0 <= x1) { d.bx0 = x0; d.bx1 = x1; d.by0 = y0; d.by1 = y1; }
     }
-    // VC3_DUMP_TEX=hex (testing): the transformed triangles (and lighting state) of the first 12 draws using that
+    // GSQUAD_DUMP_TEX=hex (testing): the transformed triangles (and lighting state) of the first 12 draws using that
     // texture (any stage) -> work/vdump/verts_N.txt: per vertex x y z w, diffuse, specular, tex0 uv, tex1 uv.
-    if (static const char* dt = std::getenv("VC3_DUMP_TEX"); dt && hi - lo < 65536) {
+    if (static const char* dt = std::getenv("GSQUAD_DUMP_TEX"); dt && hi - lo < 65536) {
         const u32 want = u32(std::strtoul(dt, nullptr, 16));
         bool hit = false;
         for (int i = 0; i < 4; ++i) hit |= d.tex[i].enabled && d.tex[i].base == want;
@@ -1799,10 +1799,10 @@ bool try_draw_ff_gpu() {
         d.own_target_bounds(own.data(), own.size());
     }
     glb::set_trace_vb(arr.attr[0].base);
-    // VC3_DUMP_VB=hex (testing, with VC3_DRAW_TRACE_AUTO): that array's screen-space vertices in auto-traced frames.
+    // GSQUAD_DUMP_VB=hex (testing, with GSQUAD_DRAW_TRACE_AUTO): that array's screen-space vertices in auto-traced frames.
     static const std::vector<u32> dump_vbs = [] {
         std::vector<u32> v;
-        if (const char* e = std::getenv("VC3_DUMP_VB"))
+        if (const char* e = std::getenv("GSQUAD_DUMP_VB"))
             for (const char* p = e; *p;) { v.push_back(u32(std::strtoul(p, const_cast<char**>(&p), 16))); if (*p == ',') ++p; else break; }
         return v;
     }();
@@ -1824,7 +1824,7 @@ bool try_draw_ff_gpu() {
             std::fclose(f);
         }
     }
-    if (static const char* bb = std::getenv("VC3_DBG_BOUNDS"); bb && !idx.empty()) {  // (dev) model-space bbox of a VB's draws
+    if (static const char* bb = std::getenv("GSQUAD_DBG_BOUNDS"); bb && !idx.empty()) {  // (dev) model-space bbox of a VB's draws
         static std::set<std::pair<u32, u32>> seen;
         const u32 base = arr.attr[0].base;
         bool want = false;
@@ -1954,7 +1954,7 @@ void init(const Host& host) {
 }
 
 bool vertex_data(u32 m, const u32* p, u32 n) {
-    static const bool disabled = std::getenv("VC3_NO_RENDER") != nullptr;
+    static const bool disabled = std::getenv("GSQUAD_NO_RENDER") != nullptr;
     if (disabled) return m == 0x1818 || m == 0x1800 || m == 0x1808;
     switch (m) {
         case 0x1818: g_inline.insert(g_inline.end(), p, p + n); return true;
@@ -1971,18 +1971,18 @@ bool vertex_data(u32 m, const u32* p, u32 n) {
 }
 
 void method(u32 m, u32 data) {
-    static const bool disabled = std::getenv("VC3_NO_RENDER") != nullptr;  // debugging aid
+    static const bool disabled = std::getenv("GSQUAD_NO_RENDER") != nullptr;  // debugging aid
     if (disabled) return;
     // The GL context must live on the GPU thread, which is the only caller of method().
     static const bool use_gl = [] {
-        const char* r = std::getenv("VC3_RENDERER");
+        const char* r = std::getenv("GSQUAD_RENDERER");
         if (r && std::string(r) == "soft") return false;
         return glb::init();
     }();
     (void)use_gl;
     if (m == 0x130 && glb::active()) glb::flush();  // FLIP_STALL: end of frame
-    // VC3_TRACE_REPORTS (testing): occlusion-query methods the game sends (counts, logged every 600 calls).
-    static const bool trace_reports = std::getenv("VC3_TRACE_REPORTS") != nullptr;
+    // GSQUAD_TRACE_REPORTS (testing): occlusion-query methods the game sends (counts, logged every 600 calls).
+    static const bool trace_reports = std::getenv("GSQUAD_TRACE_REPORTS") != nullptr;
     if (trace_reports && (m == 0x17C8 || m == 0x17CC || m == 0x1910 || m == 0x1D6C || m == 0x1D70 || m == 0x1D7C)) {
         static std::map<u32, u64> n;
         if (++n[m] % 600 == 1) std::printf("[reports] method %04x data %08x (call %llu)\n", m, data, (unsigned long long)n[m]);

@@ -13,9 +13,9 @@
 //
 // Preemption: a ticker sets g_yield_request every few ms while threads are
 // queued (immediately when a higher-priority thread becomes ready); lifted code
-// checks it on loop back-edges (VC3_BACKEDGE) and calls yield_point(), which
+// checks it on loop back-edges (GSQUAD_BACKEDGE) and calls yield_point(), which
 // only yields to an equal- or higher-priority waiter. Kernel waits/sleeps
-// release the lock while blocked. VC3_SCHED_FIFO=1 restores plain FIFO.
+// release the lock while blocked. GSQUAD_SCHED_FIFO=1 restores plain FIFO.
 #pragma once
 #include <string>
 #include <atomic>

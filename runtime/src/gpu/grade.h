@@ -1,5 +1,5 @@
-// Picture adjustments on the finished picture (settings Brightness, Contrast, Gamma: VC3_BRIGHTNESS,
-// VC3_CONTRAST, VC3_GAMMA), run through the device layer like SMAA, so both renderers have them. Per colour
+// Picture adjustments on the finished picture (settings Brightness, Contrast, Gamma: GSQUAD_BRIGHTNESS,
+// GSQUAD_CONTRAST, GSQUAD_GAMMA), run through the device layer like SMAA, so both renderers have them. Per colour
 // channel: gamma first (above 1 lifts the mid-tones while black stays black and white stays white), then contrast
 // about mid-grey, then brightness added.
 #pragma once

@@ -149,10 +149,10 @@ void set_flags_from(HostCtx& uc, uint64_t a, uint64_t b, uint64_t r, unsigned bi
 void emulate(HostCtx& uc, uint32_t guest) {
     const Range* r = find(guest);
     if (!r) fatal("access to unmapped guest memory", guest, uc);
-    // VC3_TRACE_MMIO_HOT=1 (testing): every 2^20 accesses, the guest address and host code of the current
+    // GSQUAD_TRACE_MMIO_HOT=1 (testing): every 2^20 accesses, the guest address and host code of the current
     // one (a guest polling a device register in a loop shows up here; addr2line -f -e vc3 OFFSET).
 #ifndef _WIN32
-    if (static const bool hot = std::getenv("VC3_TRACE_MMIO_HOT") != nullptr; hot) {
+    if (static const bool hot = std::getenv("GSQUAD_TRACE_MMIO_HOT") != nullptr; hot) {
         static std::atomic<uint64_t> n{0};
         if ((n.fetch_add(1, std::memory_order_relaxed) & 0xFFFFF) == 0) {
             Dl_info di{};

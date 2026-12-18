@@ -1,4 +1,4 @@
-// VC3_TRACE_CLOCKS=1 (testing): counts of guest clock reads by clock and caller, printed every 5 s as
+// GSQUAD_TRACE_CLOCKS=1 (testing): counts of guest clock reads by clock and caller, printed every 5 s as
 // reads per 60 Hz frame -- to tell whether the game's own code samples a clock each frame (time-based motion).
 #include <atomic>
 #include <chrono>
@@ -13,7 +13,7 @@
 namespace vc3::kernel::ke {
 
 void note_clock_read(const char* which, uint32_t caller) {
-    static const bool on = std::getenv("VC3_TRACE_CLOCKS") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_CLOCKS") != nullptr;
     if (!on) return;
     static std::mutex m;
     static std::map<std::pair<std::string, uint32_t>, uint64_t> counts;

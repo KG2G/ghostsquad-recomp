@@ -24,7 +24,7 @@ using u8 = uint8_t;
 namespace {
 
 bool trace() {
-    static const bool on = std::getenv("VC3_TRACE_USB") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_USB") != nullptr;
     return on;
 }
 
@@ -35,7 +35,7 @@ bool trace() {
 std::vector<uint8_t> g_region(0x4080, 0xFF);
 
 void load_eeproms() {
-    const char* dir = std::getenv("VC3_BIOS_DIR");
+    const char* dir = std::getenv("GSQUAD_BIOS_DIR");
     const std::string base = dir ? dir : "work/bios";
     struct { const char* file; size_t off, size; } files[] = {
         {"ic10_g24lc64.bin", 0x0000, 0x2000}, {"ic11_24lc024.bin", 0x2000, 0x80}, {"pc20_g24lc64.bin", 0x2080, 0x2000}};
@@ -57,8 +57,8 @@ void load_eeproms() {
 constexpr size_t kSramSize = 0x20000;
 std::vector<uint8_t> g_sram(kSramSize, 0);
 bool g_backup_ready = false;
-// (VC3_HDD_DIR: another data folder -- netplay plays from a fresh one, the same on both PCs.)
-std::string hdd_dir() { const char* e = std::getenv("VC3_HDD_DIR"); return e && *e ? e : "work/hdd"; }
+// (GSQUAD_HDD_DIR: another data folder -- netplay plays from a fresh one, the same on both PCs.)
+std::string hdd_dir() { const char* e = std::getenv("GSQUAD_HDD_DIR"); return e && *e ? e : "work/hdd"; }
 std::string g_sram_file, g_eeprom_file;  // (ensure_backup)
 
 void ensure_backup() {
@@ -100,9 +100,9 @@ void save_file(const char* path, const std::vector<uint8_t>& data) {
     if (ec) std::fprintf(stderr, "[baseboard] can't replace %s: %s\n", path, ec.message().c_str());
 }
 
-// IC cards (the game's CARD setting, VC3_IC_CARDS): without it no card is ever "in" a reader.
+// IC cards (the game's CARD setting, GSQUAD_IC_CARDS): without it no card is ever "in" a reader.
 bool cards_on() {
-    static const bool on = [] { const char* e = std::getenv("VC3_IC_CARDS"); return e && !std::strcmp(e, "1"); }();
+    static const bool on = [] { const char* e = std::getenv("GSQUAD_IC_CARDS"); return e && !std::strcmp(e, "1"); }();
     return on;
 }
 
@@ -222,7 +222,7 @@ private:
             }
             case 0x32:  // general output(bytes, data...)
                 if (n < 2 || n < size_t(2 + s[1])) return 0;
-                if (std::getenv("VC3_TRACE_JVS_OUT")) {
+                if (std::getenv("GSQUAD_TRACE_JVS_OUT")) {
                     static std::string last;
                     std::string cur(reinterpret_cast<const char*>(s + 2), s[1]);
                     if (cur != last) {
@@ -237,7 +237,7 @@ private:
                 return 2 + s[1];
             case 0x38:  // general output 3
                 if (n < 3) return 0;
-                if (std::getenv("VC3_TRACE_JVS_OUT")) std::fprintf(stderr, "[jvsout] %.1f s: out3 %02x %02x\n", log::uptime(), s[1], s[2]);
+                if (std::getenv("GSQUAD_TRACE_JVS_OUT")) std::fprintf(stderr, "[jvsout] %.1f s: out3 %02x %02x\n", log::uptime(), s[1], s[2]);
                 r.push_back(1);
                 return 3;
             default:
@@ -298,8 +298,8 @@ protected:
             // The game also samples these, but mirroring TEST/SERVICE here as well as
             // in the JVS switch report makes the test menu see doubled / phantom
             // presses (e.g. releasing TEST advances the GUN ADJUSTMENT cursor), so
-            // they are JVS-only unless VC3_PINSA_BUTTONS is set.
-            static const bool pinsa_buttons = std::getenv("VC3_PINSA_BUTTONS") != nullptr;
+            // they are JVS-only unless GSQUAD_PINSA_BUTTONS is set.
+            static const bool pinsa_buttons = std::getenv("GSQUAD_PINSA_BUTTONS") != nullptr;
             if (pinsa_buttons && st.test) pinsa ^= 0x80;     // filter board TEST button
             if (pinsa_buttons && st.service) pinsa ^= 0x40;  // filter board SERVICE button
             put(1, pinsa);

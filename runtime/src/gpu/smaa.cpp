@@ -14,7 +14,7 @@ namespace {
 
 const char* preset() {
     static const char* p = [] () -> const char* {
-        const char* e = std::getenv("VC3_SMAA");
+        const char* e = std::getenv("GSQUAD_SMAA");
         if (!e) return nullptr;
         const std::string v = e;
         if (v == "low") return "SMAA_PRESET_LOW";

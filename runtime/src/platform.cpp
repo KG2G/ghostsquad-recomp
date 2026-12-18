@@ -69,7 +69,7 @@ bool set_file_size(int fd, long long size) {
 #endif
 
 bool coarse_sleep() {
-    static const bool on = std::getenv("VC3_COARSE_SLEEP") != nullptr;
+    static const bool on = std::getenv("GSQUAD_COARSE_SLEEP") != nullptr;
     return on;
 }
 
@@ -293,9 +293,9 @@ int open_file_count() {
 }
 
 void relaunch(bool test_mode, bool launcher) {
-    if (test_mode) set_env("VC3_TEST_MODE", "1");
-    else unset_env("VC3_TEST_MODE");
-    set_env("VC3_LOG_CONTINUE", "1");  // (the next run appends to this log: log::start)
+    if (test_mode) set_env("GSQUAD_TEST_MODE", "1");
+    else unset_env("GSQUAD_TEST_MODE");
+    set_env("GSQUAD_LOG_CONTINUE", "1");  // (the next run appends to this log: log::start)
     std::vector<std::string> args;
     for (size_t i = 0; i < g_args.size(); ++i)
         if (!i || (g_args[i] != "--launcher" && g_args[i] != "--no-launcher")) args.push_back(g_args[i]);

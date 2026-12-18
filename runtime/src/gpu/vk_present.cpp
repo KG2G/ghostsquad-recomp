@@ -67,7 +67,7 @@ Buf g_staging[kFrames];  // guest RAM uploads
 Buf g_readback;
 Buf g_overlay[kFrames];  // overlay colour strips
 Buf g_overlay_img[kFrames];  // overlay images (custom crosshairs)
-Buf g_shot;              // VC3_WINDOW_SHOT readback
+Buf g_shot;              // GSQUAD_WINDOW_SHOT readback
 Img g_half[4];           // the picture halved (high resolution scales: see present())
 std::string g_shot_path;  // a capture's window shot, waiting for the next present
 bool g_sc_readable = false;
@@ -82,7 +82,7 @@ std::atomic<u64> g_pw_issued{0};            // last present id handed out on g_p
 u64 g_pw_next = 1;                          // (g_pw_m) the next id the waiter waits for
 std::atomic<u64> g_pw_shown{0}, g_pw_late{0}, g_pw_close{0}, g_pw_worst_us{0}, g_pw_shown_all{0}, g_pw_hitch_all{0}, g_pw_close_all{0}, g_pw_long_all{0}, g_pw_fast_all{0};
 std::atomic<bool> g_pw_on{false};
-// VC3_TRACE_SCREEN (see the header): per present id (ring), filled before the id is published (g_pw_issued).
+// GSQUAD_TRACE_SCREEN (see the header): per present id (ring), filled before the id is published (g_pw_issued).
 struct ScreenMeta { long long tick = 0, submit = 0, vb = 0; unsigned long long cnt = 0; };
 ScreenMeta g_sm[4096];
 ScreenMeta g_sm_pending;
@@ -311,8 +311,8 @@ bool build_swapchain() {
             for (VkPresentModeKHR m : modes)
                 if (m == VK_PRESENT_MODE_IMMEDIATE_KHR) g_mode = m;
     }
-    // VC3_VK_MODE=fifo|mailbox|immediate (testing): this present mode for the non-waiting pacing, if the driver has it.
-    if (const char* e = std::getenv("VC3_VK_MODE"); e && !g_block) {
+    // GSQUAD_VK_MODE=fifo|mailbox|immediate (testing): this present mode for the non-waiting pacing, if the driver has it.
+    if (const char* e = std::getenv("GSQUAD_VK_MODE"); e && !g_block) {
         const VkPresentModeKHR want = !std::strcmp(e, "fifo")      ? VK_PRESENT_MODE_FIFO_KHR
                                       : !std::strcmp(e, "mailbox") ? VK_PRESENT_MODE_MAILBOX_KHR
                                                                    : VK_PRESENT_MODE_IMMEDIATE_KHR;
@@ -335,8 +335,8 @@ bool build_swapchain() {
     // six was the smoothest in testing (3, 4 and 6 images compared; immediate tears, FIFO skipped far more).
     if (g_mode == VK_PRESENT_MODE_MAILBOX_KHR) ci.minImageCount = std::max(caps.minImageCount, 6u);
 #endif
-    // VC3_VK_IMAGES=N (testing): this many swapchain images instead.
-    if (const char* e = std::getenv("VC3_VK_IMAGES"); e && std::atoi(e) >= 2) ci.minImageCount = std::max(caps.minImageCount, uint32_t(std::atoi(e)));
+    // GSQUAD_VK_IMAGES=N (testing): this many swapchain images instead.
+    if (const char* e = std::getenv("GSQUAD_VK_IMAGES"); e && std::atoi(e) >= 2) ci.minImageCount = std::max(caps.minImageCount, uint32_t(std::atoi(e)));
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = fmt.format;
     ci.imageColorSpace = fmt.colorSpace;
@@ -723,7 +723,7 @@ bool shown_clock(long long& ns, unsigned long long& count) {
 }
 
 bool screen_trace_on() {
-    static const bool on = std::getenv("VC3_TRACE_SCREEN") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_SCREEN") != nullptr;
     return on;
 }
 void note_screen_meta(long long tick_ns, long long vblank_ns, unsigned long long refresh_count) {
@@ -946,8 +946,8 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
         // linear blit = the average of every 2x2 block, until under twice the size. A single linear blit
         // from far larger read only ~4 of the pixels under each window pixel, so thin bars and fine
         // texture detail shimmered as the camera moved -- more the higher the scale (issue #3 at 8x).
-        // VC3_NO_HALVING=1: the single blit (testing).
-        static const bool no_halving = std::getenv("VC3_NO_HALVING") != nullptr;
+        // GSQUAD_NO_HALVING=1: the single blit (testing).
+        static const bool no_halving = std::getenv("GSQUAD_NO_HALVING") != nullptr;
         for (int i = 0; !no_halving && i < 4 && srcp->w >= 2 * int(pw) && srcp->h >= 2 * int(ph) && srcp->w >= 4 && srcp->h >= 4; ++i) {
             Img& half = g_half[i];
             if (!half.img || half.w != srcp->w / 2 || half.h != srcp->h / 2) {
@@ -1059,10 +1059,10 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
         global_barrier(cb);
         ui_record(cb, f, sc, *ui);
     }
-    // VC3_WINDOW_SHOT=N (testing): what the window shows at the N-th present, to
+    // GSQUAD_WINDOW_SHOT=N (testing): what the window shows at the N-th present, to
     // work/window_shot.ppm (the GL path's equivalent counts guest vblanks).
     static const long shot_at = [] {
-        const char* e = std::getenv("VC3_WINDOW_SHOT");
+        const char* e = std::getenv("GSQUAD_WINDOW_SHOT");
         return e && !std::strchr(e, ':') ? std::atol(e) : -1;
     }();
     static long presents = 0;

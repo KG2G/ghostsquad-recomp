@@ -246,7 +246,7 @@ private:
         if (f_.insns.count(t) && !f_.tail_calls.count(t)) {
             labels_.insert(t);
             // Backward jumps are loops: give other guest threads a chance to run.
-            return std::string(t <= in_->addr ? "VC3_BACKEDGE(c); " : "") + "goto " + label(t) + ";";
+            return std::string(t <= in_->addr ? "GSQUAD_BACKEDGE(c); " : "") + "goto " + label(t) + ";";
         }
         return tail_call(t);
     }

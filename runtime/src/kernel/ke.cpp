@@ -36,11 +36,11 @@ std::mutex g_m;
 std::condition_variable g_cv;
 std::deque<u32> g_dpcs;
 std::deque<u32> g_irqs;
-// Interrupt latency (queued -> ISR start), reported with VC3_TRACE_SCHED.
+// Interrupt latency (queued -> ISR start), reported with GSQUAD_TRACE_SCHED.
 std::map<u32, Clock::time_point> g_irq_raised;
 u64 g_lat_n = 0, g_lat_over1 = 0, g_lat_over4 = 0;
 double g_lat_max_ms = 0, g_lat_sum_ms = 0;
-const bool g_lat_trace = std::getenv("VC3_TRACE_SCHED") != nullptr;
+const bool g_lat_trace = std::getenv("GSQUAD_TRACE_SCHED") != nullptr;
 std::map<u32, Clock::time_point> g_timers;  // KTIMER -> due
 std::map<u32, u32> g_interrupts;            // vector -> KINTERRUPT
 const Clock::time_point g_boot = Clock::now();
@@ -99,9 +99,9 @@ void det_arm(Clock::time_point due) {
     });
 }
 
-// VC3_TRACE_KERNEL_WINDOW=from_ms:to_ms (testing): interrupts raised and delivered in that stretch of virtual time.
+// GSQUAD_TRACE_KERNEL_WINDOW=from_ms:to_ms (testing): interrupts raised and delivered in that stretch of virtual time.
 static bool kw_on() {
-    static const char* w = std::getenv("VC3_TRACE_KERNEL_WINDOW");
+    static const char* w = std::getenv("GSQUAD_TRACE_KERNEL_WINDOW");
     if (!w || !det::g_on || !std::strchr(w, ':')) return false;
     static const long long from = std::atoll(w) * 1000000LL, to = std::atoll(std::strchr(w, ':') + 1) * 1000000LL;
     const long long t = det::now_ns();
@@ -240,7 +240,7 @@ void raise_interrupt(u32 vector) {
 
 // ================================================================ exports
 // --- time
-// VC3_TRACE_CLOCKS=1 (testing): who reads which clock, every 5 s (calls per guest frame, by caller; clock_trace.cpp).
+// GSQUAD_TRACE_CLOCKS=1 (testing): who reads which clock, every 5 s (calls per guest frame, by caller; clock_trace.cpp).
 void note_clock_read(const char* which, u32 caller);
 KEXPORT(KeQuerySystemTime) {
     note_clock_read("KeQuerySystemTime", rd<u32>(c.esp));

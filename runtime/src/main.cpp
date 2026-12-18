@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
     }
     if (no_settings || settings::get("install_dir").empty()) install::set_default_location(std::filesystem::current_path().string());
     // The log: in the data folder, with everything else (a player's own install folder is portable).
-    if (!getenv("VC3_NO_LOG")) log::start(std::filesystem::current_path().string());
+    if (!getenv("GSQUAD_NO_LOG")) log::start(std::filesystem::current_path().string());
     if (!install_pic.empty()) std::fprintf(stderr, "[main] data folder %s\n", std::filesystem::current_path().string().c_str());
     if (!install_pic.empty()) return install::run({install_pic, install_chd}) ? 0 : 1;
 
@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
 
     std::string err;
     if (!mem::init(err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
-    hwwatch::init();  // VC3_HW_WATCH (dev): before any guest thread exists
+    hwwatch::init();  // GSQUAD_HW_WATCH (dev): before any guest thread exists
     kernel::init();
     mmio::install();
     io::ohci::init();
@@ -216,8 +216,8 @@ int main(int argc, char** argv) {
         SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);  // an alpha channel would make the window translucent
         SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
         const bool vulkan = gpu::wants_vulkan_window();
-        int ww = 640, wh = 480;  // VC3_WINDOW_SIZE=WxH, or auto
-        if (const char* ws = std::getenv("VC3_WINDOW_SIZE"); ws && std::strchr(ws, 'x')) {
+        int ww = 640, wh = 480;  // GSQUAD_WINDOW_SIZE=WxH, or auto
+        if (const char* ws = std::getenv("GSQUAD_WINDOW_SIZE"); ws && std::strchr(ws, 'x')) {
             ww = std::max(320, std::atoi(ws));
             wh = std::max(240, std::atoi(std::strchr(ws, 'x') + 1));
             // Larger than the screen's free area (a 1920x1080 window on a 1080p screen with a taskbar,
@@ -250,10 +250,10 @@ int main(int argc, char** argv) {
                                SDL_WINDOW_RESIZABLE | (vulkan ? SDL_WINDOW_VULKAN : SDL_WINDOW_OPENGL));
         if (vulkan && (!win || !gpu::init(win))) {
             // No usable Vulkan: a Vulkan window can't host GL, so start over with OpenGL
-            // (the renderer reads VC3_RENDERER too).
+            // (the renderer reads GSQUAD_RENDERER too).
             std::fprintf(stderr, "[main] Vulkan unavailable (%s), using OpenGL\n", SDL_GetError());
             if (win) SDL_DestroyWindow(win);
-            platform::set_env("VC3_RENDERER", "opengl");
+            platform::set_env("GSQUAD_RENDERER", "opengl");
             win = SDL_CreateWindow("Ghost Squad (recomp)", ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
             if (win && !gpu::init(win)) win = nullptr;
         } else if (win && !vulkan && !gpu::init(win)) {
@@ -268,7 +268,7 @@ int main(int argc, char** argv) {
         io::input::apply_api_hints();
         io::input::init();
     }
-    det::init();  // (VC3_DETERMINISTIC=1: netplay, or a test)
+    det::init();  // (GSQUAD_DETERMINISTIC=1: netplay, or a test)
     if (det::g_on) io::ohci::start_det();
     netplay::sync_begin();  // (a netplay game: lockstep controls)
     audio::apu::init(!headless);
@@ -288,22 +288,22 @@ int main(int argc, char** argv) {
     }
 
 
-    if (const char* fs = std::getenv("VC3_FULLSCREEN"); fs && std::strcmp(fs, "0")) gpu::toggle_fullscreen();
+    if (const char* fs = std::getenv("GSQUAD_FULLSCREEN"); fs && std::strcmp(fs, "0")) gpu::toggle_fullscreen();
     SDL_HideCursor();  // no system cursor over the game (the crosshair shows the aim)
     bool running = true, test_to_launcher = false;
-    // VC3_QUIT_AFTER=S (testing): quit the normal way (as closing the window does) after S seconds.
-    const double quit_after = std::getenv("VC3_QUIT_AFTER") ? std::atof(std::getenv("VC3_QUIT_AFTER")) : 0;
+    // GSQUAD_QUIT_AFTER=S (testing): quit the normal way (as closing the window does) after S seconds.
+    const double quit_after = std::getenv("GSQUAD_QUIT_AFTER") ? std::atof(std::getenv("GSQUAD_QUIT_AFTER")) : 0;
     const Uint64 started = SDL_GetTicks();
     while (running) {
-        // VC3_TEST_TO_LAUNCHER=S (testing): at S seconds, as the pause menu's Exit to launcher.
-        if (static const double tl = std::getenv("VC3_TEST_TO_LAUNCHER") ? std::atof(std::getenv("VC3_TEST_TO_LAUNCHER")) : 0;
+        // GSQUAD_TEST_TO_LAUNCHER=S (testing): at S seconds, as the pause menu's Exit to launcher.
+        if (static const double tl = std::getenv("GSQUAD_TEST_TO_LAUNCHER") ? std::atof(std::getenv("GSQUAD_TEST_TO_LAUNCHER")) : 0;
             tl > 0 && running && double(SDL_GetTicks() - started) >= tl * 1000)
-            running = false, test_to_launcher = true, std::fprintf(stderr, "[main] quitting: VC3_TEST_TO_LAUNCHER\n");
+            running = false, test_to_launcher = true, std::fprintf(stderr, "[main] quitting: GSQUAD_TEST_TO_LAUNCHER\n");
         if (quit_after > 0 && running && double(SDL_GetTicks() - started) >= quit_after * 1000)
-            running = false, std::fprintf(stderr, "[main] quitting: VC3_QUIT_AFTER\n"), gpu::match::report();
+            running = false, std::fprintf(stderr, "[main] quitting: GSQUAD_QUIT_AFTER\n"), gpu::match::report();
         if (running && io::script_quit()) running = false, std::fprintf(stderr, "[main] quitting: input script\n");
-        // VC3_TEST_F11_AT=S1,S2,... (testing): toggle fullscreen at those seconds, as F11 would.
-        if (static const char* f11 = std::getenv("VC3_TEST_F11_AT"); f11) {
+        // GSQUAD_TEST_F11_AT=S1,S2,... (testing): toggle fullscreen at those seconds, as F11 would.
+        if (static const char* f11 = std::getenv("GSQUAD_TEST_F11_AT"); f11) {
             static const char* next = f11;
             if (*next && double(SDL_GetTicks() - started) >= std::atof(next) * 1000) {
                 gpu::toggle_fullscreen();
@@ -311,9 +311,9 @@ int main(int argc, char** argv) {
                 next = comma ? comma + 1 : next + std::strlen(next);
             }
         }
-        // VC3_TEST_KEYS=S:Key,S:Key:D,... (testing): press and release a key at those seconds (SDL key
+        // GSQUAD_TEST_KEYS=S:Key,S:Key:D,... (testing): press and release a key at those seconds (SDL key
         // names); with :D, hold it for D seconds.
-        if (static const char* tk = std::getenv("VC3_TEST_KEYS"); tk) {
+        if (static const char* tk = std::getenv("GSQUAD_TEST_KEYS"); tk) {
             static std::string rest = tk;
             static std::vector<std::pair<double, SDL_Keycode>> releases;
             const double t = double(SDL_GetTicks() - started) / 1000.0;
@@ -340,24 +340,24 @@ int main(int argc, char** argv) {
                 if (t >= releases[i].first) push(releases[i].second, false), releases.erase(releases.begin() + long(i));
                 else ++i;
         }
-        // VC3_TEST_PAUSE=S:D (testing): pause at S seconds for D seconds.
-        if (static const char* tp = std::getenv("VC3_TEST_PAUSE"); tp && std::strchr(tp, ':')) {
+        // GSQUAD_TEST_PAUSE=S:D (testing): pause at S seconds for D seconds.
+        if (static const char* tp = std::getenv("GSQUAD_TEST_PAUSE"); tp && std::strchr(tp, ':')) {
             static int state = 0;
             const double t = double(SDL_GetTicks() - started) / 1000.0, at = std::atof(tp), d = std::atof(std::strchr(tp, ':') + 1);
-            static const bool options = std::getenv("VC3_TEST_PAUSE_PAGE") != nullptr;  // (options, or a category: pause_menu)
+            static const bool options = std::getenv("GSQUAD_TEST_PAUSE_PAGE") != nullptr;  // (options, or a category: pause_menu)
             if (state == 0 && t >= at) state = 1, pause_menu::test_open(true, options);
             if (state == 1 && t >= at + d) state = 2, pause_menu::test_open(false);
         }
-        // VC3_CAPTURE_AFTER=S (testing): an F9 capture after S seconds.
-        static const double capture_after = std::getenv("VC3_CAPTURE_AFTER") ? std::atof(std::getenv("VC3_CAPTURE_AFTER")) : 0;
+        // GSQUAD_CAPTURE_AFTER=S (testing): an F9 capture after S seconds.
+        static const double capture_after = std::getenv("GSQUAD_CAPTURE_AFTER") ? std::atof(std::getenv("GSQUAD_CAPTURE_AFTER")) : 0;
         static bool captured = false;
         if (capture_after > 0 && !captured && double(SDL_GetTicks() - started) >= capture_after * 1000) {
             captured = true;
             capture();
         }
         SDL_Event e;
-        // VC3_TEST_MOUSE_SWEEP=S (testing): from S seconds, 120 frames of mouse motion 3 window pixels to the right each.
-        if (static const char* ms = std::getenv("VC3_TEST_MOUSE_SWEEP"); ms) {
+        // GSQUAD_TEST_MOUSE_SWEEP=S (testing): from S seconds, 120 frames of mouse motion 3 window pixels to the right each.
+        if (static const char* ms = std::getenv("GSQUAD_TEST_MOUSE_SWEEP"); ms) {
             static int sent = 0;
             if (sent < 120 && double(SDL_GetTicks() - started) >= std::atof(ms) * 1000) {
                 SDL_Event m{};
@@ -374,12 +374,12 @@ int main(int argc, char** argv) {
         // Controllers are read here, not inside SDL's event pump: on a Steam Deck under Windows reading its own
         // controller (HID) took ~8 ms now and then, and a read just before a game frame was due held that frame's
         // present back (judder). Read only in the first 8 ms after each tick -- 3-4 reads a frame, so the newest
-        // state is always a few ms old -- or after 20 ms without one (paused, loading). VC3_PAD_PUMP=1: inside the
+        // state is always a few ms old -- or after 20 ms without one (paused, loading). GSQUAD_PAD_PUMP=1: inside the
         // event pump as before.
         // (Windows only: on Linux SDL's own reads were fine, and with a controller attached the new timing played
         // badly at 60 Hz.)
         static const bool own_pad_reads = [] {
-            const char* e = std::getenv("VC3_PAD_PUMP");
+            const char* e = std::getenv("GSQUAD_PAD_PUMP");
 #ifdef _WIN32
             const bool own = !(e && !std::strcmp(e, "1"));
 #else
@@ -389,8 +389,8 @@ int main(int argc, char** argv) {
             return own;
         }();
         static auto last_pad_read = std::chrono::steady_clock::now();
-        // VC3_TRACE_LOOP=1 (testing): a step of this loop that took over 2 ms (it delays the next present).
-        static const bool trace_loop = std::getenv("VC3_TRACE_LOOP") != nullptr;
+        // GSQUAD_TRACE_LOOP=1 (testing): a step of this loop that took over 2 ms (it delays the next present).
+        static const bool trace_loop = std::getenv("GSQUAD_TRACE_LOOP") != nullptr;
         auto t_mark = std::chrono::steady_clock::now();
         auto lap = [&](const char* what) {
             if (!trace_loop) return;
@@ -423,9 +423,9 @@ int main(int argc, char** argv) {
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                 (e.key.key == SDLK_F11 || (e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT))))
                 gpu::toggle_fullscreen();
-            // F6-F9: developer keys, only with VC3_DEV_KEYS=1 (players pressed F7 by accident: fences, windows and
+            // F6-F9: developer keys, only with GSQUAD_DEV_KEYS=1 (players pressed F7 by accident: fences, windows and
             // truck tarpaulins turned solid -- and F9 writes a 128 MB capture each time).
-            static const bool dev_keys = std::getenv("VC3_DEV_KEYS") && *std::getenv("VC3_DEV_KEYS") == '1';
+            static const bool dev_keys = std::getenv("GSQUAD_DEV_KEYS") && *std::getenv("GSQUAD_DEV_KEYS") == '1';
             if (!dev_keys) {}
             else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_F9) capture();
             // F6 (developer): depth test off / on, for telling a surface hidden by a wrong depth.

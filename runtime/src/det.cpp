@@ -23,7 +23,7 @@ uint64_t g_ticks = 0;
 uint64_t g_next = UINT64_MAX;
 
 namespace {
-// Virtual time = ticks * ns-per-tick + idle jumps. VC3_DET_NS_PER_TICK overrides.
+// Virtual time = ticks * ns-per-tick + idle jumps. GSQUAD_DET_NS_PER_TICK overrides.
 int64_t g_ns_per_tick = 20;
 int64_t g_jump_ns = 0;
 constexpr uint64_t kCheckTicks = 512;  // how often a running thread looks at the clock
@@ -73,9 +73,9 @@ void wait_gate() {
 }  // namespace
 
 void init() {
-    const char* e = std::getenv("VC3_DETERMINISTIC");
+    const char* e = std::getenv("GSQUAD_DETERMINISTIC");
     g_on = e && std::atoi(e) != 0;
-    if (const char* n = std::getenv("VC3_DET_NS_PER_TICK")) g_ns_per_tick = std::max(1, std::atoi(n));
+    if (const char* n = std::getenv("GSQUAD_DET_NS_PER_TICK")) g_ns_per_tick = std::max(1, std::atoi(n));
     if (g_on) {
         g_next = kCheckTicks;
         std::fprintf(stderr, "[det] deterministic mode on (%lld ns per back-edge)\n", (long long)g_ns_per_tick);
@@ -109,8 +109,8 @@ void service(bool deliver) {
     if (t_in_service) return;
     t_in_service = true;
     const int64_t now = now_ns();
-    // VC3_DET_TRACE=1: once a second, where the virtual clock is.
-    if (static const bool tr = std::getenv("VC3_DET_TRACE") != nullptr; tr) {
+    // GSQUAD_DET_TRACE=1: once a second, where the virtual clock is.
+    if (static const bool tr = std::getenv("GSQUAD_DET_TRACE") != nullptr; tr) {
         static int64_t last = 0;
         if (wall_ns() - last > 1'000'000'000) {
             last = wall_ns();

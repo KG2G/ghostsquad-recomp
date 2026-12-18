@@ -36,7 +36,7 @@ namespace {
 
 // Vulkan is offered only when the build includes it.
 bool vulkan_built() {
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     return true;
 #else
     return false;
@@ -326,7 +326,7 @@ void controls_page(float label_w) {
             // The calibrations the game-start calibration screen saved (hooks.cpp aim_calibrated): a line
             // "p<player> x y" each; a player's reset button takes theirs out (the file goes with the last one).
             static const std::string cal = [] {
-                const char* e = std::getenv("VC3_HDD_DIR");
+                const char* e = std::getenv("GSQUAD_HDD_DIR");
                 return std::string(e && *e ? e : "work/hdd") + "/aim_calibration.txt";
             }();
             std::string lines[2];
@@ -682,7 +682,7 @@ std::string resolution_label(const char* value, const char* plain) {
     return b;
 }
 install::Files g_files;
-bool g_press_main = false;  // (testing: VC3_LAUNCHER_AUTOINSTALL presses the main button)
+bool g_press_main = false;  // (testing: GSQUAD_LAUNCHER_AUTOINSTALL presses the main button)
 // An install finished in this session: show the Settings tab once and say the game is ready, so
 // players can set things up before the first start (the install doesn't start the game).
 bool g_just_installed = false, g_show_settings = false;
@@ -871,7 +871,7 @@ bool np_option_row(const char* key, uint8_t& v, float label_w, bool enabled) {
 }
 
 Uint64 g_np_save_at = 0;  // (ms ticks) the Netplay page's typed values go to settings.ini then (0: nothing waiting)
-std::string g_np_note;    // why the last netplay session ended (VC3_NETPLAY_MESSAGE), on the Netplay page
+std::string g_np_note;    // why the last netplay session ended (GSQUAD_NETPLAY_MESSAGE), on the Netplay page
 bool g_np_focus_ready = false;  // the lobby just opened: the cursor to Ready
 std::string g_np_resume;  // back from a netplay game: "host:port" / "join:address" to do again (Leave / Cancel: no more)
 
@@ -1014,7 +1014,7 @@ void np_lobby(float label_w) {
 }
 
 
-// Back from a netplay game (VC3_NETPLAY_RESUME, set by the game): the host hosts again, the guest joins again
+// Back from a netplay game (GSQUAD_NETPLAY_RESUME, set by the game): the host hosts again, the guest joins again
 // (retried while the host's program is still coming back), with the same name, port and address.
 void netplay_resume() {
     std::string& resume = g_np_resume;
@@ -1024,10 +1024,10 @@ void netplay_resume() {
     static double next_try = 0;
     if (!init) {
         init = true;
-        if (const char* e = std::getenv("VC3_NETPLAY_RESUME")) resume = e;
-        if (const char* e = std::getenv("VC3_NETPLAY_NAME")) name = e;
-        if (const char* e = std::getenv("VC3_NETPLAY_MESSAGE")) g_np_note = e;
-        for (const char* e : {"VC3_NETPLAY_RESUME", "VC3_NETPLAY_NAME", "VC3_NETPLAY_MESSAGE"}) platform::unset_env(e);
+        if (const char* e = std::getenv("GSQUAD_NETPLAY_RESUME")) resume = e;
+        if (const char* e = std::getenv("GSQUAD_NETPLAY_NAME")) name = e;
+        if (const char* e = std::getenv("GSQUAD_NETPLAY_MESSAGE")) g_np_note = e;
+        for (const char* e : {"GSQUAD_NETPLAY_RESUME", "GSQUAD_NETPLAY_NAME", "GSQUAD_NETPLAY_MESSAGE"}) platform::unset_env(e);
         if (name.empty()) name = settings::get("netplay_name");
     }
     if (resume.empty() || ImGui::GetTime() < next_try) return;
@@ -1106,7 +1106,7 @@ void netplay_page(float label_w) {
     ImGui::BeginDisabled(busy);
     // On-screen keys (a gamepad or a touch screen, e.g. the Steam Deck, has no keyboard): a button by each field shows
     // them. The name gets letters, the address digits and . :, the port digits only.
-    static bool name_keys = std::getenv("VC3_NETPLAY_KEYS") != nullptr, addr_keys = name_keys,
+    static bool name_keys = std::getenv("GSQUAD_NETPLAY_KEYS") != nullptr, addr_keys = name_keys,
                 port_keys = name_keys;  // (testing: all open)
     enum Keys { kDigits, kAddress, kLetters };
     const float keys_w = ImGui::CalcTextSize("Keyboard").x + ImGui::GetStyle().FramePadding.x * 2;
@@ -1291,7 +1291,7 @@ void update_window() {
     };
     switch (s) {
         case State::kAvailable:
-            if (std::getenv("VC3_LAUNCHER_AUTOUPDATE") && updater::can_install()) updater::start_install();  // (testing)
+            if (std::getenv("GSQUAD_LAUNCHER_AUTOUPDATE") && updater::can_install()) updater::start_install();  // (testing)
             if (updater::can_install()) {
                 ImGui::TextUnformatted("Only the program is replaced: the installed game, settings and saves stay.");
                 if (ImGui::Button("Update now", ImVec2(bw, 0))) {
@@ -1340,7 +1340,7 @@ bool run() {
     if (!SDL_GetDisplayUsableBounds(display, &area) || area.w <= 0 || area.h <= 0) {
         if (const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(display)) area = SDL_Rect{0, 0, m->w, m->h};
     }
-    if (const char* d = std::getenv("VC3_LAUNCHER_DISPLAY")) {  // (testing) pretend the display is WxH
+    if (const char* d = std::getenv("GSQUAD_LAUNCHER_DISPLAY")) {  // (testing) pretend the display is WxH
         int w = 0, h = 0;
         if (std::sscanf(d, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) area = SDL_Rect{0, 0, w, h};
     }
@@ -1362,7 +1362,7 @@ bool run() {
     }
     SDL_Window* win = SDL_CreateWindow("Ghost Squad (recomp) - Launcher", win_w, win_h,
                                        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-    if (win && fill && !std::getenv("VC3_LAUNCHER_DISPLAY")) SDL_MaximizeWindow(win);  // all of a small screen
+    if (win && fill && !std::getenv("GSQUAD_LAUNCHER_DISPLAY")) SDL_MaximizeWindow(win);  // all of a small screen
     if (!win) {
         std::fprintf(stderr, "[launcher] window: %s\n", SDL_GetError());
         return true;  // no launcher: start with the saved settings
@@ -1437,11 +1437,11 @@ bool run() {
         }
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
-        // VC3_LAUNCHER_MOUSE=x,y (testing): the mouse rests there (tooltips for screenshots).
-        if (const char* m = std::getenv("VC3_LAUNCHER_MOUSE"); m && std::strchr(m, ','))
+        // GSQUAD_LAUNCHER_MOUSE=x,y (testing): the mouse rests there (tooltips for screenshots).
+        if (const char* m = std::getenv("GSQUAD_LAUNCHER_MOUSE"); m && std::strchr(m, ','))
             io.AddMousePosEvent(float(std::atof(m)), float(std::atof(std::strchr(m, ',') + 1)));
-        // VC3_LAUNCHER_CLICK=frame (testing, with VC3_LAUNCHER_MOUSE): a left click there at that frame.
-        if (const char* c = std::getenv("VC3_LAUNCHER_CLICK")) {
+        // GSQUAD_LAUNCHER_CLICK=frame (testing, with GSQUAD_LAUNCHER_MOUSE): a left click there at that frame.
+        if (const char* c = std::getenv("GSQUAD_LAUNCHER_CLICK")) {
             const int f = std::atoi(c);
             if (ImGui::GetFrameCount() == f) io.AddMouseButtonEvent(0, true);
             if (ImGui::GetFrameCount() == f + 2) io.AddMouseButtonEvent(0, false);
@@ -1456,17 +1456,17 @@ bool run() {
             load_art(ren);
         else if (install::progress().state == 1)
             g_art.tried = false;
-        // VC3_LAUNCHER_NAV=N (testing): Down pressed N times (keyboard: navigates as the D-pad does) (from frame 10, every 4 frames).
-        if (const char* nv = std::getenv("VC3_LAUNCHER_NAV")) {
+        // GSQUAD_LAUNCHER_NAV=N (testing): Down pressed N times (keyboard: navigates as the D-pad does) (from frame 10, every 4 frames).
+        if (const char* nv = std::getenv("GSQUAD_LAUNCHER_NAV")) {
             const int f = ImGui::GetFrameCount() - 10, n = std::atoi(nv);
             if (f >= 0 && f / 4 < n) {
                 if (f % 4 == 0) io.AddKeyEvent(ImGuiKey_DownArrow, true);
                 if (f % 4 == 2) io.AddKeyEvent(ImGuiKey_DownArrow, false);
             }
         }
-        // VC3_LAUNCHER_PAD=key,key,... (testing): gamepad keys pressed one after another (from frame 10, every 4
+        // GSQUAD_LAUNCHER_PAD=key,key,... (testing): gamepad keys pressed one after another (from frame 10, every 4
         // frames): l1, r1, start, down, up; wheel = the mouse wheel down a step at the window's middle.
-        if (const char* pk = std::getenv("VC3_LAUNCHER_PAD")) {
+        if (const char* pk = std::getenv("GSQUAD_LAUNCHER_PAD")) {
             static std::vector<ImGuiKey> keys = [pk] {
                 std::vector<ImGuiKey> v;
                 std::string s = pk;
@@ -1490,7 +1490,7 @@ bool run() {
             }
         }
         ImGui::NewFrame();
-        if (static const bool nl = std::getenv("VC3_LAUNCHER_NAVLOG") != nullptr; nl) {  // (testing) the cursor per frame
+        if (static const bool nl = std::getenv("GSQUAD_LAUNCHER_NAVLOG") != nullptr; nl) {  // (testing) the cursor per frame
             static ImGuiID last_nav = 0, last_active = 0;
             if (GImGui->NavId != last_nav || GImGui->ActiveId != last_active)
                 std::fprintf(stderr, "[navlog] frame %d nav %08x active %08x at %.0f,%.0f\n", ImGui::GetFrameCount(), GImGui->NavId, GImGui->ActiveId,
@@ -1544,14 +1544,14 @@ bool run() {
         };
         ImGui::BeginTabBar("tabs");
         // The settings pages: tab title, the settings.cpp sections it shows (a heading per section
-        // when there are several). VC3_LAUNCHER_TAB=graphics|display|sound|game (testing, also
+        // when there are several). GSQUAD_LAUNCHER_TAB=graphics|display|sound|game (testing, also
         // without game files -- for screenshots; "settings" = graphics).
         struct Page { const char* title; const char* id; std::vector<const char*> sections; };
         static const Page kPages[] = {{"Graphics", "graphics", {"Graphics"}},
                                       {"Display", "display", {"Display"}},
                                       {"Sound", "sound", {"Sound"}},
                                       {"Game", "game", {"Game", "Cheats", "Updates", "Launcher"}}};
-        static const char* const want_tab = std::getenv("VC3_LAUNCHER_TAB");
+        static const char* const want_tab = std::getenv("GSQUAD_LAUNCHER_TAB");
         const bool show_first = g_show_settings;
         g_show_settings = false;
         for (const Page& page : kPages) {
@@ -1572,8 +1572,8 @@ bool run() {
         // the page scrolling to the row in focus)
         ImGui::BeginChild(page.id, ImVec2(0, -footer), ImGuiChildFlags_NavFlattened);
         if (g_tab_arrived) ImGui::SetScrollY(0);  // (onto the tabs: the page from its top, for Down)
-        // VC3_LAUNCHER_SCROLL=1 (testing): the end of the list, for screenshots.
-        static const bool scroll_end = std::getenv("VC3_LAUNCHER_SCROLL") != nullptr;
+        // GSQUAD_LAUNCHER_SCROLL=1 (testing): the end of the list, for screenshots.
+        static const bool scroll_end = std::getenv("GSQUAD_LAUNCHER_SCROLL") != nullptr;
         if (scroll_end && ImGui::GetFrameCount() > 3) ImGui::SetScrollY(ImGui::GetScrollMaxY());
         const char* section = "";
         for (const char* sec : page.sections) {  // (in the page's order)
@@ -1674,7 +1674,7 @@ bool run() {
         ImGui::EndChild();
         ImGui::EndTabItem();
         }
-        static const bool open_controls = std::getenv("VC3_LAUNCHER_TAB") && !std::strcmp(std::getenv("VC3_LAUNCHER_TAB"), "controls");
+        static const bool open_controls = std::getenv("GSQUAD_LAUNCHER_TAB") && !std::strcmp(std::getenv("GSQUAD_LAUNCHER_TAB"), "controls");
         const bool controls_open =
             ImGui::BeginTabItem("Controls", nullptr, (open_controls && ImGui::GetFrameCount() < 3 ? ImGuiTabItemFlags_SetSelected : 0) | tab_flags(4));
         if (ImGui::IsItemFocused()) g_tab_focus_now = true;
@@ -1682,14 +1682,14 @@ bool run() {
             g_tab_cur = 4;
             ImGui::BeginChild("controls", ImVec2(0, -footer), ImGuiChildFlags_NavFlattened);
             if (g_tab_arrived) ImGui::SetScrollY(0);
-            if (std::getenv("VC3_LAUNCHER_SCROLL") && ImGui::GetFrameCount() > 3) ImGui::SetScrollY(ImGui::GetScrollMaxY());
+            if (std::getenv("GSQUAD_LAUNCHER_SCROLL") && ImGui::GetFrameCount() > 3) ImGui::SetScrollY(ImGui::GetScrollMaxY());
             controls_page(label_w);
             ImGui::EndChild();
             ImGui::EndTabItem();
         }
         if (kNetplayTab) {
-            // (VC3_NETPLAY_PAGE: back from a netplay game -- this tab first)
-            static const bool np_first = std::getenv("VC3_NETPLAY_PAGE") || (std::getenv("VC3_LAUNCHER_TAB") && !std::strcmp(std::getenv("VC3_LAUNCHER_TAB"), "netplay"));
+            // (GSQUAD_NETPLAY_PAGE: back from a netplay game -- this tab first)
+            static const bool np_first = std::getenv("GSQUAD_NETPLAY_PAGE") || (std::getenv("GSQUAD_LAUNCHER_TAB") && !std::strcmp(std::getenv("GSQUAD_LAUNCHER_TAB"), "netplay"));
             const bool np_open = ImGui::BeginTabItem("Netplay", nullptr, (np_first && ImGui::GetFrameCount() < 3 ? ImGuiTabItemFlags_SetSelected : 0) | tab_flags(5));
             if (ImGui::IsItemFocused()) g_tab_focus_now = true;
             if (np_open) {
@@ -1730,7 +1730,7 @@ bool run() {
                 g_tab_cur = 6;
                 ImGui::BeginChild("files", ImVec2(0, -footer), ImGuiChildFlags_NavFlattened);
                 if (g_tab_arrived) ImGui::SetScrollY(0);
-                if (std::getenv("VC3_LAUNCHER_SCROLL") && ImGui::GetFrameCount() > 3) ImGui::SetScrollY(ImGui::GetScrollMaxY());
+                if (std::getenv("GSQUAD_LAUNCHER_SCROLL") && ImGui::GetFrameCount() > 3) ImGui::SetScrollY(ImGui::GetScrollMaxY());
                 game_files_page(win, label_w);
                 ImGui::EndChild();
                 ImGui::EndTabItem();
@@ -1832,14 +1832,14 @@ bool run() {
         draw_background(ren);
         SDL_SetRenderScale(ren, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
-        // VC3_LAUNCHER_AUTODIR=folder (testing): pick it as the install folder at frame 3.
-        if (const char* ad = std::getenv("VC3_LAUNCHER_AUTODIR"); ad && ImGui::GetFrameCount() == 3) {
+        // GSQUAD_LAUNCHER_AUTODIR=folder (testing): pick it as the install folder at frame 3.
+        if (const char* ad = std::getenv("GSQUAD_LAUNCHER_AUTODIR"); ad && ImGui::GetFrameCount() == 3) {
             std::lock_guard lk(g_pick_m);
             g_picked[2] = ad;
         }
-        // VC3_LAUNCHER_AUTOINSTALL="zip|chd" (testing): pick these files and press INSTALL at
+        // GSQUAD_LAUNCHER_AUTOINSTALL="zip|chd" (testing): pick these files and press INSTALL at
         // frame 5, as a player would.
-        if (const char* ai = std::getenv("VC3_LAUNCHER_AUTOINSTALL"); ai && ImGui::GetFrameCount() == 5) {
+        if (const char* ai = std::getenv("GSQUAD_LAUNCHER_AUTOINSTALL"); ai && ImGui::GetFrameCount() == 5) {
             const std::string v = ai;
             const size_t bar = v.find('|');
             if (bar != std::string::npos) {
@@ -1849,38 +1849,38 @@ bool run() {
             }
         }
         netplay_resume();
-        // VC3_NETPLAY_HOST=port / VC3_NETPLAY_JOIN=address (testing): host, or join that host, at frame 3;
-        // VC3_NETPLAY_AUTOSTART=1: ready as soon as connected, and the host starts when both are.
-        if (ImGui::GetFrameCount() == 3 && !std::getenv("VC3_NETPLAY_PAGE")) {  // (not again after a game: resumed)
+        // GSQUAD_NETPLAY_HOST=port / GSQUAD_NETPLAY_JOIN=address (testing): host, or join that host, at frame 3;
+        // GSQUAD_NETPLAY_AUTOSTART=1: ready as soon as connected, and the host starts when both are.
+        if (ImGui::GetFrameCount() == 3 && !std::getenv("GSQUAD_NETPLAY_PAGE")) {  // (not again after a game: resumed)
             std::string e;
-            if (const char* nh = std::getenv("VC3_NETPLAY_HOST")) netplay::host("Host", uint16_t(std::atoi(nh)), e);
-            if (const char* nj = std::getenv("VC3_NETPLAY_JOIN")) netplay::join("Guest", nj, e);
+            if (const char* nh = std::getenv("GSQUAD_NETPLAY_HOST")) netplay::host("Host", uint16_t(std::atoi(nh)), e);
+            if (const char* nj = std::getenv("GSQUAD_NETPLAY_JOIN")) netplay::join("Guest", nj, e);
             if (!e.empty()) std::fprintf(stderr, "[netplay] %s\n", e.c_str());
         }
-        if (std::getenv("VC3_NETPLAY_AUTOSTART") && ImGui::GetFrameCount() % 30 == 0) {
+        if (std::getenv("GSQUAD_NETPLAY_AUTOSTART") && ImGui::GetFrameCount() % 30 == 0) {
             const netplay::Status ns = netplay::status();
             if (ns.state == netplay::State::Connected && ns.ping_ms >= 0) {
                 if (!(ns.is_host ? ns.lobby.host_ready : ns.lobby.guest_ready)) netplay::set_ready(true);
                 else if (ns.is_host && ns.lobby.guest_ready) netplay::start();
             }
         }
-        // VC3_LAUNCHER_AUTOPLAY=N (testing): press PLAY after N frames, as a player would.
-        if (const char* ap = std::getenv("VC3_LAUNCHER_AUTOPLAY"); ap && ImGui::GetFrameCount() >= std::atoi(ap) &&
+        // GSQUAD_LAUNCHER_AUTOPLAY=N (testing): press PLAY after N frames, as a player would.
+        if (const char* ap = std::getenv("GSQUAD_LAUNCHER_AUTOPLAY"); ap && ImGui::GetFrameCount() >= std::atoi(ap) &&
                                                                   install::progress().state != 1 && install::installed()) {
             play = true;
             done = true;
         }
-        // VC3_LAUNCHER_SHOT=file.ppm: save the launcher as drawn (from frame 20, 10 frames after any
+        // GSQUAD_LAUNCHER_SHOT=file.ppm: save the launcher as drawn (from frame 20, 10 frames after any
         // install has finished) and close it (testing).
         static bool shot_taken = false;
         static int idle_frames = 0;  // frames since no install is running
         const bool update_busy = updater::state() == updater::State::kChecking || updater::state() == updater::State::kDownloading;
         idle_frames = install::progress().state == 1 || update_busy ? 0 : idle_frames + 1;
-        if (const char* shot = std::getenv("VC3_LAUNCHER_SHOT");
+        if (const char* shot = std::getenv("GSQUAD_LAUNCHER_SHOT");
             shot && !shot_taken && ImGui::GetFrameCount() >= 20 && idle_frames >= 10 &&
-            ImGui::GetFrameCount() >= 20 + 4 * (std::getenv("VC3_LAUNCHER_NAV") ? std::atoi(std::getenv("VC3_LAUNCHER_NAV")) : 0) +
-                                         4 * (std::getenv("VC3_LAUNCHER_PAD") ? int(std::strlen(std::getenv("VC3_LAUNCHER_PAD"))) / 2 : 0) &&
-            (!std::getenv("VC3_LAUNCHER_MOUSE") || ImGui::GetTime() >= 1.0)) {  // (a tooltip needs a moment)
+            ImGui::GetFrameCount() >= 20 + 4 * (std::getenv("GSQUAD_LAUNCHER_NAV") ? std::atoi(std::getenv("GSQUAD_LAUNCHER_NAV")) : 0) +
+                                         4 * (std::getenv("GSQUAD_LAUNCHER_PAD") ? int(std::strlen(std::getenv("GSQUAD_LAUNCHER_PAD"))) / 2 : 0) &&
+            (!std::getenv("GSQUAD_LAUNCHER_MOUSE") || ImGui::GetTime() >= 1.0)) {  // (a tooltip needs a moment)
             shot_taken = true;
             if (SDL_Surface* s = SDL_RenderReadPixels(ren, nullptr)) {
                 SDL_Surface* rgb = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGB24);
@@ -1917,7 +1917,7 @@ bool run() {
     SDL_DestroyWindow(win);
     if (play && !settings::save()) std::fprintf(stderr, "[launcher] could not save the settings file\n");
     if (!netplay::in_game()) netplay::disconnect();  // (a lobby left open: closed, the other player told)
-    platform::unset_env("VC3_NETPLAY_PAGE");
+    platform::unset_env("GSQUAD_NETPLAY_PAGE");
     return play;
 }
 

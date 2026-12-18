@@ -65,7 +65,7 @@ void set(bool paused) {
 }
 
 void hold(bool on) {
-    static const bool off = std::getenv("VC3_NO_HOLD") != nullptr;  // (testing)
+    static const bool off = std::getenv("GSQUAD_NO_HOLD") != nullptr;  // (testing)
     if (off) return;
     if (netplay::in_game()) return;  // (netplay: the game's own frames wait instead; a stop here would differ between the PCs)
     std::lock_guard lk(g_m);

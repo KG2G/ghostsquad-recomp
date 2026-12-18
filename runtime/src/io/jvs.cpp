@@ -71,7 +71,7 @@ static unsigned g_press_n = 0;
 // plain linear mapping lands up to ~60px off. We invert the default table
 // instead, so the cursor sits under the mouse with DEFAULT calibration (and a
 // fresh calibration done with the mouse reproduces those defaults).
-// VC3_GUN_LINEAR=1 switches to the plain linear mapping (ux = px - 320), for
+// GSQUAD_GUN_LINEAR=1 switches to the plain linear mapping (ux = px - 320), for
 // use with a calibration recorded under it.
 namespace {
 struct Axis { float px[3]; float unit[3]; };
@@ -100,7 +100,7 @@ static void set_aim(GunState& g, float nx, float ny) {
     // The aim point keeps the real place, the widescreen side areas included (aim_extent); the
     // analog value the game reads stays within its 4:3 screen (the side areas reach the game by a hook).
     const float ext = aim_extent() / 640.0f;
-    float ex, ey;  // VC3_TEST_GUN_ERROR: a gun that reads off (added past the screen edges' clamp: all stays reachable)
+    float ex, ey;  // GSQUAD_TEST_GUN_ERROR: a gun that reads off (added past the screen edges' clamp: all stays reachable)
     input::test_gun_error(ex, ey);
     if (ex != 0.0f || ey != 0.0f) {
         nx = std::clamp(nx, -ext, 1.0f + ext) + ex / 640.0f;
@@ -111,7 +111,7 @@ static void set_aim(GunState& g, float nx, float ny) {
     nx = std::clamp(nx, 0.0f, 1.0f);
     ny = std::clamp(ny, 0.0f, 1.0f);
     g_aim_px[gi][1] = ny * 480.0f;
-    static const bool linear = std::getenv("VC3_GUN_LINEAR") != nullptr;
+    static const bool linear = std::getenv("GSQUAD_GUN_LINEAR") != nullptr;
     if (linear) {
         g.x = to_raw(nx * 65535.0f);
         g.y = to_raw(ny * 65535.0f);
@@ -143,7 +143,7 @@ static std::atomic<bool> g_change_taken[2] = {false, false};
 void set_change_taken(int p, bool taken) { g_change_taken[p & 1] = taken; }
 bool change_taken(int p) { return g_change_taken[p & 1]; }
 static bool turbo_on() {
-    static const bool on = std::getenv("VC3_CHEAT_TURBO") && std::atoi(std::getenv("VC3_CHEAT_TURBO")) == 1;
+    static const bool on = std::getenv("GSQUAD_CHEAT_TURBO") && std::atoi(std::getenv("GSQUAD_CHEAT_TURBO")) == 1;
     return on;
 }
 static CabinetState g_det_state;  // (det_latch)
@@ -327,7 +327,7 @@ bool parse_action(std::istringstream& ss, ScriptEvent& e) {
 }
 
 void load_script() {
-    const char* path = std::getenv("VC3_INPUT_SCRIPT");
+    const char* path = std::getenv("GSQUAD_INPUT_SCRIPT");
     if (!path) return;
     std::ifstream f(path);
     std::vector<std::string> lines;
@@ -688,12 +688,12 @@ void set_test_service(bool test, bool service) {
     g_state.test = test;
     g_state.service = service;
 }
-bool scripted() { return std::getenv("VC3_INPUT_SCRIPT") != nullptr; }
+bool scripted() { return std::getenv("GSQUAD_INPUT_SCRIPT") != nullptr; }
 
-static std::atomic<int> g_wide_aim{-1};  // -1: from VC3_WIDE_AIM
+static std::atomic<int> g_wide_aim{-1};  // -1: from GSQUAD_WIDE_AIM
 void set_wide_aim(bool on) { g_wide_aim = on; }
 float aim_extent() {
-    if (g_wide_aim < 0) g_wide_aim = !(std::getenv("VC3_WIDE_AIM") && !std::strcmp(std::getenv("VC3_WIDE_AIM"), "0"));
+    if (g_wide_aim < 0) g_wide_aim = !(std::getenv("GSQUAD_WIDE_AIM") && !std::strcmp(std::getenv("GSQUAD_WIDE_AIM"), "0"));
     const double k = gpu::pgraph::glb::widescreen_factor();  // 4:3 width / picture width (1: no widescreen)
     return !g_wide_aim || k >= 0.999 ? 0.0f : float(320.0 / k - 320.0);
 }

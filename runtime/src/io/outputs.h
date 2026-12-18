@@ -4,7 +4,7 @@
 //   lines (each ends in '\r'), "pause = 1/0", "mame_stop = 1" (MAME's "output network").
 // - Windows: MAME's window-message protocol (a hidden "MAMEOutput" window; clients register,
 //   get "MAMEOutputUpdateState" messages and ask for names with "MAMEOutputGetIDString").
-// Off with VC3_OUTPUTS=0.
+// Off with GSQUAD_OUTPUTS=0.
 #pragma once
 
 #include <cstddef>

@@ -17,40 +17,40 @@ std::map<std::string, std::string> g_values;
 
 const std::vector<Option> kOptions = {
 #ifdef _WIN32  // Windows: Vulkan by default (most dependable there); OpenGL works too
-    {"renderer", "VC3_RENDERER", "Graphics", "Renderer",
+    {"renderer", "GSQUAD_RENDERER", "Graphics", "Renderer",
      "Vulkan (default on Windows) or OpenGL 4.5. Try the other one if a game scene looks wrong or stutters.",
      {{"opengl", "OpenGL"}, {"vulkan", "Vulkan"}}, "vulkan"},
 #else
-    {"renderer", "VC3_RENDERER", "Graphics", "Renderer",
+    {"renderer", "GSQUAD_RENDERER", "Graphics", "Renderer",
      "OpenGL works everywhere. Vulkan can be smoother; if it isn't available the game uses OpenGL.",
      {{"opengl", "OpenGL"}, {"vulkan", "Vulkan"}}, "opengl"},
 #endif
-    {"res_scale", "VC3_RES_SCALE", "Graphics", "Resolution",
+    {"res_scale", "GSQUAD_RES_SCALE", "Graphics", "Resolution",
      "Internal 3D resolution as a multiple of the original 640x480. Match display picks the "
      "multiple closest to your screen's height (3x for 1440p, 2x for 1080p and the Steam Deck).",
      {{"auto", "Match display"}, {"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"6", "6x"}, {"8", "8x"}},
      "auto"},
-    {"widescreen", "VC3_WIDESCREEN", "Graphics", "Aspect ratio",
+    {"widescreen", "GSQUAD_WIDESCREEN", "Graphics", "Aspect ratio",
      "Widescreen shows more of the 3D scene at the sides; aiming stays exact. Match display "
      "uses your screen's shape (16:9, 16:10 on the Steam Deck, ultrawide; 4:3 on 4:3 screens).",
      {{"auto", "Match display"}, {"0", "4:3 (original)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}}, "auto"},
-    {"movie_wide", "VC3_MOVIE_WIDE", "Graphics", "Videos in widescreen",
+    {"movie_wide", "GSQUAD_MOVIE_WIDE", "Graphics", "Videos in widescreen",
      "The attract mode video: kept 4:3 with black side bars, zoomed to fill the width with black bars at the top and "
      "bottom (a cinema look), or zoomed to fill the screen (a little of the top and bottom cut).",
      {{"black", "4:3"}, {"bars", "Black bars"}, {"zoom", "Zoom to fill"}}, "bars"},
-    {"wide_hud", "VC3_WIDE_HUD", "Graphics", "HUD in widescreen",
+    {"wide_hud", "GSQUAD_WIDE_HUD", "Graphics", "HUD in widescreen",
      "Move each player's life, ammo and weapon panels out to the screen edges in widescreen.",
      {{"1", "At the edges"}, {"0", "In the 4:3 area"}}, "1"},
-    // (Aiming covers the whole widescreen picture, side areas included. VC3_WIDE_AIM=0, testing: only the
+    // (Aiming covers the whole widescreen picture, side areas included. GSQUAD_WIDE_AIM=0, testing: only the
     // 4:3 area, as on the arcade -- io/jvs.cpp.)
-    {"anisotropic", "VC3_ANISOTROPIC", "Graphics", "Anisotropic filtering",
+    {"anisotropic", "GSQUAD_ANISOTROPIC", "Graphics", "Anisotropic filtering",
      "Sharper textures on surfaces seen at an angle (floors, roads, walls).",
      {{"1", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}, {"16", "16x"}}, "16"},
-    {"smaa", "VC3_SMAA", "Graphics", "Anti-aliasing (SMAA)",
+    {"smaa", "GSQUAD_SMAA", "Graphics", "Anti-aliasing (SMAA)",
      "Smooths jagged edges of the finished picture. Higher presets find more edges and cost a "
      "little more GPU time.",
      {{"off", "Off"}, {"low", "Low"}, {"medium", "Medium"}, {"high", "High"}, {"ultra", "Ultra"}}, "off"},
-    {"shader_cache", "VC3_SHADER_CACHE", "Graphics", "Shader cache",
+    {"shader_cache", "GSQUAD_SHADER_CACHE", "Graphics", "Shader cache",
      "On: shaders the game has used are kept on disk (about 50 MB in work/shadercache) and built at "
      "startup, so play is smooth. Off: nothing is kept; every shader is built the first time it is "
      "needed, which WILL CAUSE STUTTERING whenever a new effect or scene appears, every run. Off also "
@@ -58,80 +58,80 @@ const std::vector<Option> kOptions = {
      "its cache can be limited or cleared in AMD Software).",
      {{"1", "On"}, {"0", "Off (stutters)"}}, "1"},
     // Shaders are always precompiled at startup (every one the game used before) and new ones
-    // built in the background, for smooth play from the start. (VC3_SHADER_PRECOMPILE=0 and
-    // VC3_ASYNC_SHADERS=0 turn those off for testing.)
-    {"fullscreen", "VC3_FULLSCREEN", "Display", "Display mode",
+    // built in the background, for smooth play from the start. (GSQUAD_SHADER_PRECOMPILE=0 and
+    // GSQUAD_ASYNC_SHADERS=0 turn those off for testing.)
+    {"fullscreen", "GSQUAD_FULLSCREEN", "Display", "Display mode",
      "Fullscreen or in a window. F11 or Alt+Enter switches while playing.", {{"1", "Fullscreen"}, {"0", "Windowed"}}, "1"},
-    {"window_size", "VC3_WINDOW_SIZE", "Display", "Window size (windowed)",
+    {"window_size", "GSQUAD_WINDOW_SIZE", "Display", "Window size (windowed)",
      "Size of the game window when not fullscreen (it can also be resized by dragging). A size larger "
      "than the screen is scaled down to fit it.",
      {{"640x480", "640x480"}, {"960x720", "960x720"}, {"1280x960", "1280x960"}, {"1280x720", "1280x720"},
       {"1600x900", "1600x900"}, {"1920x1080", "1920x1080"}, {"2560x1440", "2560x1440"}, {"3840x2160", "3840x2160"}},
      "1280x720"},
-    {"gamma", "VC3_GAMMA", "Display", "Gamma",
+    {"gamma", "GSQUAD_GAMMA", "Display", "Gamma",
      "Brightens (above 1.0) or darkens (below) the mid-tones while black stays black and white stays white: the best "
      "first choice if the picture looks too dark.",
      {{"0.8", "0.8"}, {"0.9", "0.9"}, {"1", "1.0 (original)"}, {"1.1", "1.1"}, {"1.2", "1.2"}, {"1.3", "1.3"}, {"1.4", "1.4"},
       {"1.5", "1.5"}, {"1.6", "1.6"}}, "1"},
-    {"contrast", "VC3_CONTRAST", "Display", "Contrast",
+    {"contrast", "GSQUAD_CONTRAST", "Display", "Contrast",
      "The difference between dark and bright parts of the picture (about mid-grey).",
      {{"0.8", "80%"}, {"0.9", "90%"}, {"1", "100% (original)"}, {"1.1", "110%"}, {"1.2", "120%"}, {"1.3", "130%"}}, "1"},
-    {"brightness", "VC3_BRIGHTNESS", "Display", "Brightness",
+    {"brightness", "GSQUAD_BRIGHTNESS", "Display", "Brightness",
      "Raises (or lowers) the whole picture evenly; blacks turn grey when raised, so try Gamma first.",
      {{"-0.1", "-10"}, {"-0.05", "-5"}, {"0", "0 (original)"}, {"0.05", "+5"}, {"0.1", "+10"}, {"0.15", "+15"}, {"0.2", "+20"}},
      "0"},
-    {"vsync", "VC3_VSYNC", "Display", "Vertical sync",
+    {"vsync", "GSQUAD_VSYNC", "Display", "Vertical sync",
      "Wait for the display refresh (no tearing). Leave on unless you know you need it off.",
      {{"1", "On"}, {"0", "Off"}}, "1"},
-    {"crosshair", "VC3_CROSSHAIR", "Display", "Crosshair",
+    {"crosshair", "GSQUAD_CROSSHAIR", "Display", "Crosshair",
      "A crosshair at each player's aim point (colors below), shown while that player is "
      "in a game (from pressing start until game over; either side can play alone). One player only: e.g. "
      "a light gun player without one and a gamepad player with one.",
      {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"off", "Off"}}, "on"},
-    {"crosshair_style", "VC3_CROSSHAIR_STYLE", "Display", "Crosshair style",
+    {"crosshair_style", "GSQUAD_CROSSHAIR_STYLE", "Display", "Crosshair style",
      "Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.",
      {{"standard", "Standard"}, {"custom", "Custom"}}, "standard"},
-    {"crosshair_color_p1", "VC3_CROSSHAIR_COLOR_P1", "Display", "P1 crosshair color",
+    {"crosshair_color_p1", "GSQUAD_CROSSHAIR_COLOR_P1", "Display", "P1 crosshair color",
      "Player 1's crosshair. A custom crosshair image is shown in its own colors.",
      {{"ff2828", "Red"}, {"288cff", "Blue"}, {"28dc3c", "Green"}, {"ffdc28", "Yellow"}, {"ff8c1e", "Orange"}, {"b450ff", "Purple"}, {"ff64c8", "Pink"}, {"28e6e6", "Cyan"}, {"ffffff", "White"}}, "ff2828"},
-    {"crosshair_color_p2", "VC3_CROSSHAIR_COLOR_P2", "Display", "P2 crosshair color",
+    {"crosshair_color_p2", "GSQUAD_CROSSHAIR_COLOR_P2", "Display", "P2 crosshair color",
      "Player 2's crosshair. A custom crosshair image is shown in its own colors.",
      {{"ff2828", "Red"}, {"288cff", "Blue"}, {"28dc3c", "Green"}, {"ffdc28", "Yellow"}, {"ff8c1e", "Orange"}, {"b450ff", "Purple"}, {"ff64c8", "Pink"}, {"28e6e6", "Cyan"}, {"ffffff", "White"}}, "288cff"},
-    {"crosshair_size", "VC3_CROSSHAIR_SIZE", "Display", "Crosshair size",
+    {"crosshair_size", "GSQUAD_CROSSHAIR_SIZE", "Display", "Crosshair size",
      "Relative to the window's height (the screen's when fullscreen); 100% is 5% of it across.",
      {{"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}, {"1.25", "125%"}, {"1.5", "150%"}, {"2", "200%"}, {"2.5", "250%"},
       {"3", "300%"}}, "1"},
     // Custom crosshair images (file paths; empty: the built-in crosshair). Edited by their own launcher rows.
-    {"crosshair_image_p1", "VC3_CROSSHAIR_IMAGE_P1", "Display", "", "", {}, ""},
-    {"crosshair_image_p2", "VC3_CROSSHAIR_IMAGE_P2", "Display", "", "", {}, ""},
-    {"sinden_border", "VC3_SINDEN_BORDER", "Display", "Sinden lightgun border",
+    {"crosshair_image_p1", "GSQUAD_CROSSHAIR_IMAGE_P1", "Display", "", "", {}, ""},
+    {"crosshair_image_p2", "GSQUAD_CROSSHAIR_IMAGE_P2", "Display", "", "", {}, ""},
+    {"sinden_border", "GSQUAD_SINDEN_BORDER", "Display", "Sinden lightgun border",
      "A white border at the screen's edges for Sinden lightguns (their camera finds the screen by it), "
      "as thick as this share of the screen height: thicker tracks more reliably, thinner hides less "
      "of the picture. Play fullscreen and aim with the system mouse.",
      {{"0", "Off"}, {"1", "1%"}, {"1.5", "1.5%"}, {"2", "2%"}, {"3", "3%"}, {"4", "4%"}, {"5", "5%"}, {"7", "7%"}},
      "0"},
-    {"audio", "VC3_AUDIO", "Sound", "Sound", "", {{"1", "On"}, {"0", "Off"}}, "1"},
-    {"volume", "VC3_VOLUME", "Sound", "Master volume", "Loudness of everything the game plays.",
+    {"audio", "GSQUAD_AUDIO", "Sound", "Sound", "", {{"1", "On"}, {"0", "Off"}}, "1"},
+    {"volume", "GSQUAD_VOLUME", "Sound", "Master volume", "Loudness of everything the game plays.",
      {{"1", "100%"}, {"0.9", "90%"}, {"0.8", "80%"}, {"0.7", "70%"}, {"0.6", "60%"}, {"0.5", "50%"},
       {"0.4", "40%"}, {"0.3", "30%"}, {"0.2", "20%"}, {"0.1", "10%"}},
      "1"},
-    {"music_volume", "VC3_MUSIC_VOLUME", "Sound", "Music volume",
+    {"music_volume", "GSQUAD_MUSIC_VOLUME", "Sound", "Music volume",
      "Loudness of the music (and the sound of the movies), relative to the master volume.",
      {{"1", "100%"}, {"0.9", "90%"}, {"0.8", "80%"}, {"0.7", "70%"}, {"0.6", "60%"}, {"0.5", "50%"},
       {"0.4", "40%"}, {"0.3", "30%"}, {"0.2", "20%"}, {"0.1", "10%"}, {"0", "Off"}},
      "1"},
-    {"sfx_volume", "VC3_SFX_VOLUME", "Sound", "Sound effects volume",
+    {"sfx_volume", "GSQUAD_SFX_VOLUME", "Sound", "Sound effects volume",
      "Loudness of the sound effects and voices, relative to the master volume.",
      {{"1", "100%"}, {"0.9", "90%"}, {"0.8", "80%"}, {"0.7", "70%"}, {"0.6", "60%"}, {"0.5", "50%"},
       {"0.4", "40%"}, {"0.3", "30%"}, {"0.2", "20%"}, {"0.1", "10%"}, {"0", "Off"}},
      "1"},
-    {"check_updates", "VC3_CHECK_UPDATES", "Updates", "Check for updates",
+    {"check_updates", "GSQUAD_CHECK_UPDATES", "Updates", "Check for updates",
      "When the program starts, look on GitHub for a newer version. If there is one, its changes are shown "
      "and you choose whether to update (only the program is replaced: the installed game, settings and "
      "saves stay as they are).",
      {{"1", "On"}, {"0", "Off"}}, "0"},  // (off until Ghost Squad has releases)
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
-    {"freeplay", "VC3_FREEPLAY", "Game", "Free play",
+    {"freeplay", "GSQUAD_FREEPLAY", "Game", "Free play",
      "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
     // Difficulty presets: each sets the two settings below it (kPresets); those show only for Custom.
     {"difficulty_preset", nullptr, "Game", "Difficulty",
@@ -145,36 +145,36 @@ const std::vector<Option> kOptions = {
      "Custom: shows those two settings, to set each yourself (from the test menu's DIFFICULTY and LIFE).",
      {{"very_easy", "Very easy"}, {"easy", "Easy"}, {"normal", "Normal"}, {"hard", "Hard"}, {"very_hard", "Very hard"},
       {"impossible", "Impossible"}, {"custom", "Custom"}}, "normal"},
-    {"difficulty", "VC3_DIFFICULTY", "Game", "Enemies",
+    {"difficulty", "GSQUAD_DIFFICULTY", "Game", "Enemies",
      "How tough the enemies are.\nTest menu: GAME ASSIGNMENTS > DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"0", "Easy"}, {"1", "Normal (factory)"}, {"2", "Hard"}}, "menu"},
-    {"life", "VC3_LIFE", "Game", "Life",
+    {"life", "GSQUAD_LIFE", "Game", "Life",
      "The life gauge you start with.\nTest menu: GAME ASSIGNMENTS > LIFE.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4 (factory)"}, {"5", "5"}, {"6", "6"}, {"7", "7"}, {"8", "8"}, {"9", "9"}}, "menu"},
-    {"advertise_sound", "VC3_ADVERTISE_SOUND", "Game", "Attract mode sound",
+    {"advertise_sound", "GSQUAD_ADVERTISE_SOUND", "Game", "Attract mode sound",
      "Sound during the attract demo.\nTest menu: GAME ASSIGNMENTS > ADVERTISE SOUND.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "On (factory)"}, {"0", "Off"}}, "menu"},
-    {"region", "VC3_REGION", "Game", "Language",
+    {"region", "GSQUAD_REGION", "Game", "Language",
      "The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
-    {"ic_cards", "VC3_IC_CARDS", "Game", "IC cards",
+    {"ic_cards", "GSQUAD_IC_CARDS", "Game", "IC cards",
      "The cabinet's card readers: a card keeps a player's name, rank and progress from game to game. Choose each "
      "player's card below; \"New card\" makes one the next time that player starts.",
      {{"0", "Off"}, {"1", "On"}}, "0"},
     // Each player's card (io/cards.h): "" none, "new" a new card, else a card's file name in the cards folder. Edited by
     // the launcher's own rows under IC cards.
-    {"card_p1", "VC3_CARD_P1", "Game", "", "", {}, ""},
-    {"card_p2", "VC3_CARD_P2", "Game", "", "", {}, ""},
-    {"cheat_ammo", "VC3_CHEAT_AMMO", "Cheats", "Infinite ammo",
+    {"card_p1", "GSQUAD_CARD_P1", "Game", "", "", {}, ""},
+    {"card_p2", "GSQUAD_CARD_P2", "Game", "", "", {}, ""},
+    {"cheat_ammo", "GSQUAD_CHEAT_AMMO", "Cheats", "Infinite ammo",
      "The magazine never runs out (no reloading needed).", {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"cheat_lives", "VC3_CHEAT_LIVES", "Cheats", "Infinite life",
+    {"cheat_lives", "GSQUAD_CHEAT_LIVES", "Cheats", "Infinite life",
      "Getting hit doesn't cost any life.", {{"0", "Off"}, {"1", "On"}}, "0"},
-    {"cheat_turbo", "VC3_CHEAT_TURBO", "Cheats", "Turbo fire",
+    {"cheat_turbo", "GSQUAD_CHEAT_TURBO", "Cheats", "Turbo fire",
      "Rapid fire with the weapons that fire once (or one burst) per pull: handguns, shotguns, burst rifles; the "
      "automatic weapons fire as usual. Hold the trigger: holding the trigger keeps firing. Turbo button: the trigger "
      "works as usual, and holding each player's Turbo button (Controls page) keeps firing.",
      {{"0", "Off"}, {"1", "Hold the trigger"}, {"2", "Turbo button"}}, "0"},
-    {"cheat_fast_forward", "VC3_CHEAT_FAST_FORWARD", "Cheats", "Fast-forward",
+    {"cheat_fast_forward", "GSQUAD_CHEAT_FAST_FORWARD", "Cheats", "Fast-forward",
      "While its key (Tab unless changed, next to this) is held, the game runs this many times as fast -- to "
      "get through a section quickly. Sound and music don't keep up while it's held.",
      {{"0", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}}, "0"},
@@ -189,7 +189,7 @@ const std::vector<Option> kOptions = {
      {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}, {"1.25", "125%"}, {"1.5", "150%"}, {"2", "200%"},
       {"3", "300%"}, {"4", "400%"}}, "1"},
 // Per player, gyro aiming (shown with the stick settings while aiming with a gamepad stick, relative mode).
-#define VC3_GYRO_OPTIONS(P)                                                                                              \
+#define GSQUAD_GYRO_OPTIONS(P)                                                                                              \
     {P "_gyro", nullptr, "Controls", "Gyro aim",                                                                       \
      "Turning and tilting the gamepad moves the crosshair, like a mouse; the stick still works too. For gamepads "    \
      "with a gyro: DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Deck.",                               \
@@ -198,7 +198,7 @@ const std::vector<Option> kOptions = {
      "How far the crosshair moves for a turn of the gamepad. 100%: a turn of about 30 degrees crosses the screen.",   \
      {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}, {"1.25", "125%"}, {"1.5", "150%"}, {"2", "200%"}, \
       {"3", "300%"}, {"4", "400%"}}, "1"},
-#define VC3_PAD_OPTIONS(P)                                                                                               \
+#define GSQUAD_PAD_OPTIONS(P)                                                                                               \
     {P "_pad_mode", nullptr, "Controls", "Stick mode",                                                                 \
      "Relative: tilting the stick moves the crosshair.\nAbsolute: the stick's position is the crosshair's position "  \
      "(centre = screen centre, full tilt = screen edge). Light gun: for light guns and gun adapters that act as a "    \
@@ -217,62 +217,62 @@ const std::vector<Option> kOptions = {
      "Linear: speed follows the tilt evenly. Precise: small tilts move the crosshair slower, for fine "              \
      "aiming, while full tilt is as fast as before.",                                                                  \
      {{"linear", "Linear"}, {"precise", "Precise"}}, "linear"},
-    VC3_GYRO_OPTIONS("p1")
-    VC3_GYRO_OPTIONS("p2")
-#undef VC3_GYRO_OPTIONS
-    VC3_PAD_OPTIONS("p1")
-    VC3_PAD_OPTIONS("p2")
-#undef VC3_PAD_OPTIONS
+    GSQUAD_GYRO_OPTIONS("p1")
+    GSQUAD_GYRO_OPTIONS("p2")
+#undef GSQUAD_GYRO_OPTIONS
+    GSQUAD_PAD_OPTIONS("p1")
+    GSQUAD_PAD_OPTIONS("p2")
+#undef GSQUAD_PAD_OPTIONS
     // Per player, shown while aiming with a mouse (the system mouse or a separate one).
-#define VC3_MOUSE_OPTION(P)                                                                                              \
+#define GSQUAD_MOUSE_OPTION(P)                                                                                              \
     {P "_mouse_sensitivity", nullptr, "Controls", "Mouse sensitivity",                                                  \
      "How fast the mouse moves the crosshair. System mouse at 100%: the crosshair follows the cursor, as "             \
      "before; other values read the mouse's movement directly. Light guns and Wiimotes point directly and "           \
      "aren't affected.",                                                                                                \
      {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}, {"1.25", "125%"}, {"1.5", "150%"}, {"2", "200%"}, \
       {"3", "300%"}, {"4", "400%"}}, "1"},
-    VC3_MOUSE_OPTION("p1")
-    VC3_MOUSE_OPTION("p2")
-#undef VC3_MOUSE_OPTION
+    GSQUAD_MOUSE_OPTION("p1")
+    GSQUAD_MOUSE_OPTION("p2")
+#undef GSQUAD_MOUSE_OPTION
     // Per player, the player's gamepad (shown in the player's block whatever they aim with). Until v0.1.27 one setting
     // each for both players ("rumble", "adaptive_triggers": load() carries a value set then over to both).
-#define VC3_FEEL_OPTIONS(P)                                                                                              \
+#define GSQUAD_FEEL_OPTIONS(P)                                                                                              \
     {P "_rumble", nullptr, "Controls", "Rumble",                                                                       \
      "Gamepad rumble: a short pulse at each shot and a stronger one when you're hit.", {{"0", "Off"}, {"1", "On"}}, "0"}, \
     {P "_adaptive_triggers", nullptr, "Controls", "Adaptive triggers",                                                 \
      "On a DualSense gamepad, the fire and reload triggers resist like the weapon in hand: each gun feels different.", \
      {{"0", "Off"}, {"1", "On"}}, "0"},
-    VC3_FEEL_OPTIONS("p1")
-    VC3_FEEL_OPTIONS("p2")
-#undef VC3_FEEL_OPTIONS
+    GSQUAD_FEEL_OPTIONS("p1")
+    GSQUAD_FEEL_OPTIONS("p2")
+#undef GSQUAD_FEEL_OPTIONS
     {"pad_join", nullptr, "Controls", "Press Start to join",
      "A gamepad no player has joins as player 2 when its Start is pressed -- while player 2 aims with a gamepad "
      "stick but has no gamepad of their own (none in their slot, or player 1's). Player 2's own aim and button "
      "settings are used. Not in netplay.",
      {{"1", "On"}, {"0", "Off"}}, "1"},
-    {"offscreen_reload", "VC3_OFFSCREEN_RELOAD", "Controls", "Off-screen reload",
+    {"offscreen_reload", "GSQUAD_OFFSCREEN_RELOAD", "Controls", "Off-screen reload",
      "Pulling the trigger with the aim off the screen (at its edge or past it) reloads, as on the arcade cabinet; "
      "the reload button still works too. For light guns, and for any other way of aiming.",
      {{"0", "Off"}, {"1", "On"}}, "1"},
-    {"calibration", "VC3_CALIBRATION", "Controls", "Aim calibration at game start",
+    {"calibration", "GSQUAD_CALIBRATION", "Controls", "Aim calibration at game start",
      "Shows the game's aim calibration screen when a game starts: shoot the middle of the target (Start skips it). "
      "The result is saved and kept for later games; Reset P1 aim / Reset P2 aim go back to default aim. "
      "Generally not needed: aiming devices are calibrated by their own software and drivers."
      "\nTest menu: GAME ASSIGNMENTS > CALIBRATION.",
      {{"0", "No"}, {"1", "Yes"}}, "0"},
-    {"outputs", "VC3_OUTPUTS", "Controls", "Recoil / lamp outputs",
+    {"outputs", "GSQUAD_OUTPUTS", "Controls", "Recoil / lamp outputs",
      "Sends the game's outputs the way MAME does, for MAMEHooker, QMamehook and similar tools (gun "
      "recoil, rumble, lamps): P1/P2_CtmRecoil at each shot, _Ammo, _Clip, _Life, _Damaged when hit, "
      "_LmpStart, under the game name \"ghostsqu\". Windows: MAME's window messages; all systems: TCP "
      "port 8000, reachable from this PC only.",
      {{"1", "On"}, {"0", "Off"}}, "1"},
-    {"recoil_ms", "VC3_RECOIL_MS", "Controls", "Recoil pulse length",
+    {"recoil_ms", "GSQUAD_RECOIL_MS", "Controls", "Recoil pulse length",
      "How long P1/P2_CtmRecoil stays on at each shot (the outputs above). Longer suits rumble motors or a weak "
      "solenoid; shorter, a strong solenoid. With a machine gun a new shot can come sooner: each shot still gets "
      "its own pulse. (Steps of a game frame, 1/60 s.)",
      {{"17", "17 ms (1 frame)"}, {"33", "33 ms"}, {"50", "50 ms (default)"}, {"67", "67 ms"}, {"83", "83 ms"},
       {"100", "100 ms"}, {"150", "150 ms"}, {"200", "200 ms"}}, "50"},
-    {"damage_ms", "VC3_DAMAGE_MS", "Controls", "Damage pulse length",
+    {"damage_ms", "GSQUAD_DAMAGE_MS", "Controls", "Damage pulse length",
      "How long P1/P2_Damaged stays on when you're hit (the outputs above): for rumble, lights or effects "
      "that need a longer or shorter signal.",
      {{"100", "100 ms"}, {"167", "167 ms"}, {"250", "250 ms (default)"}, {"500", "500 ms"}, {"750", "750 ms"},
@@ -564,7 +564,7 @@ void apply() {
         if (o.env && !overridden(o.key)) platform::set_env(o.env, get(o.key).c_str());
     // Shader cache off: ask the drivers not to keep one either (read when the GPU device is
     // created). Values the user set themselves are left alone.
-    if (const char* sc = std::getenv("VC3_SHADER_CACHE"); sc && !std::strcmp(sc, "0"))
+    if (const char* sc = std::getenv("GSQUAD_SHADER_CACHE"); sc && !std::strcmp(sc, "0"))
     {
         static const char* const kDriver[][2] = {{"MESA_SHADER_CACHE_DISABLE", "true"}, {"__GL_SHADER_DISK_CACHE", "0"}};
         for (const auto& kv : kDriver)

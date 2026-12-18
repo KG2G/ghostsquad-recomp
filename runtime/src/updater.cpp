@@ -36,14 +36,14 @@ extern char** environ;
 namespace vc3::updater {
 
 std::string current_version() {
-    if (const char* f = std::getenv("VC3_FAKE_VERSION"); f && *f) return f;  // (testing)
-    return VC3_VERSION;
+    if (const char* f = std::getenv("GSQUAD_FAKE_VERSION"); f && *f) return f;  // (testing)
+    return GSQUAD_VERSION;
 }
 
 namespace {
 namespace fs = std::filesystem;
 constexpr const char* kRepo = "KG2G/ghostsquad-recomp";  // (no releases yet: the check finds none)
-const std::string kUserAgent = std::string("ghostsquad-recomp/") + VC3_VERSION;
+const std::string kUserAgent = std::string("ghostsquad-recomp/") + GSQUAD_VERSION;
 
 // ---------------------------------------------------------------- a small JSON reader
 struct Json {

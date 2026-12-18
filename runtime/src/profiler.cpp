@@ -1,4 +1,4 @@
-// Sampling profiler (VC3_PROFILE=from:to, in vblanks; "1" = whole run; "stop:N" = the N vblanks after VC3_FAST_STOP_FRAME).
+// Sampling profiler (GSQUAD_PROFILE=from:to, in vblanks; "1" = whole run; "stop:N" = the N vblanks after GSQUAD_FAST_STOP_FRAME).
 //
 // ITIMER_PROF fires SIGPROF every 1 ms of process CPU time, on whichever thread is
 // running; the handler records the interrupted instruction pointer (and the
@@ -38,7 +38,7 @@ std::atomic<size_t> g_head{0};
 std::atomic<bool> g_on{false};
 uintptr_t g_base = 0;  // load address of the executable
 long g_from = -1, g_to = -1;
-long g_after_stop = 0;  // "stop:N": the N vblanks after VC3_FAST_STOP_FRAME's stop
+long g_after_stop = 0;  // "stop:N": the N vblanks after GSQUAD_FAST_STOP_FRAME's stop
 
 void on_sigprof(int, siginfo_t*, void* uc) {
     if (!g_on.load(std::memory_order_relaxed)) return;
@@ -47,7 +47,7 @@ void on_sigprof(int, siginfo_t*, void* uc) {
     if (i < kRing) g_pc[i] = uintptr_t(ctx->uc_mcontext.gregs[REG_RIP]);
 }
 
-// VC3_PROFILE_THREAD=gpu,guest1 (names: gpu, guestN = Nth guest thread; guest1 = the game loop): those threads sampled every ms of wall time with a short stack (blocked time counts too).
+// GSQUAD_PROFILE_THREAD=gpu,guest1 (names: gpu, guestN = Nth guest thread; guest1 = the game loop): those threads sampled every ms of wall time with a short stack (blocked time counts too).
 constexpr size_t kGpuRing = 1 << 20, kDepth = 12;
 uintptr_t g_gst[kGpuRing][kDepth];
 std::atomic<size_t> g_ghead{0};
@@ -89,7 +89,7 @@ uintptr_t exe_base() {
 }  // namespace
 
 void init() {
-    const char* spec = std::getenv("VC3_PROFILE");
+    const char* spec = std::getenv("GSQUAD_PROFILE");
     if (!spec) return;
     if (!std::strncmp(spec, "stop:", 5)) {
         g_after_stop = std::atol(spec + 5);
@@ -132,7 +132,7 @@ void dump() {
 }
 
 void thread_start(const char* name) {
-    const char* want = std::getenv("VC3_PROFILE_THREAD");
+    const char* want = std::getenv("GSQUAD_PROFILE_THREAD");
     if (g_from < 0 || !want || !std::strstr(want, name)) return;
     void* warm[4];
     backtrace(warm, 4);  // (loads the unwinder outside the signal handler)

@@ -100,7 +100,7 @@ const BgraCheck& bgra_check() {
             r.up = up_swapped;
             r.read = read_swapped;
         }
-        if (const char* e = std::getenv("VC3_GL_BGRA_SWAP")) {  // (testing: the conversion path on any driver)
+        if (const char* e = std::getenv("GSQUAD_GL_BGRA_SWAP")) {  // (testing: the conversion path on any driver)
             if (std::strstr(e, "up")) r.up = true;
             if (std::strstr(e, "read")) r.read = true;
         }
@@ -230,7 +230,7 @@ struct SrcKey {
 };
 struct SrcKeyHash { size_t operator()(const SrcKey& k) const { return size_t(k.a); } };
 std::unordered_map<SrcKey, GLuint, SrcKeyHash> g_src_programs;
-std::string g_cache_dir;  // empty: binaries unsupported or disabled (VC3_SHADER_CACHE=0)
+std::string g_cache_dir;  // empty: binaries unsupported or disabled (GSQUAD_SHADER_CACHE=0)
 std::unordered_set<SrcKey, SrcKeyHash> g_have_source;
 
 SrcKey src_key(const std::string& vs, const std::string& fs) {
@@ -304,7 +304,7 @@ void save_binary(GLuint prog, const SrcKey& k) {
     shader_store::write_file(cache_path(k), &format, sizeof format, data.data(), data.size());
 }
 
-// Background compilation (VC3_ASYNC_SHADERS, default on where the driver compiles in
+// Background compilation (GSQUAD_ASYNC_SHADERS, default on where the driver compiles in
 // parallel: GL_KHR/ARB_parallel_shader_compile): a program seen for the first time is
 // compiled by the driver's threads while the game keeps running; a draw that needs it
 // waits for it (ShaderWait, device.h).
@@ -404,8 +404,8 @@ std::string gl_vertex_source(const std::string& vs_in) {
 void warm_from_sources() {
     pause::hold(true);  // the game stands still meanwhile (see pause.h)
     struct Release { ~Release() { pause::hold(false); } } release;
-    // VC3_TEST_HOLD=S (testing): the hold lasts at least S seconds, as a long first-launch shader build does.
-    if (const char* th = std::getenv("VC3_TEST_HOLD"); th && std::atof(th) > 0) {
+    // GSQUAD_TEST_HOLD=S (testing): the hold lasts at least S seconds, as a long first-launch shader build does.
+    if (const char* th = std::getenv("GSQUAD_TEST_HOLD"); th && std::atof(th) > 0) {
         std::fprintf(stderr, "[gl] test: holding the game for %.1f s\n", std::atof(th));
         std::this_thread::sleep_for(std::chrono::milliseconds(long(std::atof(th) * 1000)));
     }
@@ -467,13 +467,13 @@ void warm_from_sources() {
 
 // At startup: pick the cache directory for this driver and load every program in it.
 void init_program_cache() {
-    // VC3_TEST_STARTUP_STALL_MS=N (testing): stall here like the NVIDIA Windows driver does for ~9 s on the
+    // GSQUAD_TEST_STARTUP_STALL_MS=N (testing): stall here like the NVIDIA Windows driver does for ~9 s on the
     // first start of a new program file (it re-checks every program binary) -- with the game already running.
-    if (const char* st = std::getenv("VC3_TEST_STARTUP_STALL_MS"))
+    if (const char* st = std::getenv("GSQUAD_TEST_STARTUP_STALL_MS"))
         std::this_thread::sleep_for(std::chrono::milliseconds(std::atoi(st)));
     GLint formats = 0;
     glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &formats);
-    const char* env = std::getenv("VC3_SHADER_CACHE");
+    const char* env = std::getenv("GSQUAD_SHADER_CACHE");
     if (formats > 0 && !(env && !std::strcmp(env, "0"))) {
         std::string id = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
         id += '|';
@@ -506,9 +506,9 @@ void init_program_cache() {
     }
     if (!shader_store::disk())
         std::fprintf(stderr, "[gl] shader cache off: shaders build when first used (expect stutter)\n");
-    // VC3_SHADER_PRECOMPILE=0: don't compile stored programs that lack a binary at startup
+    // GSQUAD_SHADER_PRECOMPILE=0: don't compile stored programs that lack a binary at startup
     // (they compile when first drawn instead).
-    const char* pc = std::getenv("VC3_SHADER_PRECOMPILE");
+    const char* pc = std::getenv("GSQUAD_SHADER_PRECOMPILE");
     if (pc && !std::strcmp(pc, "0")) shader_store::for_each([](const std::string&, const std::string&) {});
     else warm_from_sources();
 }
@@ -545,7 +545,7 @@ GLint gl_wrap(u8 w) {
 }
 
 class GlDevice final : public Device {
-    float max_aniso_ = 1.0f;  // VC3_ANISOTROPIC (1 when the driver can't)
+    float max_aniso_ = 1.0f;  // GSQUAD_ANISOTROPIC (1 when the driver can't)
 
 public:
     GlDevice() {
@@ -556,7 +556,7 @@ public:
             max_aniso_ = std::clamp(anisotropy_setting(), 1.0f, std::max(1.0f, lim));
         }
         std::fprintf(stderr, "[gl] anisotropic filtering %.0fx (GL %d)\n", double(max_aniso_), epoxy_gl_version());
-        g_s3tc_ = epoxy_has_gl_extension("GL_EXT_texture_compression_s3tc") && !std::getenv("VC3_NO_S3TC");
+        g_s3tc_ = epoxy_has_gl_extension("GL_EXT_texture_compression_s3tc") && !std::getenv("GSQUAD_NO_S3TC");
         std::fprintf(stderr, "[gl] renderer: %s (%s)\n", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
                      reinterpret_cast<const char*>(glGetString(GL_VERSION)));
         // Lower-left origin maps NDC y = -1 to framebuffer row 0 = guest memory row 0 (the
@@ -564,14 +564,14 @@ public:
         glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
         glEnable(GL_PROGRAM_POINT_SIZE);
         glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
-        depth_clamp_ = !std::getenv("VC3_NO_DEPTH_CLAMP");  // (core since GL 3.2)
+        depth_clamp_ = !std::getenv("GSQUAD_NO_DEPTH_CLAMP");  // (core since GL 3.2)
         if (depth_clamp_) glEnable(GL_DEPTH_CLAMP);
         shader_store::set_linear_z(depth_clamp_);
         glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &ubo_align_);
         ubo_align_ = std::max(ubo_align_, 16);
         init_program_cache();
         {
-            const char* a = std::getenv("VC3_ASYNC_SHADERS");
+            const char* a = std::getenv("GSQUAD_ASYNC_SHADERS");
             const bool par = epoxy_has_gl_extension("GL_KHR_parallel_shader_compile") ||
                              epoxy_has_gl_extension("GL_ARB_parallel_shader_compile");
             g_async = par && !(a && !std::strcmp(a, "0"));
@@ -583,13 +583,13 @@ public:
         }
         gl::bgra_read_swapped();  // the BGRA self-test runs now (logged)
         glCreateVertexArrays(1, &vao_);
-        // VC3_GL_UPLOAD=map / copy: that upload method from the start, no measuring (default: map, measured).
-        if (const char* u = std::getenv("VC3_GL_UPLOAD")) {
+        // GSQUAD_GL_UPLOAD=map / copy: that upload method from the start, no measuring (default: map, measured).
+        if (const char* u = std::getenv("GSQUAD_GL_UPLOAD")) {
             if (!std::strcmp(u, "copy")) upload_choice_ = 2;
             else if (!std::strcmp(u, "map")) upload_choice_ = 1;
         }
         make_ring(upload_choice_ == 2);
-        if (upload_choice_) std::fprintf(stderr, "[gl] streamed data: %s (VC3_GL_UPLOAD)\n", copy_ ? "copied in" : "written into mapped memory");
+        if (upload_choice_) std::fprintf(stderr, "[gl] streamed data: %s (GSQUAD_GL_UPLOAD)\n", copy_ ? "copied in" : "written into mapped memory");
     }
 
     // The streaming ring. Mapped (default): the backend writes straight into GPU-visible memory. Copy: it
@@ -670,7 +670,7 @@ public:
         if (!copy_) {
             map_mbps_ = mbps;
             static const double limit = [] {
-                const char* e = std::getenv("VC3_GL_UPLOAD_MBPS");
+                const char* e = std::getenv("GSQUAD_GL_UPLOAD_MBPS");
                 return e ? std::atof(e) : 300.0;
             }();
             if (mbps >= limit) {
@@ -799,8 +799,8 @@ public:
             // The pixels copied once, in order, into ordinary (cached) memory, and the buffer unmapped at once: the
             // caller reads them in the game's swizzled order, and AMD's legacy Windows driver maps read-back buffers
             // into memory that is very slow to read that way -- converting one 640x480 picture took ~15 ms a frame
-            // there (~0.3 ms elsewhere; the game ran at ~50 fps, issue #20). VC3_GL_READ_MAPPED=1: the old way.
-            static const bool mapped = std::getenv("VC3_GL_READ_MAPPED") != nullptr && !gl::bgra_read_swapped();
+            // there (~0.3 ms elsewhere; the game ran at ~50 fps, issue #20). GSQUAD_GL_READ_MAPPED=1: the old way.
+            static const bool mapped = std::getenv("GSQUAD_GL_READ_MAPPED") != nullptr && !gl::bgra_read_swapped();
             void* m = glMapNamedBufferRange(r.pbo, 0, GLsizeiptr(r.size), GL_MAP_READ_BIT);
             if (!m) return nullptr;
             if (mapped) {
@@ -929,10 +929,10 @@ public:
             r.key.prog = 0;
             shader_store::record_recipe(&r, sizeof r);
         }
-        // VC3_GL_STATE_CACHE=0 (testing / a driver that misbehaves): every state call made again each draw.
-        static const bool no_cache = std::getenv("VC3_GL_STATE_CACHE") && !std::strcmp(std::getenv("VC3_GL_STATE_CACHE"), "0");
-        // VC3_GL_SAMPLERS=0: filtering and wrapping written into each texture per draw (the old way).
-        static const bool no_samplers = std::getenv("VC3_GL_SAMPLERS") && !std::strcmp(std::getenv("VC3_GL_SAMPLERS"), "0");
+        // GSQUAD_GL_STATE_CACHE=0 (testing / a driver that misbehaves): every state call made again each draw.
+        static const bool no_cache = std::getenv("GSQUAD_GL_STATE_CACHE") && !std::strcmp(std::getenv("GSQUAD_GL_STATE_CACHE"), "0");
+        // GSQUAD_GL_SAMPLERS=0: filtering and wrapping written into each texture per draw (the old way).
+        static const bool no_samplers = std::getenv("GSQUAD_GL_SAMPLERS") && !std::strcmp(std::getenv("GSQUAD_GL_SAMPLERS"), "0");
         if (no_cache) {
             c_ = StateCache{};
         }
@@ -1339,7 +1339,7 @@ private:
         glSamplerParameteri(smp, GL_TEXTURE_WRAP_S, gl_wrap(sd.wrap_u));
         glSamplerParameteri(smp, GL_TEXTURE_WRAP_T, gl_wrap(sd.wrap_v));
         glSamplerParameterfv(smp, GL_TEXTURE_BORDER_COLOR, sd.border);
-        // Anisotropic filtering (VC3_ANISOTROPIC) for linearly filtered textures. The game
+        // Anisotropic filtering (GSQUAD_ANISOTROPIC) for linearly filtered textures. The game
         // rarely uses mipmaps; on level 0 alone it still samples along the direction a
         // surface recedes (less shimmer on floors and walls seen at an angle).
         glSamplerParameterf(smp, GL_TEXTURE_MAX_ANISOTROPY, sd.min == kLinear ? max_aniso_ : 1.0f);
@@ -1350,9 +1350,9 @@ private:
     // The streaming memory (vertices, indices, uniforms of every draw: 1-3 MB a frame) in system memory
     // (GL_CLIENT_STORAGE_BIT): without the hint, AMD's older Windows driver seemed to place it where each CPU
     // write is slow (the GPU thread's own work took 14-19 ms a frame on an older Radeon against ~3.5 ms
-    // elsewhere). VC3_GL_CLIENT_STORAGE=0: the old placement.
+    // elsewhere). GSQUAD_GL_CLIENT_STORAGE=0: the old placement.
     static GLbitfield client_storage() {
-        static const bool off = std::getenv("VC3_GL_CLIENT_STORAGE") && !std::strcmp(std::getenv("VC3_GL_CLIENT_STORAGE"), "0");
+        static const bool off = std::getenv("GSQUAD_GL_CLIENT_STORAGE") && !std::strcmp(std::getenv("GSQUAD_GL_CLIENT_STORAGE"), "0");
         return off ? 0 : GL_CLIENT_STORAGE_BIT;
     }
 
@@ -1418,7 +1418,7 @@ Timer::~Timer() {
 
 bool disk() {
     static const bool on = [] {
-        const char* e = std::getenv("VC3_SHADER_CACHE");
+        const char* e = std::getenv("GSQUAD_SHADER_CACHE");
         return !(e && !std::strcmp(e, "0"));
     }();
     return on;
@@ -1690,7 +1690,7 @@ bool create_context() {
 }  // namespace gl
 
 float anisotropy_setting() {
-    const char* e = std::getenv("VC3_ANISOTROPIC");
+    const char* e = std::getenv("GSQUAD_ANISOTROPIC");
     const float v = e ? float(std::atof(e)) : 1.0f;
     return std::clamp(v, 1.0f, 16.0f);
 }

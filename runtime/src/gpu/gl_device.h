@@ -20,7 +20,7 @@ bool shared();
 bool create_context();
 // BGRA pixel transfers (issue #29: on AMD's legacy Windows driver red and blue came out swapped). The first call
 // (needs a current context) uploads and reads back a few known pixels, BGRA against RGBA; where the driver gets
-// BGRA wrong, these convert on the CPU and use RGBA instead. VC3_GL_BGRA_SWAP=up,read forces it (testing).
+// BGRA wrong, these convert on the CPU and use RGBA instead. GSQUAD_GL_BGRA_SWAP=up,read forces it (testing).
 // Upload BGRA8 pixels (rows of exactly w) into an RGBA8 texture; depth > 0: a 3D/cube/array sub-image at z.
 void tex_sub_image_bgra(unsigned tex, int level, int x, int y, int z, int w, int h, int depth, const void* px);
 // Read level 0 as BGRA8 into dst, or into the bound pixel-pack buffer at offset 0 when dst is null.
@@ -34,7 +34,7 @@ void swap_rb(void* px, size_t bytes);
 // front instead of hitching through each scene once.
 namespace shader_store {
 extern std::atomic<int> warm_done, warm_total;  // startup compilation progress
-extern std::atomic<uint64_t> compile_ns, compile_n;  // compile time and count (VC3_TRACE_HITCH)
+extern std::atomic<uint64_t> compile_ns, compile_n;  // compile time and count (GSQUAD_TRACE_HITCH)
 struct Timer {  // adds its lifetime to compile_ns
     std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
     ~Timer();
@@ -49,7 +49,7 @@ void forget(const std::string& vs, const std::string& fs);  // no longer compile
 void set_linear_z(bool on);
 const std::vector<std::array<std::string, 3>>& migrated();
 bool disk();
-void mark_used(const std::string& path);  // a driver cache in use now (kept by the startup clean-up)  // false with the shader cache off (VC3_SHADER_CACHE=0): no cache files read or written
+void mark_used(const std::string& path);  // a driver cache in use now (kept by the startup clean-up)  // false with the shader cache off (GSQUAD_SHADER_CACHE=0): no cache files read or written
 bool write_file(const std::string& path, const void* a, size_t na, const void* b = nullptr, size_t nb = 0);
 // Append a Vulkan pipeline recipe (pipe_recipe.h) to vk-recipes.bin unless it is there already.
 void record_recipe(const void* recipe, size_t size);

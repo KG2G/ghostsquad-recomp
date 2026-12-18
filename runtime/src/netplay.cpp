@@ -55,8 +55,8 @@ namespace {
 constexpr char kMagic[4] = {'V', 'C', '3', 'N'};
 constexpr uint8_t kProto = 1;
 // (Read once: the network thread must not call getenv while the main thread sets variables.)
-bool g_trace_on() { static const bool on = std::getenv("VC3_NETPLAY_TRACE") != nullptr; return on; }
-int g_test_latency() { static const int ms = std::getenv("VC3_NETPLAY_TEST_LATENCY") ? std::atoi(std::getenv("VC3_NETPLAY_TEST_LATENCY")) : 0; return ms; }
+bool g_trace_on() { static const bool on = std::getenv("GSQUAD_NETPLAY_TRACE") != nullptr; return on; }
+int g_test_latency() { static const int ms = std::getenv("GSQUAD_NETPLAY_TEST_LATENCY") ? std::atoi(std::getenv("GSQUAD_NETPLAY_TEST_LATENCY")) : 0; return ms; }
 enum Type : uint8_t { kHello = 1, kWelcome, kDeny, kLobby, kRequest, kReady, kPing, kPong, kBye, kSyncIn, kSyncHash, kReturn };
 
 constexpr auto kResend = std::chrono::milliseconds(400);  // hello / lobby / ping repeats
@@ -357,7 +357,7 @@ void handle(const uint8_t* p, size_t n, const sockaddr_in& from) {
 void loop() {
     auto next_send = Clock::now();
     struct Held { Clock::time_point due; std::vector<uint8_t> data; sockaddr_in from; };
-    std::vector<Held> held;  // (VC3_NETPLAY_TEST_LATENCY=ms: every packet received is held that long)
+    std::vector<Held> held;  // (GSQUAD_NETPLAY_TEST_LATENCY=ms: every packet received is held that long)
     const int test_latency = g_test_latency();
     while (g_run) {
         fd_set fds;
@@ -721,34 +721,34 @@ void force_game_settings() {
     if (!in_game()) return;
     const Lobby l = g_game_lobby;
     auto set = [](const char* env, const std::string& v) { platform::set_env(env, v.c_str()); };
-    set("VC3_DETERMINISTIC", "1");
-    set("VC3_DIFFICULTY", to_setting(l.difficulty));
-    set("VC3_LIFE", to_setting(l.life));
-    set("VC3_COLLISION", to_setting(l.collision));
-    set("VC3_GUN_LOOSENESS", to_setting(l.looseness));
-    set("VC3_REGION", to_setting(l.region));
-    set("VC3_FREEPLAY", "1");  // (netplay: always free play)
-    set("VC3_ADVERTISE_SOUND", "menu");
-    set("VC3_CALIBRATION", "0");  // (a calibration screen on one side only would split the peers)
-    set("VC3_CHEAT_AMMO", l.cheats & kCheatAmmo ? "1" : "0");
-    set("VC3_CHEAT_LIVES", l.cheats & kCheatLives ? "1" : "0");
-    set("VC3_CHEAT_SLOWMO", l.cheats & kCheatSlowmo ? "1" : "0");
-    set("VC3_CHEAT_FINAL", l.cheats & kCheatFinal ? "1" : "0");
-    set("VC3_CHEAT_TURBO", !(l.cheats & kCheatTurbo) ? "0" : l.cheats & kCheatTurboButton ? "2" : "1");
-    set("VC3_CHEAT_WEAPON", std::to_string(l.weapon));
-    set("VC3_CHEAT_FAST_FORWARD", "0");
+    set("GSQUAD_DETERMINISTIC", "1");
+    set("GSQUAD_DIFFICULTY", to_setting(l.difficulty));
+    set("GSQUAD_LIFE", to_setting(l.life));
+    set("GSQUAD_COLLISION", to_setting(l.collision));
+    set("GSQUAD_GUN_LOOSENESS", to_setting(l.looseness));
+    set("GSQUAD_REGION", to_setting(l.region));
+    set("GSQUAD_FREEPLAY", "1");  // (netplay: always free play)
+    set("GSQUAD_ADVERTISE_SOUND", "menu");
+    set("GSQUAD_CALIBRATION", "0");  // (a calibration screen on one side only would split the peers)
+    set("GSQUAD_CHEAT_AMMO", l.cheats & kCheatAmmo ? "1" : "0");
+    set("GSQUAD_CHEAT_LIVES", l.cheats & kCheatLives ? "1" : "0");
+    set("GSQUAD_CHEAT_SLOWMO", l.cheats & kCheatSlowmo ? "1" : "0");
+    set("GSQUAD_CHEAT_FINAL", l.cheats & kCheatFinal ? "1" : "0");
+    set("GSQUAD_CHEAT_TURBO", !(l.cheats & kCheatTurbo) ? "0" : l.cheats & kCheatTurboButton ? "2" : "1");
+    set("GSQUAD_CHEAT_WEAPON", std::to_string(l.weapon));
+    set("GSQUAD_CHEAT_FAST_FORWARD", "0");
     // The host's picture shape on both PCs (the view and aiming into the sides are part of the game).
-    set("VC3_WIDESCREEN", l.aspect_milli ? std::to_string(l.aspect_milli) + ":1000" : "0");
-    platform::unset_env("VC3_WIDE_AIM");
-    platform::unset_env("VC3_WIDE_CULL");
-    platform::unset_env("VC3_TEST_MODE");
+    set("GSQUAD_WIDESCREEN", l.aspect_milli ? std::to_string(l.aspect_milli) + ":1000" : "0");
+    platform::unset_env("GSQUAD_WIDE_AIM");
+    platform::unset_env("GSQUAD_WIDE_CULL");
+    platform::unset_env("GSQUAD_TEST_MODE");
     // A fresh save folder for the session on both PCs (the same start; this PC's own saves are left alone).
-    // (VC3_NETPLAY_HDD, testing: another folder -- two copies on one PC)
-    const std::string hdd = std::getenv("VC3_NETPLAY_HDD") ? std::getenv("VC3_NETPLAY_HDD") : "work/netplay_hdd";
+    // (GSQUAD_NETPLAY_HDD, testing: another folder -- two copies on one PC)
+    const std::string hdd = std::getenv("GSQUAD_NETPLAY_HDD") ? std::getenv("GSQUAD_NETPLAY_HDD") : "work/netplay_hdd";
     std::error_code ec;
     std::filesystem::remove_all(hdd, ec);
     std::filesystem::create_directories(hdd, ec);
-    set("VC3_HDD_DIR", hdd);
+    set("GSQUAD_HDD_DIR", hdd);
     std::fprintf(stderr, "[netplay] game: %s, you are Player %d; difficulty %s, lives %s, region %s, cheats %u, weapon %u, aspect %u\n",
                  g_game_host ? "hosting" : "joined", g_my_player + 1, to_setting(l.difficulty).c_str(), to_setting(l.life).c_str(),
                  to_setting(l.region).c_str(), l.cheats, l.weapon, l.aspect_milli);
@@ -840,9 +840,9 @@ void check_fingerprints() {  // (g_sy_mu held)
 
 // Each frame, one 1/128 slice of guest RAM (1 MiB) into the running fingerprint.
 void fingerprint_step(uint32_t frame) {
-    // VC3_NETPLAY_DUMP=dir:f1,f2,... (testing): all of guest RAM at those frames, to dir/ram_<frame>.bin (a desync's
+    // GSQUAD_NETPLAY_DUMP=dir:f1,f2,... (testing): all of guest RAM at those frames, to dir/ram_<frame>.bin (a desync's
     // cause: compare the two PCs' files).
-    if (static const char* d = std::getenv("VC3_NETPLAY_DUMP"); d && std::strchr(d, ':')) {
+    if (static const char* d = std::getenv("GSQUAD_NETPLAY_DUMP"); d && std::strchr(d, ':')) {
         static const std::string dir(d, size_t(std::strchr(d, ':') - d));
         for (const char* f = std::strchr(d, ':') + 1; *f; ) {
             if (std::strtoul(f, nullptr, 10) == frame) {
@@ -1120,14 +1120,14 @@ void back_to_lobby(bool tell_other, const std::string& message) {
             for (int i = 0; i < 5; ++i) send_peer(b);  // (no answer awaited: sent a few times)
         }
         resume = g_game_host ? "host:" + std::to_string(g_host_port) : "join:" + g_join_address;
-        platform::set_env("VC3_NETPLAY_NAME", g_st.my_name.c_str());
+        platform::set_env("GSQUAD_NETPLAY_NAME", g_st.my_name.c_str());
     }
     stop_thread();  // (frees the port for the new run; no goodbye)
     clear_game_env();
     // The host hosts again; the guest joins again (only when both went back together -- after the other player
     // quit, the guest's Netplay page just says so).
-    if (g_game_host || g_back_to_lobby || tell_other) platform::set_env("VC3_NETPLAY_RESUME", resume.c_str());
-    if (!message.empty()) platform::set_env("VC3_NETPLAY_MESSAGE", message.c_str());
+    if (g_game_host || g_back_to_lobby || tell_other) platform::set_env("GSQUAD_NETPLAY_RESUME", resume.c_str());
+    if (!message.empty()) platform::set_env("GSQUAD_NETPLAY_MESSAGE", message.c_str());
     std::fprintf(stderr, "[netplay] back to the lobby (%s)\n", resume.c_str());
     platform::relaunch(false, true);
     std::_Exit(0);
@@ -1147,11 +1147,11 @@ std::string title_note() {
 
 void clear_game_env() {
     settings::unexport();
-    for (const char* e : {"VC3_DETERMINISTIC", "VC3_HDD_DIR", "VC3_WIDESCREEN", "VC3_DIFFICULTY", "VC3_LIFE", "VC3_COLLISION",
-                          "VC3_GUN_LOOSENESS", "VC3_REGION", "VC3_FREEPLAY", "VC3_ADVERTISE_SOUND", "VC3_CALIBRATION", "VC3_CHEAT_AMMO", "VC3_CHEAT_LIVES",
-                          "VC3_CHEAT_SLOWMO", "VC3_CHEAT_FINAL", "VC3_CHEAT_TURBO", "VC3_CHEAT_WEAPON", "VC3_CHEAT_FAST_FORWARD"})
+    for (const char* e : {"GSQUAD_DETERMINISTIC", "GSQUAD_HDD_DIR", "GSQUAD_WIDESCREEN", "GSQUAD_DIFFICULTY", "GSQUAD_LIFE", "GSQUAD_COLLISION",
+                          "GSQUAD_GUN_LOOSENESS", "GSQUAD_REGION", "GSQUAD_FREEPLAY", "GSQUAD_ADVERTISE_SOUND", "GSQUAD_CALIBRATION", "GSQUAD_CHEAT_AMMO", "GSQUAD_CHEAT_LIVES",
+                          "GSQUAD_CHEAT_SLOWMO", "GSQUAD_CHEAT_FINAL", "GSQUAD_CHEAT_TURBO", "GSQUAD_CHEAT_WEAPON", "GSQUAD_CHEAT_FAST_FORWARD"})
         platform::unset_env(e);
-    platform::set_env("VC3_NETPLAY_PAGE", "1");  // (the launcher opens on its Netplay page)
+    platform::set_env("GSQUAD_NETPLAY_PAGE", "1");  // (the launcher opens on its Netplay page)
 }
 
 std::string local_addresses() {

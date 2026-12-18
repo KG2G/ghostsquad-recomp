@@ -28,8 +28,8 @@
 #include <unistd.h>
 #endif
 
-#ifndef VC3_VERSION
-#define VC3_VERSION "dev"
+#ifndef GSQUAD_VERSION
+#define GSQUAD_VERSION "dev"
 #endif
 
 namespace vc3::log {
@@ -210,12 +210,12 @@ void start(const std::string& dir) {
     g_folder = fs::absolute(dir, ec).string();
     // A restart of the program by itself (launcher <-> game, Exit to launcher, a netplay session ending): the same
     // run goes on in the log.
-    const char* cont = std::getenv("VC3_LOG_CONTINUE");
+    const char* cont = std::getenv("GSQUAD_LOG_CONTINUE");
     const bool append = cont && *cont == '1' && fs::exists(log, ec);
 #ifdef _WIN32
-    _putenv_s("VC3_LOG_CONTINUE", "");
+    _putenv_s("GSQUAD_LOG_CONTINUE", "");
 #else
-    unsetenv("VC3_LOG_CONTINUE");
+    unsetenv("GSQUAD_LOG_CONTINUE");
 #endif
     const bool failed = !append && trim_old_runs(log);
     fs::remove(fs::path(dir) / "vc3.prev.log", ec);  // (from older versions)
@@ -279,7 +279,7 @@ void move_to(const std::string& dir) {
 }
 
 void header() {
-    std::fprintf(stderr, "[log] ghostsquad-recomp %s, %s\n", VC3_VERSION, 
+    std::fprintf(stderr, "[log] ghostsquad-recomp %s, %s\n", GSQUAD_VERSION, 
 #ifdef _WIN32
                  "Windows build"
 #else

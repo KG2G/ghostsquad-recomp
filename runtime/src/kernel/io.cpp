@@ -16,7 +16,7 @@
 #include <mutex>
 // Windows: files open in binary mode (no newline translation), and the POSIX calls the
 // MSVC runtime lacks, done with seek + read/write under a lock (guest threads share fds).
-#define VC3_OBIN O_BINARY
+#define GSQUAD_OBIN O_BINARY
 namespace {
 std::mutex g_pio_m;
 ssize_t pread(int fd, void* buf, size_t n, long long off) {
@@ -36,7 +36,7 @@ ssize_t pwrite(int fd, const void* buf, size_t n, long long off) {
 int ftruncate(int fd, long long size) { return vc3::platform::set_file_size(fd, size) ? 0 : -1; }
 }  // namespace
 #else
-#define VC3_OBIN 0
+#define GSQUAD_OBIN 0
 #endif
 
 #include <algorithm>
@@ -105,7 +105,7 @@ struct BlockStore {
         const fs::path f = block_path(b);
         std::error_code ec;
         if (!create && !fs::exists(f, ec)) return -1;
-        const int fd = ::open(f.string().c_str(), O_RDWR | VC3_OBIN | (create ? O_CREAT : 0), 0644);
+        const int fd = ::open(f.string().c_str(), O_RDWR | GSQUAD_OBIN | (create ? O_CREAT : 0), 0644);
         if (fd < 0) return -1;
         if (create && fs::file_size(f, ec) < kBlock) {  // new: a whole block of zeros
             static const std::vector<u8> zeros(kBlock, 0);
@@ -144,7 +144,7 @@ struct BlockStore {
     }
     // An old full-size image: its blocks with data into block files, then the image removed.
     void convert(const fs::path& img) {
-        const int fd = ::open(img.string().c_str(), O_RDONLY | VC3_OBIN);
+        const int fd = ::open(img.string().c_str(), O_RDONLY | GSQUAD_OBIN);
         if (fd < 0) return;
         std::fprintf(stderr, "[io] converting %s to block files (once)\n", img.filename().string().c_str());
         std::vector<u8> buf(kBlock);
@@ -175,9 +175,9 @@ void init_namespace() {
     const fs::path cwd = fs::current_path(cwd_ec);
     if (!done_for.empty() && cwd == done_for) return;
     done_for = cwd;
-    const char* root = std::getenv("VC3_GAME_DIR");
+    const char* root = std::getenv("GSQUAD_GAME_DIR");
     const fs::path game = root ? root : "work/fs";
-    const char* hdd_env = std::getenv("VC3_HDD_DIR");  // (netplay: a fresh folder, the same on both PCs)
+    const char* hdd_env = std::getenv("GSQUAD_HDD_DIR");  // (netplay: a fresh folder, the same on both PCs)
     const fs::path hdd = hdd_env && *hdd_env ? hdd_env : "work/hdd";
     // Not where the game isn't (yet): the launcher can still switch to another folder.
     if (!root && !fs::exists(game)) {
@@ -316,8 +316,8 @@ int acquire(File* f) {
         return false;
     };
     while (g_lru.size() >= kMax && evict()) {}
-    f->fd = ::open(f->host.string().c_str(), O_RDONLY | VC3_OBIN);
-    if (f->fd < 0 && evict()) f->fd = ::open(f->host.string().c_str(), O_RDONLY | VC3_OBIN);  // (out of descriptors)
+    f->fd = ::open(f->host.string().c_str(), O_RDONLY | GSQUAD_OBIN);
+    if (f->fd < 0 && evict()) f->fd = ::open(f->host.string().c_str(), O_RDONLY | GSQUAD_OBIN);  // (out of descriptors)
     if (f->fd < 0) return -1;
     g_lru.push_front(f);
     ++f->users;
@@ -404,7 +404,7 @@ u32 open_common(u32 phandle, u32 oa, u32 iosb, u32 disposition, u32 options, boo
             f->raw_device = d;
             f->host = d->raw.empty() ? fs::path(path) : d->raw;
             if (!d->rd) {
-                f->fd = ::open(d->raw.string().c_str(), O_RDWR | VC3_OBIN);
+                f->fd = ::open(d->raw.string().c_str(), O_RDWR | GSQUAD_OBIN);
                 if (f->fd < 0) { write_iosb(iosb, STATUS_ACCESS_DENIED, 0); return STATUS_ACCESS_DENIED; }
             }
             wr<u32>(phandle, create_handle(alloc_object(0x40, data_export_addr("IoFileObjectType")), f));
@@ -436,7 +436,7 @@ u32 open_common(u32 phandle, u32 oa, u32 iosb, u32 disposition, u32 options, boo
             return STATUS_OBJECT_PATH_NOT_FOUND;
         }
         if (want_dir) fs::create_directory(host);
-        else { const int fd = ::open(host.string().c_str(), O_CREAT | O_RDWR | VC3_OBIN, 0644); if (fd >= 0) ::close(fd); }
+        else { const int fd = ::open(host.string().c_str(), O_CREAT | O_RDWR | GSQUAD_OBIN, 0644); if (fd >= 0) ::close(fd); }
         ::stat(host.string().c_str(), &st);
         info = 2;  // FILE_CREATED
     } else if (disposition == 2 /*CREATE*/) {
@@ -454,8 +454,8 @@ u32 open_common(u32 phandle, u32 oa, u32 iosb, u32 disposition, u32 options, boo
     if (!is_dir) {
         int flags = write_access ? O_RDWR : O_RDONLY;
         if (exists && (disposition == 0 || disposition == 4 || disposition == 5)) { flags |= O_TRUNC; info = 3; }
-        f->fd = ::open(host.string().c_str(), flags | VC3_OBIN);
-        if (f->fd < 0 && write_access) f->fd = ::open(host.string().c_str(), O_RDONLY | VC3_OBIN);  // read-only game media
+        f->fd = ::open(host.string().c_str(), flags | GSQUAD_OBIN);
+        if (f->fd < 0 && write_access) f->fd = ::open(host.string().c_str(), O_RDONLY | GSQUAD_OBIN);  // read-only game media
         if (f->fd < 0) {
             // (out of descriptors: let the pool give one back and try once more)
             const int fd = fdpool::acquire(f.get());
@@ -529,8 +529,8 @@ KEXPORT(NtReadFile) {
     // read with the guest lock held, the game's streaming thread kept its main thread waiting through every
     // read -- on slower storage (a Steam Deck under Windows) the mission start stuttered, frames of 33-117 ms
     // with as many ms of file reads. (The File stays open: `f` holds it; descriptors close with the File.)
-    // VC3_IO_UNLOCK=0: always with the lock held.
-    static const bool unlock = !(std::getenv("VC3_IO_UNLOCK") && !std::strcmp(std::getenv("VC3_IO_UNLOCK"), "0"));
+    // GSQUAD_IO_UNLOCK=0: always with the lock held.
+    static const bool unlock = !(std::getenv("GSQUAD_IO_UNLOCK") && !std::strcmp(std::getenv("GSQUAD_IO_UNLOCK"), "0"));
     ssize_t n;
     auto do_read = [&] {
         if (f->raw_device && f->raw_device->rd) return ssize_t(f->raw_device->rd(off, host_ptr(a[5]), a[6]));

@@ -1,4 +1,4 @@
-// VC3_HW_WATCH=ADDR[,ADDR...] (hex guest addresses, dev): hardware write breakpoints on guest
+// GSQUAD_HW_WATCH=ADDR[,ADDR...] (hex guest addresses, dev): hardware write breakpoints on guest
 // bytes. Every new host instruction address that writes one is logged once (the instruction
 // after the write); `addr2line -f -e build/runtime/vc3 0xOFFSET` names the recompiled
 // function (OFFSET: the logged address minus the executable's load base, also logged).
@@ -44,7 +44,7 @@ void on_trap(int, siginfo_t* si, void* ctx) {
 }  // namespace
 
 void init() {
-    const char* e = std::getenv("VC3_HW_WATCH");
+    const char* e = std::getenv("GSQUAD_HW_WATCH");
     if (!e) return;
     // The executable's load base (for addr2line offsets): the first mapping of /proc/self/exe.
     if (std::FILE* f = std::fopen("/proc/self/maps", "r")) {

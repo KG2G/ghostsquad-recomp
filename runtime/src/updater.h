@@ -3,7 +3,7 @@
 // new program file (the AppImage / the .exe), checks its SHA-256 against the one GitHub publishes,
 // puts it in place of the running program and restarts it. The installed game files, settings,
 // saves and shader caches are left as they are: nothing is reinstalled or rebuilt.
-// Setting "check_updates" (VC3_CHECK_UPDATES): check when the program starts (default on).
+// Setting "check_updates" (GSQUAD_CHECK_UPDATES): check when the program starts (default on).
 #pragma once
 #include <string>
 
