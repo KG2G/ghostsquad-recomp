@@ -2075,8 +2075,6 @@ void set_crosshair_color(int player, const std::string& rrggbb) {
 }
 // "on" (both players), "p1", "p2" (that player only), "off"
 int crosshair_mask(const char* v) {
-    // "game": none of ours -- the game's own cursor instead (left out with every other choice)
-    pgraph::glb::show_game_cursor(v && !std::strcmp(v, "game"));
     return !v || !std::strcmp(v, "on") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
 }
 void set_crosshair(const char* which, float size) {
@@ -2242,7 +2240,10 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
         for (int p = 0; p < 2; ++p)
             if (const char* c = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_COLOR_P1" : "GSQUAD_CROSSHAIR_COLOR_P2")) set_crosshair_color(p, c);
     }
-    if (!g_crosshair_on || pause::active()) return out;  // (none over the pause menu)
+    // Style "Game cursor": the game's own cursor for these players, none of ours; otherwise the game's is left out.
+    const bool game_style = crosshair::game_style();
+    pgraph::glb::show_game_cursor(game_style ? g_crosshair_on.load() : 0);
+    if (!g_crosshair_on || game_style || pause::active()) return out;  // (none over the pause menu)
     const float gw = std::min(pw, ph * 4.0f / 3.0f), gx0 = x + (pw - gw) / 2;
     const float size = g_crosshair_size.load();
     // 100%: 5% of the window height across (the screen's height when fullscreen).
