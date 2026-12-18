@@ -21,6 +21,7 @@
 #include "io/cards.h"
 #include "io/input.h"
 #include "io/jvs.h"
+#include "det.h"
 #include "io/outputs.h"
 #include "gpu/gl_backend.h"
 
@@ -87,7 +88,7 @@ void apply_game_options() {
     struct Opt { const char* env; uint32_t addr; int lo, hi; };
     static const Opt kOpts[] = {
         {"VC3_DIFFICULTY", 0x447258, 0, 2}, {"VC3_LIFE", 0x447259, 1, 9},
-        {"VC3_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"VC3_REGION", 0x44725C, 0, 1}, {"VC3_IC_CARDS", 0x447265, 0, 1},
+        {"VC3_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"VC3_REGION", 0x44725C, 0, 1}, {"VC3_CALIBRATION", 0x44725D, 0, 1}, {"VC3_IC_CARDS", 0x447265, 0, 1},
     };
     static int values[std::size(kOpts)];
     static const bool parsed = [] {
@@ -334,20 +335,126 @@ void card_forget(Cpu& c) {
     if (rd<uint32_t>(cm + 8 + uint32_t(p) * 0x12A0 + 0x14) == 1) io::cards::take_out(p);
 }
 
+// ---- Aim calibration kept (setting calibration: the game's CALIBRATION, 0x44725D). The calibration screen at game
+// start (fn_000283d0 / fn_000284c0; a shot near the target's centre is taken) copies the gun's GUN ADJUSTMENT (24
+// bytes per gun at 0x4444B0, the gun's number at its block +0x01), puts the shot's raw position in as its centre
+// (+0x0C x, +0x0E y) and sets the aim from it (fn_00082690(p, table), returning to 0x2864E: the gun block's centre
+// +0x70/+0x72 and slopes). The game's way moves only the centre (the edge points stay: the correction shrinks
+// towards the edges, and the 4:3 edges no longer reach the widescreen sides) and is forgotten at the next setup.
+// Here a calibration is saved in the data folder (aim_calibration.txt: the gun's raw position at the screen's
+// centre), the game's setup left at GUN ADJUSTMENT, and applied as one constant offset on the gun's raw reading
+// each frame (wide_aim), the same everywhere. The launcher's reset buttons take a player's out. Not in netplay's
+// deterministic mode, nor in test mode, nor on the calibration screen itself (it measures the gun as it is).
+namespace {
+constexpr uint32_t kGunAdjust = 0x004444B0, kGunBlock = 0x4584D8, kGunStride = 0x1A0;
+struct AimCentre { int16_t x = 0, y = 0; bool on = false; };
+AimCentre g_cal_saved[2];
+bool g_cal_loaded = false;
+unsigned long g_cal_screen_vb = 0;  // the calibration screen's last frame (vblank count + 1)
+std::string cal_file() {
+    const char* e = std::getenv("VC3_HDD_DIR");
+    return std::string(e && *e ? e : "work/hdd") + "/aim_calibration.txt";
+}
+bool cal_off() {
+    static const bool test_mode = [] { const char* e = std::getenv("VC3_TEST_MODE"); return e && std::atoi(e); }();
+    return det::g_on || test_mode;
+}
+// (Read again whenever the file changes: the launcher's reset buttons, between games in one run.)
+void cal_load() {
+    static std::filesystem::file_time_type stamp{};
+    static unsigned long checked = ~0ul;
+    const unsigned long vb = g_vblanks.load(std::memory_order_relaxed);
+    if (g_cal_loaded && checked == vb / 30) return;  // (about twice a second)
+    checked = vb / 30;
+    std::error_code ec;
+    const auto t = std::filesystem::last_write_time(cal_file(), ec);
+    const auto now = ec ? std::filesystem::file_time_type{} : t;
+    if (g_cal_loaded && now == stamp) return;
+    g_cal_loaded = true;
+    stamp = now;
+    g_cal_saved[0] = g_cal_saved[1] = {};
+    if (std::FILE* f = std::fopen(cal_file().c_str(), "r")) {
+        int p, x, y;
+        while (std::fscanf(f, " p%d %d %d", &p, &x, &y) == 3)
+            if (p >= 0 && p < 2) g_cal_saved[p] = {int16_t(x), int16_t(y), true};
+        std::fclose(f);
+        for (int q = 0; q < 2; ++q)
+            if (g_cal_saved[q].on)
+                std::fprintf(stderr, "[aim] player %d: saved calibration (centre %d,%d) in use\n", q + 1, g_cal_saved[q].x, g_cal_saved[q].y);
+    }
+}
+uint32_t gun_adjust(int p) { return kGunAdjust + uint32_t(rd<int8_t>(kGunBlock + uint32_t(p) * kGunStride + 1)) * 24; }
+// fn_00082690 entry ([esp] return, +4 player, +8 table): a calibration when called by the calibration screen.
+void aim_calibrated(Cpu& c) {
+    if (rd<uint32_t>(c.esp) != 0x0002864Eu || cal_off()) return;
+    const int p = int(rd<uint32_t>(c.esp + 4));
+    if (p < 0 || p > 1) return;
+    cal_load();
+    const uint32_t t = rd<uint32_t>(c.esp + 8), adj = gun_adjust(p);
+    AimCentre& sv = g_cal_saved[p];
+    sv = {rd<int16_t>(t + 0x0C), rd<int16_t>(t + 0x0E), true};
+    wr<int16_t>(t + 0x0C, rd<int16_t>(adj + 0x0C));  // (the game's setup: GUN ADJUSTMENT's; the offset does the rest)
+    wr<int16_t>(t + 0x0E, rd<int16_t>(adj + 0x0E));
+    const std::string path = cal_file(), tmp = path + ".tmp";
+    if (std::FILE* f = std::fopen(tmp.c_str(), "w")) {
+        for (int q = 0; q < 2; ++q)
+            if (g_cal_saved[q].on) std::fprintf(f, "p%d %d %d\n", q, g_cal_saved[q].x, g_cal_saved[q].y);
+        std::fclose(f);
+        std::error_code ec;
+        std::filesystem::rename(tmp, path, ec);
+    }
+    std::fprintf(stderr, "[aim] player %d calibrated: centre %d,%d (GUN ADJUSTMENT %d,%d), saved\n", p + 1, sv.x, sv.y,
+                 rd<int16_t>(adj + 0x0C), rd<int16_t>(adj + 0x0E));
+}
+bool cal_screen() {
+    const unsigned long vb = g_vblanks.load(std::memory_order_relaxed);
+    return g_cal_screen_vb && vb + 1 - g_cal_screen_vb < 4;
+}
+int32_t g_cal_written[2][2];  // the reading wide_aim last wrote (x, y): not offset twice
+bool g_cal_wrote[2] = {};
+// Player p's saved calibration as an offset on the reading (dx, dy: subtracted); false: none.
+bool cal_offset(int p, int& dx, int& dy) {
+    if (cal_off() || cal_screen()) return false;
+    cal_load();
+    if (!g_cal_saved[p].on) return false;
+    const uint32_t adj = gun_adjust(p);
+    dx = g_cal_saved[p].x - rd<int16_t>(adj + 0x0C);
+    dy = g_cal_saved[p].y - rd<int16_t>(adj + 0x0E);
+    return dx || dy;
+}
+}  // namespace
+
 // fn_00082210 (block in esi; the gun blocks: 0x4584D8 + p * 0x1A0): a gun's aim from its reading --
 // x = (int)((+0x24 - (s16)+0x70) * (left +0x74 / right +0x78)), y likewise (+0x28, +0x72, +0x80 / +0x7C), centred
 // game pixels (+0x14, +0x18; y up). The analog reading stays within the 4:3 screen: when the real aim point is in a
 // widescreen side area (io::aim_extent), the aim is computed here with that place's x (the reading untouched: past
 // its range the game takes the gun as pointed off the screen) -- the cursor, and the shot, go there. True: done.
 bool wide_aim(Cpu& c) {
-    constexpr uint32_t kGunBlock = 0x4584D8, kStride = 0x1A0;
+    constexpr uint32_t kStride = kGunStride;
     const uint32_t blk = c.esi;
     if (blk < kGunBlock || blk >= kGunBlock + 2 * kStride || (blk - kGunBlock) % kStride) return false;
-    if (io::aim_extent() <= 0.0f) return false;
     const int p = int((blk - kGunBlock) / kStride);
+    // A saved calibration: the reading moved by its offset (once per new reading: the game doesn't write it again
+    // while the gun stays put).
+    int dx = 0, dy = 0;
+    const bool cal = cal_offset(p, dx, dy);
+    if (cal) {
+        for (int i = 0; i < 2; ++i) {
+            const uint32_t a = blk + (i ? 0x28 : 0x24);
+            const int32_t v = rd<int32_t>(a);
+            if (g_cal_wrote[p] && v == g_cal_written[p][i]) continue;
+            g_cal_written[p][i] = v - (i ? dy : dx);
+            wr<int32_t>(a, g_cal_written[p][i]);
+        }
+        g_cal_wrote[p] = true;
+    } else {
+        g_cal_wrote[p] = false;
+    }
+    if (io::aim_extent() <= 0.0f) return false;
     float ax, ay;
     io::aim_point(p, ax, ay);
     if (ax >= 0.0f && ax < 640.0f) return false;  // on the 4:3 screen: the game's own result
+    if (cal) ax -= float(dx) * (ax < 0.0f ? rd<float>(blk + 0x74) : rd<float>(blk + 0x78));  // (the offset, in pixels)
     const int ry = rd<int32_t>(blk + 0x28), cy = int(rd<int16_t>(blk + 0x72));
     const float sy = ry < cy ? rd<float>(blk + 0x80) : rd<float>(blk + 0x7C);
     wr<int32_t>(blk + 0x14, int(std::lround(ax)) - 320);
@@ -362,6 +469,8 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0002bec0: card_forget(c); return false;
         case 0x00082210: return wide_aim(c);
+        case 0x00082690: aim_calibrated(c); return false;
+        case 0x000283d0: case 0x000284c0: g_cal_screen_vb = g_vblanks.load(std::memory_order_relaxed) + 1; return false;
         case 0x0004e5d0: {
             // fn_0004E5D0(fov, aspect, near, far) builds the frustum planes the game culls objects against (called
             // after the projection is set, with aspect 4:3). In widescreen, widen the culling aspect to the displayed

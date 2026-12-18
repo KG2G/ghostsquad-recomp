@@ -7,3 +7,6 @@
 0x0004e5d0  # the culling frustum (fov, aspect, near, far): widened in widescreen
 0x0002bec0
 0x00082210  # a gun's aim from its reading: the widescreen side areas (wide_aim)
+0x00082690  # a gun's aim set up from a GUN ADJUSTMENT table: the calibration screen's result saved (aim_calibrated)
+0x000283d0  # the calibration screen (a frame of it: no calibration offset meanwhile)
+0x000284c0  # the calibration screen (another of its functions)
