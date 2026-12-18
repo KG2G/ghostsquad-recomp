@@ -830,6 +830,7 @@ const char* const kDrawBlock = R"(layout(std140, binding = 0) uniform Draw {
     float uPointScale;      // render scale for point sizes a vertex program writes (oPts)
     float uPad;
     vec4 uNativeSnap;       // .x > 1: stage 0 sampled at the native pixel's centre (.x render scale, .y 4:3 left edge)
+    vec4 uUvClamp;          // .z > .x: stage 0's coordinates kept half a texel inside this box (before uTexScale)
 };
 )";
 const char* const kVsCommon = R"(layout(std430, binding = 3) readonly buffer HudSides { float hudSide[]; };
@@ -973,6 +974,11 @@ vec2 wuv(vec2 uv, int i) {
         vec2 o = vec2(uNativeSnap.y, 0.0), fc = gl_FragCoord.xy - o;
         vec2 dc = (floor(fc / uNativeSnap.x) + 0.5) * uNativeSnap.x - fc;
         uv += dFdx(uv) * dc.x + dFdy(uv) * dc.y;
+    }
+    if (i == 0 && uUvClamp.z > uUvClamp.x) {
+        vec2 h = 0.5 / vec2(textureSize(uTex0, 0));
+        vec2 a = uUvClamp.xy * uTexScale[0].xy, b = uUvClamp.zw * uTexScale[0].xy;
+        uv = clamp(uv, min(a, b) + h, max(max(a, b) - h, min(a, b) + h));
     }
     float k = uTexWide[i];
     if (k < 1.0 && vFull < 0.5) uv.x = 0.5 + (uv.x - 0.5) * k;
@@ -1143,8 +1149,9 @@ struct DrawUbo {
     float point_scale;
     float pad;
     float native_snap[4];  // .x render scale, .y the 4:3 part's left edge (framebuffer x); .x 0: off
+    float uv_clamp[4];     // stage 0's texture coordinate box (u0, v0, u1, v1); u1 <= u0: off
 };
-static_assert(sizeof(DrawUbo) == 544, "std140 layout of Draw");
+static_assert(sizeof(DrawUbo) == 560, "std140 layout of Draw");
 DrawUbo g_draw_ubo;  // filled by setup_draw; hud_base completed by the draw
 
 struct GpuVertex {
@@ -1565,6 +1572,11 @@ std::vector<float> g_hud_sides;
 std::vector<TriBox> g_draw_tris;    // this draw's triangles (640x480 bounds)
 std::vector<u32> g_draw_corners;    // their corner vertices (3 each)
 std::vector<float> g_draw_vx;       // each vertex's x (640x480)
+// A flat 2D piece of an atlas whose edges must not take in the texels around it (set per draw, read by setup_draw):
+// the sniper scope's surround -- its strips and ring quarters meet edge to edge, and above 1x the linear filter blended
+// the atlas's transparent neighbours into each piece's border: lighter lines at every join.
+int g_uv_clamp_on = 0;  // the draw's shape fits: 1 an edge strip, 2 a ring quarter (the texture is checked in setup_draw)
+float g_uv_clamp[4] = {};
 size_t g_draw_vertices = 0;
 int32_t g_hud_base = 0;
 
@@ -1609,7 +1621,7 @@ constexpr u64 kGsHudTextures[] = {
     0xe6d51e644fc7bffeull,  // tutorial: banner behind a lesson's name
     0xa23942c5f5756af0ull,  // tutorial: lesson names, arrows
 };
-constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull;
+constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull, kGsPanelAtlas2 = 0xdf57be6d336d659cull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
 // screen's metal background, the instruction screens' metal frame bands.
 constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
@@ -2237,6 +2249,9 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         u.native_snap[0] = float(g_scale) * float(d.surf.scale_x);
         u.native_snap[1] = g_cur_wide < 1.0f ? float(g_cur_gw - g_cur_native_w * g_scale) / 2.0f : 0.0f;
     }
+    if ((g_uv_clamp_on == 1 && g_draw_tex0_hash == kGsLifePanel) || (g_uv_clamp_on == 2 && g_draw_tex0_hash == kGsPanelAtlas2))
+        std::memcpy(u.uv_clamp, g_uv_clamp, sizeof u.uv_clamp);
+    g_uv_clamp_on = 0;
     std::memcpy(u.bump_mat, &d.bump_mat[0][0], sizeof u.bump_mat);
     std::memcpy(u.bump_scale, d.bump_scale, sizeof u.bump_scale);
     std::memcpy(u.bump_offset, d.bump_offset, sizeof u.bump_offset);
@@ -3066,6 +3081,21 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         }
         for (const Vertex& v : tris) g_draw_vx.push_back(v.x);
         g_draw_vertices = tris.size();
+    }
+    g_uv_clamp_on = 0;
+    if (d.flat2d && tris.size() == 6 && d.tex_used > 0 && d.tex[0].enabled && !d.tex[0].cube) {
+        float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, u0 = 1e30f, u1 = -1e30f, v0 = 1e30f, v1 = -1e30f;
+        for (const Vertex& v : tris) {
+            x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); y0 = std::min(y0, v.y); y1 = std::max(y1, v.y);
+            u0 = std::min(u0, v.t[0][0]); u1 = std::max(u1, v.t[0][0]); v0 = std::min(v0, v.t[0][1]); v1 = std::max(v1, v.t[0][1]);
+        }
+        // (the scope's pieces: the full-height edge strips, the ring quarters ~100-256 pixels a side)
+        const bool strip = y0 <= 0.5f && y1 >= 479.5f && x1 - x0 <= 40.0f && (x1 <= 64.5f || x0 >= 575.5f);
+        const bool ring = x1 - x0 >= 90.0f && y1 - y0 >= 90.0f && x1 - x0 <= 260.0f && y1 - y0 <= 300.0f;
+        if (strip || ring) {
+            g_uv_clamp_on = strip ? 1 : 2;
+            g_uv_clamp[0] = u0; g_uv_clamp[1] = v0; g_uv_clamp[2] = u1; g_uv_clamp[3] = v1;
+        }
     }
     poll_readbacks();
     ProfScope prof(g_prof_draw);
