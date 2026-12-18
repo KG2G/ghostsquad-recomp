@@ -210,9 +210,9 @@ dev::Tex staging(int w, int h) {
 }
 
 // The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
-// columns l..r; k = its edge columns painted over too, h = the inner half of a bar. The left: column l+k drawn out
-// to the edge. The right: from e = r-k out, a mirror of the picture's last columns (seamless at e: the picture
-// darkens towards its edge) cross-fading into a copy of its strip [e-h, e) over h columns, its last value beyond.
+// columns l..r; k = its edge columns painted over too (the right's last one is dark). The left: column l+k drawn
+// out to the edge. The right: from e = r-k out, the average of the k columns before e (the picture darkens towards
+// its edge: a copied or mirrored strip brightened again past it).
 // (The darkening of the bars' outer half: the soft pass after.)
 dev::Program g_card_bar_prog;
 void card_bars(int gw, int gh, int l, int r, int k, int h) {
@@ -236,9 +236,9 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "    if (p.x < l + k) { oColor = texelFetch(src, ivec2(l + k, p.y), 0); return; }\n"
         "    int e = r - k, d = min(p.x - e, h - 1);\n"
         "    if (d < 0) { oColor = texelFetch(src, p, 0); return; }\n"
-        "    vec4 m = texelFetch(src, ivec2(e - 1 - d, p.y), 0);\n"
-        "    vec4 c = texelFetch(src, ivec2(e - h + d, p.y), 0);\n"
-        "    oColor = mix(m, c, smoothstep(0.0, float(h - 1), float(d)));\n"
+        "    vec4 c = vec4(0.0);\n"
+        "    for (int i = 1; i <= k; ++i) c += texelFetch(src, ivec2(e - i, p.y), 0);\n"
+        "    oColor = c / float(max(k, 1));\n"
         "}\n";
     if (h < 2 || l + k >= r - k) return;
     if (!g_card_bar_prog) g_card_bar_prog = g_dev->program(kVs, kFs);
@@ -1560,6 +1560,8 @@ bool gs_hud(const DrawState& d) {
     const bool status_line =
         ((h == 0xcb69e3a8088bcee6ull || h == 0x72f260380d5c0badull || h == 0x9e9629e53525c125ull) && d.by0 >= 420.0f) ||
         (h == 0xcb69e3a8088bcee6ull && d.by1 <= 60.0f && d.bx0 >= 320.0f);  // (and "PULL THE ACTION BUTTON TO SKIP")
+    // (The card entry screen: its bars fade to black, a status line moved into them would be cut by the fade.)
+    if (status_line && g_card_epoch == g_epoch) return false;
     if (status_line && d.by1 <= 60.0f) {  // (the skip prompt: top right)
         g_hud_sides.assign(g_draw_vertices, 1.0f);
         return true;
@@ -3114,7 +3116,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
         // (the card entry screen: the left's edge colour drawn out across the bar -- from just inside the picture's dark
-        // edge line, short of the ENTRY bar's green glow; the right's texture cross-faded in (card_bars); both fading
+        // edge line, short of the ENTRY bar's green glow; the right's likewise (card_bars); both fading
         // to black from the picture's edge to the bars' middle)
         card_bars(g_cur_gw, g_cur_gh, side_w, side_w + g_cur_native_w * g_scale, 3 * g_scale, side_w / 2);
         clip_in = 0.0f, soft_px = float(std::max(side_w / 2, 1));  // (black from the bars' middle out)
