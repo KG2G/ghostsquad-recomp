@@ -120,6 +120,10 @@ static void set_aim(GunState& g, float nx, float ny) {
     const float ux = to_unit(def_x(gi), nx * 640.0f), uy = to_unit(def_y(gi), ny * 480.0f);
     g.x = to_raw((ux + 320.0f + 0.5f) * 65536.0f / 640.0f);  // centre of the unit's raw bucket
     g.y = to_raw((240.0f - uy + 0.5f) * 65536.0f / 480.0f);
+    // A reading of x <= 0x100 or y 0 is the gun pointed off the screen (fn_00083e00: no cursor, no shot): the
+    // default calibration's skew reaches it near the left and top edges -- and past them, the widescreen side areas.
+    g.x = std::max<uint16_t>(g.x, 0x180);
+    g.y = std::max<uint16_t>(g.y, 0x80);
 }
 
 // Both guns start aimed at the screen centre.
