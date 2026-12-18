@@ -38,11 +38,11 @@ void aim_point(int gun, float& x, float& y);
 // Where gun 0/1's shots land: the aim point moved by a saved aim calibration (hooks.cpp; the same without one).
 void shot_point(int gun, float& x, float& y);
 // Widescreen shooting: how far (game pixels) a gun may aim beyond each side of the 4:3 screen -- the
-// widescreen side areas (0 without widescreen, or with VC3_WIDE_AIM=0). The aim point (aim_point)
+// widescreen side areas (0 without widescreen, or with GSQUAD_WIDE_AIM=0). The aim point (aim_point)
 // keeps the real place; the game is told about it through a hook (hooks.cpp, wide_aim).
 float aim_extent();
 void set_wide_aim(bool on);  // (the pause menu)
-// Turbo fire cheat (VC3_CHEAT_TURBO): while the trigger is held, the game sees it pressed and
+// Turbo fire cheat (GSQUAD_CHEAT_TURBO): while the trigger is held, the game sees it pressed and
 // released over and over -- for a weapon that fires once per pull (set each vblank from the game).
 void set_single_shot_weapon(int p, bool single);
 bool single_shot_weapon(int p);  // (the Turbo fire cheat's Turbo button)
@@ -50,7 +50,7 @@ bool single_shot_weapon(int p);  // (the Turbo fire cheat's Turbo button)
 void set_change_taken(int p, bool taken);
 bool change_taken(int p);
 
-// Scripted input for testing (VC3_INPUT_SCRIPT=file). Lines: "<vblank> <action> [args]"
+// Scripted input for testing (GSQUAD_INPUT_SCRIPT=file). Lines: "<vblank> <action> [args]"
 //   coin1|coin2|start1|start2|test|service|pedal1|change1|trigger1|trigger2|offscreen1 [down|up]  (no arg = 4-frame press)
 //   aim1|aim2 <x 0..1> <y 0..1>
 // Event-based scripts (any line using +N / wait / repeat / until / log / shot / quit): steps run in order.
@@ -59,7 +59,7 @@ bool change_taken(int p);
 //                        stage=1, section>=3, p1=8; also vblank>=N, elapsed>=N: N vblanks since the wait / repeat began); timeout: the script fails and the game quits
 //   repeat ... until COND... [timeout N]   the steps between again until the conditions hold
 //   log TEXT / shot NAME (a picture for the picture checks) / quit
-//   fast N (N times as fast; deterministic mode: as fast as it goes, ~2x here) / fast off. Use VC3_DETERMINISTIC=1:
+//   fast N (N times as fast; deterministic mode: as fast as it goes, ~2x here) / fast off. Use GSQUAD_DETERMINISTIC=1:
 //   outside it the vblanks (and so the timeouts) outrun a game that can't keep up
 //   perf start [NAME] / perf stop (frame timing between the two, to the log)
 //   match FILE... (fingerprints from tools/findframe.py) then wait / until picture>=N (a new picture matched one of

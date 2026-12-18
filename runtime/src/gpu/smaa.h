@@ -1,7 +1,7 @@
 // SMAA (Enhanced Subpixel Morphological Antialiasing, Jimenez et al.) on the finished
 // picture: luma edge detection, blending weights, neighbourhood blending -- the reference
 // shader (SMAA.hlsl, GLSL mode) run through the device layer, so both renderers have it.
-// VC3_SMAA=low|medium|high|ultra (the reference presets); off or unset: not used.
+// GSQUAD_SMAA=low|medium|high|ultra (the reference presets); off or unset: not used.
 #pragma once
 #include "gpu/device.h"
 

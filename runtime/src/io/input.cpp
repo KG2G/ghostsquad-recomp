@@ -952,13 +952,13 @@ SDL_Gamepad* player_pad(const Player& p) {
     return p.pad >= 1 && p.pad <= int(g_pads.size()) ? g_pads[size_t(p.pad - 1)] : nullptr;
 }
 
-// VC3_TEST_GUN_ERROR=dx,dy (testing the aim calibration with a mouse): every aiming device reads that many
+// GSQUAD_TEST_GUN_ERROR=dx,dy (testing the aim calibration with a mouse): every aiming device reads that many
 // 4:3 pixels off from where it points -- as a light gun that needs calibrating (the crosshair stays where it points:
 // shots miss it until calibrated). Unset: none.
 void gun_error(float& ex, float& ey) {
     static float x = 0.0f, y = 0.0f;
     static const bool once = [] {
-        if (const char* e = std::getenv("VC3_TEST_GUN_ERROR")) {
+        if (const char* e = std::getenv("GSQUAD_TEST_GUN_ERROR")) {
             if (std::sscanf(e, "%f,%f", &x, &y) != 2) x = y = 0.0f;
         }
         return true;
@@ -1004,7 +1004,7 @@ std::vector<std::pair<SDL_JoystickID, std::string>> joystick_list() {
     if (SDL_JoystickID* ids = SDL_GetJoysticks(&n)) {
         std::map<std::string, int> seen;
         for (int i = 0; i < n; ++i) {
-            static const bool all = std::getenv("VC3_TEST_JOY_ALL") != nullptr;  // (testing: gamepads too)
+            static const bool all = std::getenv("GSQUAD_TEST_JOY_ALL") != nullptr;  // (testing: gamepads too)
             if (SDL_IsGamepad(ids[i]) && !all) continue;
             const char* nm = SDL_GetJoystickNameForID(ids[i]);
             std::string name = nm && *nm ? nm : "Joystick";
@@ -1198,7 +1198,7 @@ void handle_event(const SDL_Event& e) {
                 dt = std::clamp(dt, 0.0, 0.05);
                 gy.last_ts = e.gsensor.sensor_timestamp;
                 gy.last_ev = e.gsensor.timestamp;
-                if (static const bool tg = std::getenv("VC3_TRACE_GYRO") != nullptr; tg) {  // (testing) per second
+                if (static const bool tg = std::getenv("GSQUAD_TRACE_GYRO") != nullptr; tg) {  // (testing) per second
                     static int n = 0;
                     static double span = 0, peak = 0;
                     static Uint64 t0 = 0;
@@ -1293,7 +1293,7 @@ void rumble(int p, float low, float high, int ms) {
 }
 
 namespace {
-// A player's rumble / adaptive triggers setting (VC3_RUMBLE / VC3_ADAPTIVE_TRIGGERS, when set, for both players).
+// A player's rumble / adaptive triggers setting (GSQUAD_RUMBLE / GSQUAD_ADAPTIVE_TRIGGERS, when set, for both players).
 bool feel_on(int p, const char* what, const char* env) {
     if (const char* e = std::getenv(env); e && *e) return std::strcmp(e, "0") != 0;
     return setting(p, what) == "1";
@@ -1305,12 +1305,12 @@ bool shares_p1_pad(int p) {
 void apply_rumble() {
     for (int p = 0; p < 2; ++p) {
         // (a player who is off, or player 2 on player 1's gamepad: none)
-        g_rumble_on[p].store(g_p[p].aim != "none" && !shares_p1_pad(p) && feel_on(p, "rumble", "VC3_RUMBLE"),
+        g_rumble_on[p].store(g_p[p].aim != "none" && !shares_p1_pad(p) && feel_on(p, "rumble", "GSQUAD_RUMBLE"),
                              std::memory_order_relaxed);
         const uint64_t r = g_rumble_req[p].exchange(0, std::memory_order_relaxed);
         if (!r) continue;
         SDL_Gamepad* g = player_pad(g_p[p]);
-        if (std::getenv("VC3_TRACE_OUTPUTS"))
+        if (std::getenv("GSQUAD_TRACE_OUTPUTS"))
             std::fprintf(stderr, "[input] P%d rumble %u/%u for %u ms on %s\n", p + 1, unsigned(r & 0xFFFF), unsigned((r >> 16) & 0xFFFF),
                          unsigned(r >> 32), g ? SDL_GetGamepadName(g) : "(no gamepad)");
         // (consecutive pulses one step apart: SDL doesn't resend a rumble equal to the one it last sent -- it only
@@ -1319,7 +1319,7 @@ void apply_rumble() {
         flip[p] ^= 1;
         const Uint16 lo = Uint16(std::max<int>(0, int(r & 0xFFFF) - int(flip[p]))), hi = Uint16((r >> 16) & 0xFFFF);
         static int refused = 0;  // (logged always, the first few: for bug reports)
-        if (g && !SDL_RumbleGamepad(g, lo, hi, Uint32(r >> 32)) && (std::getenv("VC3_TRACE_OUTPUTS") || refused++ < 5))
+        if (g && !SDL_RumbleGamepad(g, lo, hi, Uint32(r >> 32)) && (std::getenv("GSQUAD_TRACE_OUTPUTS") || refused++ < 5))
             std::fprintf(stderr, "[input] P%d rumble refused by %s: %s\n", p + 1, SDL_GetGamepadName(g), SDL_GetError());
     }
 }
@@ -1405,7 +1405,7 @@ void trigger_weapon(int p, int type, bool empty) {
 void update_triggers(bool off) {
     for (int p = 0; p < 2; ++p) {
         // (a player who is off: their triggers free)
-        const bool on = !off && g_p[p].aim != "none" && feel_on(p, "adaptive_triggers", "VC3_ADAPTIVE_TRIGGERS");
+        const bool on = !off && g_p[p].aim != "none" && feel_on(p, "adaptive_triggers", "GSQUAD_ADAPTIVE_TRIGGERS");
         SDL_Gamepad* g = player_pad(g_p[p]);
         TrigSent& sent = g_trig_sent[p];
         if (shares_p1_pad(p)) {  // player 1's gamepad: theirs to set (once player 2 sent something, player 1 sends again)
@@ -1439,7 +1439,7 @@ void update_triggers(bool off) {
             else fx_off(d);
         }
         const bool ok = SDL_SendGamepadEffect(g, fx, sizeof fx);
-        if (std::getenv("VC3_TRACE_OUTPUTS") || !ok)
+        if (std::getenv("GSQUAD_TRACE_OUTPUTS") || !ok)
             std::fprintf(stderr, "[input] P%d adaptive triggers: weapon %d%s%s%s\n", p + 1, type, empty ? " (empty)" : "",
                          ok ? "" : " -- refused: ", ok ? "" : SDL_GetError());
         sent = {g, key};
@@ -1619,7 +1619,7 @@ void update() {
                 p.aim_held_s = 0;
             }
         }
-        if (std::getenv("VC3_TRACE_AIM")) {  // (testing) the aim, when it moved
+        if (std::getenv("GSQUAD_TRACE_AIM")) {  // (testing) the aim, when it moved
             static float last[2][2] = {{-1, -1}, {-1, -1}};
             if (std::fabs(p.x - last[i][0]) >= 1 || std::fabs(p.y - last[i][1]) >= 1) {
                 last[i][0] = p.x;
@@ -1667,7 +1667,7 @@ void update() {
         // let go 2 (~15 shots a second, a pull at once; as jvs.cpp) with a gun that fires once per pull; a machine gun's trigger is
         // just held. Made here, as the trigger itself: netplay sends it like any other pull.
         {
-            static const bool rapid_mode = std::getenv("VC3_CHEAT_TURBO") && std::atoi(std::getenv("VC3_CHEAT_TURBO")) == 2;
+            static const bool rapid_mode = std::getenv("GSQUAD_CHEAT_TURBO") && std::atoi(std::getenv("GSQUAD_CHEAT_TURBO")) == 2;
             static Uint64 rapid_since[2] = {0, 0};
             static long long rapid_phase[2] = {-1, -1};
             bool rapid = false;
@@ -1802,7 +1802,7 @@ bool crosshair(int p, float& x, float& y) {
     const Player& pl = g_p[p & 1];
     float ex, ey;
     test_gun_error(ex, ey);
-    if (ex != 0.0f || ey != 0.0f) {  // VC3_TEST_GUN_ERROR: the crosshair stays where the player points
+    if (ex != 0.0f || ey != 0.0f) {  // GSQUAD_TEST_GUN_ERROR: the crosshair stays where the player points
         x = pl.x;
         y = pl.y;
     } else {  // where the shots land (a saved calibration moves them)

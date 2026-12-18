@@ -3,10 +3,10 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(EPOXY REQUIRED IMPORTED_TARGET epoxy)
 
 # Generated code from vc3recomp. Re-run cmake after regenerating.
-file(GLOB VC3_GENERATED CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/generated/*.cpp)
-if(NOT VC3_GENERATED)
+file(GLOB GSQUAD_GENERATED CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/generated/*.cpp)
+if(NOT GSQUAD_GENERATED)
   message(STATUS "vc3: generated/ is empty — linking stub (run vc3recomp first)")
-  set(VC3_GENERATED src/generated_stub.cpp)
+  set(GSQUAD_GENERATED src/generated_stub.cpp)
 endif()
 
 add_library(vc3_imgui STATIC
@@ -61,13 +61,13 @@ add_library(vc3_runtime STATIC
   src/privacy.cpp
   src/log.cpp)
 target_include_directories(vc3_runtime PUBLIC include PRIVATE src ${PROJECT_SOURCE_DIR}/games/ghostsquad)
-target_compile_definitions(vc3_runtime PRIVATE VC3_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(vc3_runtime PRIVATE GSQUAD_VERSION="${PROJECT_VERSION}")
 
-# Vulkan renderer (VC3_RENDERER=vulkan): needs the Vulkan headers and shaderc (GLSL -> SPIR-V).
+# Vulkan renderer (GSQUAD_RENDERER=vulkan): needs the Vulkan headers and shaderc (GLSL -> SPIR-V).
 find_package(Vulkan QUIET)
-# Release builds link shaderc statically (shaderc_combined, VC3_STATIC_SHADERC=ON).
-option(VC3_STATIC_SHADERC "Link shaderc statically (shaderc_combined)" OFF)
-if(VC3_STATIC_SHADERC)
+# Release builds link shaderc statically (shaderc_combined, GSQUAD_STATIC_SHADERC=ON).
+option(GSQUAD_STATIC_SHADERC "Link shaderc statically (shaderc_combined)" OFF)
+if(GSQUAD_STATIC_SHADERC)
   pkg_check_modules(SHADERC IMPORTED_TARGET shaderc_combined)
 else()
   pkg_check_modules(SHADERC IMPORTED_TARGET shaderc)
@@ -79,7 +79,7 @@ if(Vulkan_FOUND AND SHADERC_FOUND)
   set_source_files_properties(src/gpu/vk_device.cpp src/gpu/vk_present.cpp PROPERTIES COMPILE_OPTIONS
                               "-Wno-missing-field-initializers")
   # Vulkan functions are volk's pointers, loaded at runtime (no import from the Vulkan loader).
-  target_compile_definitions(vc3_runtime PRIVATE VC3_HAVE_VULKAN=1 VK_NO_PROTOTYPES=1)
+  target_compile_definitions(vc3_runtime PRIVATE GSQUAD_HAVE_VULKAN=1 VK_NO_PROTOTYPES=1)
   target_link_libraries(vc3_runtime PUBLIC Vulkan::Headers PkgConfig::SHADERC ${CMAKE_DL_LIBS})
   message(STATUS "vc3: Vulkan renderer enabled")
 else()
@@ -90,24 +90,24 @@ target_link_libraries(vc3_runtime PUBLIC vc3_common SDL3::SDL3 Zydis PkgConfig::
 
 # SMAA: SMAA.hlsl embedded as a string (chunks of adjacent raw literals: MSVC limits each
 # literal's length), the lookup tables included from the checkout.
-file(READ ${smaa_SOURCE_DIR}/SMAA.hlsl VC3_SMAA_SRC)
-string(LENGTH "${VC3_SMAA_SRC}" VC3_SMAA_LEN)
-set(VC3_SMAA_INC "// Generated from SMAA.hlsl (runtime/CMakeLists.txt).\nstatic const char kSmaaHlsl[] =\n")
-set(VC3_SMAA_POS 0)
-while(VC3_SMAA_POS LESS VC3_SMAA_LEN)
-  string(SUBSTRING "${VC3_SMAA_SRC}" ${VC3_SMAA_POS} 8000 VC3_SMAA_CHUNK)
-  string(APPEND VC3_SMAA_INC "R\"SMAA(${VC3_SMAA_CHUNK})SMAA\"\n")
-  math(EXPR VC3_SMAA_POS "${VC3_SMAA_POS} + 8000")
+file(READ ${smaa_SOURCE_DIR}/SMAA.hlsl GSQUAD_SMAA_SRC)
+string(LENGTH "${GSQUAD_SMAA_SRC}" GSQUAD_SMAA_LEN)
+set(GSQUAD_SMAA_INC "// Generated from SMAA.hlsl (runtime/CMakeLists.txt).\nstatic const char kSmaaHlsl[] =\n")
+set(GSQUAD_SMAA_POS 0)
+while(GSQUAD_SMAA_POS LESS GSQUAD_SMAA_LEN)
+  string(SUBSTRING "${GSQUAD_SMAA_SRC}" ${GSQUAD_SMAA_POS} 8000 GSQUAD_SMAA_CHUNK)
+  string(APPEND GSQUAD_SMAA_INC "R\"SMAA(${GSQUAD_SMAA_CHUNK})SMAA\"\n")
+  math(EXPR GSQUAD_SMAA_POS "${GSQUAD_SMAA_POS} + 8000")
 endwhile()
-string(APPEND VC3_SMAA_INC ";\n")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/smaa/smaa_hlsl.inc "${VC3_SMAA_INC}")
+string(APPEND GSQUAD_SMAA_INC ";\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/smaa/smaa_hlsl.inc "${GSQUAD_SMAA_INC}")
 target_sources(vc3_runtime PRIVATE src/gpu/smaa.cpp src/gpu/grade.cpp src/gpu/crosshair_image.cpp src/pause.cpp src/pause_menu.cpp)
 target_include_directories(vc3_runtime PRIVATE ${stb_SOURCE_DIR})
 target_include_directories(vc3_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/smaa ${smaa_SOURCE_DIR}/Textures)
 target_compile_options(vc3_runtime PRIVATE -Wall -Wextra)
 
 # Generated code is huge and machine-written: build it separately, without warnings.
-add_library(vc3_generated OBJECT ${VC3_GENERATED})
+add_library(vc3_generated OBJECT ${GSQUAD_GENERATED})
 target_include_directories(vc3_generated PRIVATE include ${PROJECT_SOURCE_DIR}/generated ${PROJECT_SOURCE_DIR}/third_party/portable_libm)
 target_compile_options(vc3_generated PRIVATE -w)
 
@@ -120,13 +120,13 @@ if(WIN32)
   # The program's icon (Explorer, the taskbar): the AppImage icon, made into an .ico at build time.
   enable_language(RC)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  set(VC3_ICO ${CMAKE_CURRENT_BINARY_DIR}/vc3.ico)
-  set(VC3_PNG ${PROJECT_SOURCE_DIR}/tools/appimage/vc3-recomp.png)
-  add_custom_command(OUTPUT ${VC3_ICO}
-                     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/windows/make_ico.py ${VC3_PNG} ${VC3_ICO}
-                     DEPENDS ${VC3_PNG} ${PROJECT_SOURCE_DIR}/tools/windows/make_ico.py)
-  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc "1 ICON \"${VC3_ICO}\"\n")
-  set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/vc3.rc PROPERTIES OBJECT_DEPENDS ${VC3_ICO})
+  set(GSQUAD_ICO ${CMAKE_CURRENT_BINARY_DIR}/vc3.ico)
+  set(GSQUAD_PNG ${PROJECT_SOURCE_DIR}/tools/appimage/vc3-recomp.png)
+  add_custom_command(OUTPUT ${GSQUAD_ICO}
+                     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/windows/make_ico.py ${GSQUAD_PNG} ${GSQUAD_ICO}
+                     DEPENDS ${GSQUAD_PNG} ${PROJECT_SOURCE_DIR}/tools/windows/make_ico.py)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc "1 ICON \"${GSQUAD_ICO}\"\n")
+  set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/vc3.rc PROPERTIES OBJECT_DEPENDS ${GSQUAD_ICO})
   target_sources(vc3 PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc)
   # A windowed program (no console; output goes to ghostsquad.log), a 64 MiB stack for every thread
   # (the recompiled code nests deeply; Windows' default is 1 MiB), and the MinGW runtime linked
@@ -139,9 +139,9 @@ else()
 endif()
 
 # The software rasteriser is the hot path: let the compiler vectorise it.
-# VC3_NATIVE=OFF (release builds) targets x86-64-v2 instead of this machine's CPU.
-option(VC3_NATIVE "Optimise the software rasteriser for this machine's CPU" ON)
-if(VC3_NATIVE)
+# GSQUAD_NATIVE=OFF (release builds) targets x86-64-v2 instead of this machine's CPU.
+option(GSQUAD_NATIVE "Optimise the software rasteriser for this machine's CPU" ON)
+if(GSQUAD_NATIVE)
   set_source_files_properties(src/gpu/pgraph.cpp PROPERTIES COMPILE_OPTIONS "-O3;-march=native")
 else()
   set_source_files_properties(src/gpu/pgraph.cpp PROPERTIES COMPILE_OPTIONS "-O3;-march=x86-64-v2")

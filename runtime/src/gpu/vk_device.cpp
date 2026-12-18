@@ -141,7 +141,7 @@ bool init(SDL_Window* window) {
     ici.enabledExtensionCount = uint32_t(want.size());
     ici.ppEnabledExtensionNames = want.data();
     const char* validation = "VK_LAYER_KHRONOS_validation";
-    const char* v = std::getenv("VC3_VK_VALIDATION");
+    const char* v = std::getenv("GSQUAD_VK_VALIDATION");
     if (v && !std::strcmp(v, "1")) {
         ici.enabledLayerCount = 1;
         ici.ppEnabledLayerNames = &validation;
@@ -167,7 +167,7 @@ bool init(SDL_Window* window) {
         devs.resize(n);
         std::erase(devs, VkPhysicalDevice(VK_NULL_HANDLE));
     }
-    const char* pick = std::getenv("VC3_VK_DEVICE");
+    const char* pick = std::getenv("GSQUAD_VK_DEVICE");
     int best_score = -1;
     for (uint32_t i = 0; i < devs.size(); ++i) {
         VkPhysicalDeviceProperties p;
@@ -247,7 +247,7 @@ bool init(SDL_Window* window) {
     VkPhysicalDevicePresentIdFeaturesKHR pid_on{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     VkPhysicalDevicePresentWaitFeaturesKHR pwait_on{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     if (c.swapchain && has_ext(dexts, VK_KHR_PRESENT_ID_EXTENSION_NAME) && has_ext(dexts, VK_KHR_PRESENT_WAIT_EXTENSION_NAME) &&
-        !std::getenv("VC3_NO_PRESENT_WAIT")) {
+        !std::getenv("GSQUAD_NO_PRESENT_WAIT")) {
         VkPhysicalDeviceFeatures2 q{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         q.pNext = &pid;
         pid.pNext = &pwait;
@@ -267,11 +267,11 @@ bool init(SDL_Window* window) {
     on.pNext = &on12;
     on.features.textureCompressionBC = f2.features.textureCompressionBC;
     on.features.largePoints = f2.features.largePoints;
-    on.features.samplerAnisotropy = f2.features.samplerAnisotropy;  // VC3_ANISOTROPIC
+    on.features.samplerAnisotropy = f2.features.samplerAnisotropy;  // GSQUAD_ANISOTROPIC
     on.features.occlusionQueryPrecise = c.occ_precise = f2.features.occlusionQueryPrecise;  // the z-pass pixel count
     c.aniso = f2.features.samplerAnisotropy;
-    c.bc = f2.features.textureCompressionBC && !std::getenv("VC3_NO_S3TC");
-    on.features.depthClamp = c.depth_clamp = f2.features.depthClamp && !std::getenv("VC3_NO_DEPTH_CLAMP");
+    c.bc = f2.features.textureCompressionBC && !std::getenv("GSQUAD_NO_S3TC");
+    on.features.depthClamp = c.depth_clamp = f2.features.depthClamp && !std::getenv("GSQUAD_NO_DEPTH_CLAMP");
     const float prio = 1.0f;
     VkDeviceQueueCreateInfo qci{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     qci.queueFamilyIndex = c.queue_family;
@@ -448,13 +448,13 @@ public:
         // Depth format: D24S8 where supported (AMD has none: D32F S8)
         VkFormatProperties fp;
         vkGetPhysicalDeviceFormatProperties(c_.phys, VK_FORMAT_D24_UNORM_S8_UINT, &fp);
-        depth_fmt_ = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) && !std::getenv("VC3_VK_DEPTH32")
+        depth_fmt_ = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) && !std::getenv("GSQUAD_VK_DEPTH32")
                          ? VK_FORMAT_D24_UNORM_S8_UINT
                          : VK_FORMAT_D32_SFLOAT_S8_UINT;
         // Vertex formats the driver can't fetch (AMD lacks 3-component 8/16-bit ones) are
-        // converted to floats on the CPU per draw. VC3_VK_CONVERT_ATTRS=1 converts every
+        // converted to floats on the CPU per draw. GSQUAD_VK_CONVERT_ATTRS=1 converts every
         // non-float format (to test that path on any GPU).
-        const bool force = std::getenv("VC3_VK_CONVERT_ATTRS") != nullptr;
+        const bool force = std::getenv("GSQUAD_VK_CONVERT_ATTRS") != nullptr;
         std::string conv;
         for (u8 f = kF32x1; f <= kU32x1; ++f) {
             vkGetPhysicalDeviceFormatProperties(c_.phys, vk_attr_format(f), &fp);
@@ -474,7 +474,7 @@ public:
         std::fprintf(stderr, "[vk] device ready (depth %s)\n", depth_fmt_ == VK_FORMAT_D24_UNORM_S8_UINT ? "D24S8" : "D32F S8");
         max_aniso_ = anisotropy_setting();
         {
-            const char* a = std::getenv("VC3_ASYNC_SHADERS");
+            const char* a = std::getenv("GSQUAD_ASYNC_SHADERS");
             async_ = !(a && !std::strcmp(a, "0"));
             const int n = std::clamp(int(std::thread::hardware_concurrency()) / 2, 1, 6);
             workers_.start(n);
@@ -1114,7 +1114,7 @@ private:
         ci.mipLodBias = std::clamp(s.lod_bias, -max_bias, max_bias);
         ci.minLod = s.min_lod;
         ci.maxLod = s.mip == kMipNone ? 0.25f : s.max_lod;  // no mipmapping: level 0 only (GL's rule)
-        // Anisotropic filtering (VC3_ANISOTROPIC) for linearly filtered textures (as the GL device).
+        // Anisotropic filtering (GSQUAD_ANISOTROPIC) for linearly filtered textures (as the GL device).
         if (c_.aniso && s.min == kLinear && max_aniso_ > 1.0f) {
             ci.anisotropyEnable = VK_TRUE;
             ci.maxAnisotropy = std::min(max_aniso_, c_.props.limits.maxSamplerAnisotropy);
@@ -1407,7 +1407,7 @@ private:
     }
     // Startup: shader modules for every stored program, then every pipeline recorded in
     // earlier runs (vk-recipes.bin), built on all workers while the game waits (progress
-    // in the window title). VC3_SHADER_PRECOMPILE=0 skips this.
+    // in the window title). GSQUAD_SHADER_PRECOMPILE=0 skips this.
     void warm_up() {
         std::vector<std::pair<std::string, std::string>> all;
         shader_store::for_each([&](const std::string& vs, const std::string& fs) { all.emplace_back(vs, fs); });
@@ -1425,12 +1425,12 @@ private:
                     if (known_recipes_.size() != known) recipes_.push_back(Recipe{it->second, k});
                 }
         }
-        const char* pc = std::getenv("VC3_SHADER_PRECOMPILE");
+        const char* pc = std::getenv("GSQUAD_SHADER_PRECOMPILE");
         if (pc && !std::strcmp(pc, "0")) return;
         pause::hold(true);  // the game stands still meanwhile (see pause.h)
         struct Release { ~Release() { pause::hold(false); } } release;
-        // VC3_TEST_HOLD_MS=N (testing): N ms longer, like a first launch's slow shader build.
-        if (const char* th = std::getenv("VC3_TEST_HOLD_MS")) std::this_thread::sleep_for(std::chrono::milliseconds(std::atol(th)));
+        // GSQUAD_TEST_HOLD_MS=N (testing): N ms longer, like a first launch's slow shader build.
+        if (const char* th = std::getenv("GSQUAD_TEST_HOLD_MS")) std::this_thread::sleep_for(std::chrono::milliseconds(std::atol(th)));
         const auto t0 = std::chrono::steady_clock::now();
         shader_store::warm_total = int(all.size() + recipes_.size());
         quiet_ = true;
@@ -1801,7 +1801,7 @@ private:
     std::unordered_map<u64, std::unique_ptr<Pipe>> pipes_;
     Workers workers_;
     bool async_ = true;
-    float max_aniso_ = 1.0f;  // VC3_ANISOTROPIC
+    float max_aniso_ = 1.0f;  // GSQUAD_ANISOTROPIC
     std::vector<Recipe> recipes_;
     std::unordered_set<u64> known_recipes_;
     std::string recipes_path_;

@@ -30,8 +30,8 @@ struct Source {
 };
 Source g_src[2];
 uint64_t g_version = 0;
-std::atomic<int> g_style{-1};  // 0 standard, 1 the game's own cursor, 2 custom images; -1: from VC3_CROSSHAIR_STYLE
-std::atomic<bool> g_reload{false};  // 1: the game's own cursor (no custom image set); -1: from VC3_CROSSHAIR_STYLE
+std::atomic<int> g_style{-1};  // 0 standard, 1 the game's own cursor, 2 custom images; -1: from GSQUAD_CROSSHAIR_STYLE
+std::atomic<bool> g_reload{false};  // 1: the game's own cursor (no custom image set); -1: from GSQUAD_CROSSHAIR_STYLE
 
 // The game's own aiming cursors (the rings it shows in its menus: player 1 cyan, player 2 red), read at
 // run time from the installed game (work/fs/media/spr_select.xts: an XPR0 bundle; its 512x256 A8R8G8B8
@@ -83,9 +83,9 @@ bool load_game_cursor(int p, Source& s) {
 }
 int style() {
     if (g_style < 0) {
-        const char* e = std::getenv("VC3_CROSSHAIR_STYLE");
-        const char* i1 = std::getenv("VC3_CROSSHAIR_IMAGE_P1");
-        const char* i2 = std::getenv("VC3_CROSSHAIR_IMAGE_P2");
+        const char* e = std::getenv("GSQUAD_CROSSHAIR_STYLE");
+        const char* i1 = std::getenv("GSQUAD_CROSSHAIR_IMAGE_P1");
+        const char* i2 = std::getenv("GSQUAD_CROSSHAIR_IMAGE_P2");
         if (e && !std::strcmp(e, "game")) g_style = 1;
         else if (e && !std::strcmp(e, "custom")) g_style = 2;
         else if (e && *e) g_style = 0;
@@ -102,7 +102,7 @@ void load(int p, Source& s) {
         return;
     }
     if (style() != 2) return;  // standard
-    const char* path = std::getenv(p == 0 ? "VC3_CROSSHAIR_IMAGE_P1" : "VC3_CROSSHAIR_IMAGE_P2");
+    const char* path = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_IMAGE_P1" : "GSQUAD_CROSSHAIR_IMAGE_P2");
     if (!path || !*path) return;  // (custom without an image for this player: the standard crosshair)
     int w = 0, h = 0, n = 0;
     stbi_uc* data = stbi_load(path, &w, &h, &n, 4);

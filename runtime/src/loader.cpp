@@ -36,9 +36,9 @@ bool load_xbe(const Xbe& xbe, std::string& err) {
         else addr = kKernelThunkBase + ord;
         wr<uint32_t>(xbe.kernel_thunk + uint32_t(i) * 4, addr);
     }
-    // VC3_TEST_MODE=1: boot the way SegaBoot's "GAME TEST MODE" relaunches the game, with a
+    // GSQUAD_TEST_MODE=1: boot the way SegaBoot's "GAME TEST MODE" relaunches the game, with a
     // LaunchDataPage of type LDT_TITLE whose first launch-data dword is 1.
-    if (const char* tm = std::getenv("VC3_TEST_MODE"); tm && std::atoi(tm)) {
+    if (const char* tm = std::getenv("GSQUAD_TEST_MODE"); tm && std::atoi(tm)) {
         const u32 page = kernel::mm::alloc_pages(0x1000);
         const u32 cert = rd<u32>(xbe.base + 0x118);
         wr<u32>(page + 0x000, 0);                      // dwLaunchDataType = LDT_TITLE

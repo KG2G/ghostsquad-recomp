@@ -27,7 +27,7 @@ void init_process();
 // Precise sleeps. Windows rounds ordinary sleeps up to whole milliseconds and overshoots
 // (Sleep(1) is often 2 ms), which adds up across the many short waits in a game frame;
 // here they use a high-resolution waitable timer instead. Linux: std::this_thread.
-// VC3_COARSE_SLEEP=1 (testing, Linux): sleep the way Windows' default timer does.
+// GSQUAD_COARSE_SLEEP=1 (testing, Linux): sleep the way Windows' default timer does.
 void sleep_until(std::chrono::steady_clock::time_point t);
 void sleep_for(std::chrono::nanoseconds d);
 bool coarse_sleep();  // the testing switch above
@@ -39,7 +39,7 @@ void set_event(void* e);
 void wait_event(void* e, unsigned ms);
 #endif
 // The program's command line (main), and a restart of the program with it -- the launcher skipped,
-// VC3_TEST_MODE set or cleared -- the way the cabinet reboots into or out of its test menu.
+// GSQUAD_TEST_MODE set or cleared -- the way the cabinet reboots into or out of its test menu.
 // Returns only if the restart failed.
 void set_args(int argc, char** argv);
 std::vector<std::string> args();

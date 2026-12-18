@@ -1,6 +1,6 @@
 // User settings: one table of options, saved to settings.ini in the data folder (the per-user
 // folder, or the player's own install folder: see settings.cpp), edited in the launcher. Each option is also an environment
-// variable (VC3_*): a variable set before starting wins over the file, and apply()
+// variable (GSQUAD_*): a variable set before starting wins over the file, and apply()
 // exports the saved values as variables for the rest of the program to read.
 #pragma once
 #include <string>

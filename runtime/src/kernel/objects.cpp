@@ -110,9 +110,9 @@ std::optional<s64> read_timeout(u32 p) {
     return rd<s64>(p);
 }
 
-// VC3_TRACE_EVENT=addr (testing): sets, resets and consumptions of one dispatcher object, with the virtual time.
+// GSQUAD_TRACE_EVENT=addr (testing): sets, resets and consumptions of one dispatcher object, with the virtual time.
 static void trace_obj(const char* what, u32 obj, s32 now) {
-    static const u32 want = std::getenv("VC3_TRACE_EVENT") ? u32(std::strtoul(std::getenv("VC3_TRACE_EVENT"), nullptr, 16)) : 0;
+    static const u32 want = std::getenv("GSQUAD_TRACE_EVENT") ? u32(std::strtoul(std::getenv("GSQUAD_TRACE_EVENT"), nullptr, 16)) : 0;
     if (!want || obj != want) return;
     std::fprintf(stderr, "[ev] %s %08x -> %d thread %u t %lld ticks %llu\n", what, obj, now, ps::current_thread_id(),
                  (long long)det::now_ns(), (unsigned long long)det::g_ticks);
@@ -138,11 +138,11 @@ static void satisfy(u32 obj, u32 thread) {
     }
 }
 
-// VC3_TRACE_WAITS=1 (testing): log kernel waits that took 100 ms or more (a hitch with nothing busy is
+// GSQUAD_TRACE_WAITS=1 (testing): log kernel waits that took 100 ms or more (a hitch with nothing busy is
 // often the game waiting on something that never came, until a timeout): object, outcome, the call chain.
 static void trace_long_wait(const std::vector<u32>& objs, std::optional<s64> timeout, u32 result,
                             std::chrono::steady_clock::time_point t0) {
-    static const bool on = std::getenv("VC3_TRACE_WAITS") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_WAITS") != nullptr;
     if (!on) return;
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (ms < 100) return;
@@ -185,7 +185,7 @@ std::optional<u32> det_try(DetWaiter& w) {  // (g_kmutex held)
     return std::nullopt;
 }
 void det_release(DetWaiter* w, u32 result) {  // (g_kmutex held)
-    if (static const bool tr = std::getenv("VC3_DET_TRACE") != nullptr; tr) std::fprintf(stderr, "[det] thread %08x released (%08x) @%llu\n", w->me, result, (unsigned long long)det::g_ticks);
+    if (static const bool tr = std::getenv("GSQUAD_DET_TRACE") != nullptr; tr) std::fprintf(stderr, "[det] thread %08x released (%08x) @%llu\n", w->me, result, (unsigned long long)det::g_ticks);
     w->result = result;
     std::erase(g_det_waiters, w);
     for (u32 o : w->objs) if (--g_blocked[o] <= 0) g_blocked.erase(o);
@@ -225,7 +225,7 @@ static u32 det_wait(const std::vector<u32>& objs, bool wait_all, std::optional<s
         });
     }
     g_det_waiters.push_back(&w);
-    if (static const bool tr = std::getenv("VC3_DET_TRACE") != nullptr; tr) {
+    if (static const bool tr = std::getenv("GSQUAD_DET_TRACE") != nullptr; tr) {
         std::string o;
         for (u32 x : objs) { char b[40]; std::snprintf(b, sizeof b, " %08x(t%u s%d)", x, unsigned(rd<u8>(x)), rd<s32>(x + kHdrSignal)); o += b; }
         std::fprintf(stderr, "[det] thread %08x blocks%s%s timeout %lld @%llu\n", w.me, wait_all ? " all" : "", o.c_str(),

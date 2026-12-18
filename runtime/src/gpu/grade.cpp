@@ -10,8 +10,8 @@ float env(const char* name, float def) {
     const char* e = std::getenv(name);
     return e && *e ? float(std::atof(e)) : def;
 }
-std::atomic<float> g_brightness{env("VC3_BRIGHTNESS", 0.0f)}, g_contrast{env("VC3_CONTRAST", 1.0f)},
-    g_gamma{env("VC3_GAMMA", 1.0f)};
+std::atomic<float> g_brightness{env("GSQUAD_BRIGHTNESS", 0.0f)}, g_contrast{env("GSQUAD_CONTRAST", 1.0f)},
+    g_gamma{env("GSQUAD_GAMMA", 1.0f)};
 
 dev::Program g_prog;
 

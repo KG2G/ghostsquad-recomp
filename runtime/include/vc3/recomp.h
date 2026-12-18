@@ -100,8 +100,8 @@ extern uint64_t g_ticks, g_next;
 void tick(Cpu& c);
 }  // namespace vc3::det
 
-#define VC3_UNIMPLEMENTED(c, addr) ::vc3::unimplemented((c), (addr), __FILE__, __LINE__)
-#define VC3_BACKEDGE(c)                                                                  \
+#define GSQUAD_UNIMPLEMENTED(c, addr) ::vc3::unimplemented((c), (addr), __FILE__, __LINE__)
+#define GSQUAD_BACKEDGE(c)                                                                  \
     do {                                                                                 \
         if (__builtin_expect(::vc3::g_yield_request.load(std::memory_order_relaxed), 0)) \
             ::vc3::yield_point(c);                                                       \

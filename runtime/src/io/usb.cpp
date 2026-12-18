@@ -26,7 +26,7 @@ int StandardDevice::transfer(int ep, Pid pid, uint8_t* buf, int len) {
                              uint16_t(buf[6] | buf[7] << 8)};
         ctl_.clear();
         ctl_pos_ = 0;
-        static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
+        static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
         if (tr)
             std::fprintf(stderr, "[usb] dev@%u SETUP %02x %02x value=%04x index=%04x len=%u\n", address,
                          setup_.bmRequestType, setup_.bRequest, setup_.wValue, setup_.wIndex, setup_.wLength);

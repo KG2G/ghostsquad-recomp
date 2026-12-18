@@ -63,7 +63,7 @@ uint32_t data_export_size(std::string_view n) {
 Registrar::Registrar(const char* name, Handler h) { pending_registrations()[name] = h; }
 
 bool trace_enabled() {
-    static const bool on = std::getenv("VC3_TRACE_KERNEL") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_KERNEL") != nullptr;
     return on;
 }
 
@@ -137,9 +137,9 @@ void call(Cpu& c, uint32_t ordinal) {
         for (int i = 0; i < e->nargs; ++i) std::fprintf(stderr, "%s%08x", i ? ", " : "", a[unsigned(i)]);
         std::fprintf(stderr, ") from %08x\n", rd<u32>(c.esp));
     }
-    // VC3_TRACE_KERNEL_WINDOW=from_ms:to_ms (testing, deterministic mode): every kernel call in that stretch of
+    // GSQUAD_TRACE_KERNEL_WINDOW=from_ms:to_ms (testing, deterministic mode): every kernel call in that stretch of
     // virtual time, with its thread and tick count (two PCs' logs diffed find where they went apart).
-    if (static const char* w = std::getenv("VC3_TRACE_KERNEL_WINDOW"); w && det::g_on && std::strchr(w, ':')) {
+    if (static const char* w = std::getenv("GSQUAD_TRACE_KERNEL_WINDOW"); w && det::g_on && std::strchr(w, ':')) {
         static const long long from = std::atoll(w) * 1000000LL, to = std::atoll(std::strchr(w, ':') + 1) * 1000000LL;
         if (const long long t = det::now_ns(); t >= from && t <= to) {
             std::fprintf(stderr, "[kw] %llu t%u %s(", (unsigned long long)det::g_ticks, ps::current_thread_id(), e->name);
@@ -151,7 +151,7 @@ void call(Cpu& c, uint32_t ordinal) {
     // Deterministic mode: a system call takes virtual time too (about what it took on the Xbox), not only the
     // guest's loops (hotd3-recomp: loading enters and leaves a critical section tens of thousands of times a frame
     // with few back-edges between, and the virtual clock crawled).
-    static const uint64_t det_call_ticks = std::getenv("VC3_DET_CALL_TICKS") ? uint64_t(std::atoi(std::getenv("VC3_DET_CALL_TICKS"))) : 10;
+    static const uint64_t det_call_ticks = std::getenv("GSQUAD_DET_CALL_TICKS") ? uint64_t(std::atoi(std::getenv("GSQUAD_DET_CALL_TICKS"))) : 10;
     if (det::g_on) det::g_ticks += det_call_ticks;
     const u32 ret = h(c, a);
     ps::note_kernel_call(e->name, c.esp, false);

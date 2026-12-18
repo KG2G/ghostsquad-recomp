@@ -1,4 +1,4 @@
-// Ghost Squad's progress read from its memory (testing): the progress log (VC3_PROGRESS=1) and the conditions of
+// Ghost Squad's progress read from its memory (testing): the progress log (GSQUAD_PROGRESS=1) and the conditions of
 // event-based input scripts. RAM map: see hooks.cpp ("The players").
 #include "game_state.h"
 
@@ -65,9 +65,9 @@ bool condition(const std::string& cond, std::string* err) {
     if (err) *err = "no comparison in '" + cond + "'";
     return false;
 }
-// VC3_PROGRESS=1: a "[progress]" line whenever the stage or a player's state changes.
+// GSQUAD_PROGRESS=1: a "[progress]" line whenever the stage or a player's state changes.
 void progress_tick(uint64_t vblank) {
-    static const bool on = std::getenv("VC3_PROGRESS") != nullptr;
+    static const bool on = std::getenv("GSQUAD_PROGRESS") != nullptr;
     if (!on) return;
     static long last[3] = {-1, -1, -1};
     long now[3];

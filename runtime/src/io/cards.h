@@ -1,6 +1,6 @@
 // IC cards: the cards the players keep in the cabinet's card readers (io/baseboard.cpp emulates the readers). Each
 // card is a file in the cards folder (work/cards in the data folder): the card's memory as the reader sees it.
-// Each player's card is a setting (card_p1 / card_p2, VC3_CARD_P1 / P2): "" none, "new" a new card (made when the
+// Each player's card is a setting (card_p1 / card_p2, GSQUAD_CARD_P1 / P2): "" none, "new" a new card (made when the
 // game first looks for it, then that player's setting), else a card's file name.
 #pragma once
 #include <cstdint>

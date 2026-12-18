@@ -20,7 +20,7 @@ namespace vc3::gpu {
 void init_hardware();  // registers MMIO, maps PRAMIN, starts vblank + GPU threads
 void set_scanout(uint32_t addr);  // PCRTC_START, as programmed by AvSetDisplayMode
 
-// The window should be created for Vulkan (VC3_RENDERER=vulkan and built with it).
+// The window should be created for Vulkan (GSQUAD_RENDERER=vulkan and built with it).
 bool wants_vulkan_window();
 bool init(SDL_Window* window);
 // Show the newest frame in the window if there is one; returns false if nothing changed.
@@ -44,7 +44,7 @@ void toggle_fullscreen();
 // VSync, the crosshairs.
 bool fullscreen_on();
 void set_vsync(bool on);
-// While held (the fast-forward key): the game runs VC3_CHEAT_FAST_FORWARD (2, 4, 8) times as fast; 0: off.
+// While held (the fast-forward key): the game runs GSQUAD_CHEAT_FAST_FORWARD (2, 4, 8) times as fast; 0: off.
 void set_fast_forward(bool on);
 // Input scripts (testing): "fast N" runs the game N times as fast (deterministic mode: as fast as it goes), 1 normal;
 // "perf start" / "perf stop": frame timing between the two.

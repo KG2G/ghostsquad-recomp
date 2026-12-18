@@ -1,7 +1,7 @@
 // Deterministic mode (synced netplay): two PCs given the same inputs run the game identically.
 //
 // Everything the guest can observe advances on a virtual clock instead of the wall clock:
-// - Virtual time moves with guest progress (each loop back-edge, VC3_BACKEDGE, counts a fixed
+// - Virtual time moves with guest progress (each loop back-edge, GSQUAD_BACKEDGE, counts a fixed
 //   number of nanoseconds) and jumps forward to the next event when every guest thread is blocked.
 // - Device activity (vblank, timers, the APU and USB frames, wait timeouts) runs as events at fixed
 //   virtual times, from whichever guest thread holds the guest lock at a safe point; interrupts and
@@ -9,7 +9,7 @@
 // - The scheduler hands the guest lock over only at those points, in an order fixed by who made
 //   whom ready (sched::det_*), never by host thread wake-up races.
 // Virtual time never runs ahead of the wall clock (it waits), so the game keeps its normal speed.
-// VC3_DETERMINISTIC=1 turns it on (netplay turns it on for both players).
+// GSQUAD_DETERMINISTIC=1 turns it on (netplay turns it on for both players).
 #pragma once
 #include <chrono>
 #include <cstdint>
@@ -23,8 +23,8 @@ extern bool g_on;          // set once, before the first guest thread starts
 extern uint64_t g_ticks;   // back-edges run (only the guest-lock owner counts)
 extern uint64_t g_next;    // tick() runs when g_ticks reaches this
 
-void init();               // reads VC3_DETERMINISTIC
-void tick(Cpu& c);         // from VC3_BACKEDGE once g_ticks >= g_next
+void init();               // reads GSQUAD_DETERMINISTIC
+void tick(Cpu& c);         // from GSQUAD_BACKEDGE once g_ticks >= g_next
 int64_t now_ns();          // virtual nanoseconds since boot
 
 // Run fn at virtual time `at` (ns since boot). Events at the same time run in the order scheduled.

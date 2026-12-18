@@ -85,7 +85,7 @@ thread_local int64_t t_boost_until = 0;
 std::atomic<unsigned long long> g_handoffs{0}, g_handoff_ns_sum{0}, g_handoff_ns_max{0};
 std::atomic<int64_t> g_owner_since{0};      // steady-clock ns when the current owner got the lock
 void (*g_hook)() = nullptr;
-bool g_fifo = false;  // VC3_SCHED_FIFO=1: ignore priorities (the old behaviour; debugging aid)
+bool g_fifo = false;  // GSQUAD_SCHED_FIFO=1: ignore priorities (the old behaviour; debugging aid)
 
 thread_local const std::atomic<int>* t_priority = nullptr;
 
@@ -93,7 +93,7 @@ thread_local const std::atomic<int>* t_priority = nullptr;
 std::atomic<uint64_t> g_yields{0}, g_refused_irql{0}, g_refused_prio{0};
 std::atomic<uint64_t> g_io_ns{0};
 namespace {
-// VC3_TRACE_SCHED=1: once a second, how long each thread held the guest lock.
+// GSQUAD_TRACE_SCHED=1: once a second, how long each thread held the guest lock.
 bool g_trace = false;
 struct HoldStat { int priority; uint64_t ns; };
 std::map<const void*, HoldStat> g_hold;  // key: priority source (nullptr: host threads)
@@ -334,14 +334,14 @@ void start_preemption() {
     static std::once_flag once;
     std::call_once(once, [] {
         if (det::g_on) return;  // no wall-clock time slices (det_tick counts back-edges instead)
-        g_fifo = std::getenv("VC3_SCHED_FIFO") != nullptr;
-        g_trace = std::getenv("VC3_TRACE_SCHED") != nullptr;
+        g_fifo = std::getenv("GSQUAD_SCHED_FIFO") != nullptr;
+        g_trace = std::getenv("GSQUAD_TRACE_SCHED") != nullptr;
         // Time slice for round-robin among equal-priority threads: about the Xbox
         // kernel's quantum (~20 ms). Higher-priority threads don't wait for it (they
         // preempt at the next back-edge). Much shorter slices let freshly created
         // threads run before their creator can suspend them, which the real kernel
-        // wouldn't, and which deadlocked CRI's thread setup. VC3_SLICE_US overrides.
-        static const int slice_us = std::getenv("VC3_SLICE_US") ? std::atoi(std::getenv("VC3_SLICE_US")) : 20000;
+        // wouldn't, and which deadlocked CRI's thread setup. GSQUAD_SLICE_US overrides.
+        static const int slice_us = std::getenv("GSQUAD_SLICE_US") ? std::atoi(std::getenv("GSQUAD_SLICE_US")) : 20000;
         // The slice is the owner's own: counted from when it got the lock (like NT's
         // per-thread quantum), so a thread that just got the CPU isn't cut off at once.
         std::thread([] {
@@ -416,7 +416,7 @@ uint64_t g_dslice_start = 0;
 bool g_dpreempt = false;
 thread_local DetT* t_det = nullptr;
 // About the Xbox kernel's ~20 ms quantum at the default 20 ns per back-edge.
-const uint64_t kDetSlice = std::getenv("VC3_DET_SLICE") ? std::strtoull(std::getenv("VC3_DET_SLICE"), nullptr, 10) : 1'000'000;
+const uint64_t kDetSlice = std::getenv("GSQUAD_DET_SLICE") ? std::strtoull(std::getenv("GSQUAD_DET_SLICE"), nullptr, 10) : 1'000'000;
 
 size_t det_best() {  // (g_dm held, queue not empty)
     size_t best = 0;

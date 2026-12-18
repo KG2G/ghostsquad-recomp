@@ -85,7 +85,7 @@ void debug_service(Cpu& c) {
 }
 
 void rdtsc(Cpu& c) {
-    kernel::ke::note_clock_read("rdtsc", rd<u32>(c.esp));  // (VC3_TRACE_CLOCKS: the caller of the rdtsc helper)
+    kernel::ke::note_clock_read("rdtsc", rd<u32>(c.esp));  // (GSQUAD_TRACE_CLOCKS: the caller of the rdtsc helper)
     // Chihiro's Pentium III runs at 733 MHz. The host TSC rate is unrelated, so
     // derive a 733 MHz counter from the monotonic clock.
     if (det::g_on) {  // the virtual clock (det.h)

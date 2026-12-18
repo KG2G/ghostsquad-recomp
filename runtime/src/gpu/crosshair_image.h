@@ -1,4 +1,4 @@
-// Custom crosshair images (VC3_CROSSHAIR_IMAGE_P1 / _P2: an image file per player; PNG, BMP, TGA,
+// Custom crosshair images (GSQUAD_CROSSHAIR_IMAGE_P1 / _P2: an image file per player; PNG, BMP, TGA,
 // JPG, GIF). An image larger than the crosshair's size is scaled down to fit it (keeping its shape);
 // a smaller one is drawn pixel for pixel. Prepared for drawing without blending (the Vulkan window
 // path only copies pixels): fully transparent parts are left out; partly transparent ones are
@@ -18,7 +18,7 @@ struct Image {
 
 // Player p's image fitted into `size` x `size` pixels, or nullptr (none set, or it couldn't be read).
 const Image* get(int player, int size);
-// Crosshair style (VC3_CROSSHAIR_STYLE at start; this while playing): "standard" (none of these images),
+// Crosshair style (GSQUAD_CROSSHAIR_STYLE at start; this while playing): "standard" (none of these images),
 // "game" (the game's own cursor: its menus' rings, P1 cyan, P2 red) or "custom" (the image files).
 void set_style(const std::string& name);
 // Whether `path` is an image this can read, and its size (the launcher shows it).

@@ -113,7 +113,7 @@ void ensure_loaded(int p) {
     Slot& s = g_slot[p];
     if (s.loaded) return;
     s.loaded = true;
-    const char* e = std::getenv(p == 0 ? "VC3_CARD_P1" : "VC3_CARD_P2");
+    const char* e = std::getenv(p == 0 ? "GSQUAD_CARD_P1" : "GSQUAD_CARD_P2");
     s.choice = e ? e : "";
     s.file.clear();
     s.data.clear();
@@ -147,7 +147,7 @@ void make_new(int p) {
 }  // namespace
 
 std::string folder() {
-    const char* e = std::getenv("VC3_CARDS_DIR");
+    const char* e = std::getenv("GSQUAD_CARDS_DIR");
     return e && *e ? e : "work/cards";
 }
 
@@ -205,10 +205,10 @@ std::atomic<bool> g_slot_open[2] = {false, false}, g_taken_out[2] = {false, fals
 void set_slot_open(int p, bool open) {
     p &= 1;
     if (open == g_slot_open[p].exchange(open, std::memory_order_relaxed)) return;
-    if (std::getenv("VC3_TRACE_USB")) std::fprintf(stderr, "[cards] player %d: slot %s\n", p + 1, open ? "open" : "closed");
+    if (std::getenv("GSQUAD_TRACE_USB")) std::fprintf(stderr, "[cards] player %d: slot %s\n", p + 1, open ? "open" : "closed");
 }
 void take_out(int p) {
-    if (!g_taken_out[p & 1].exchange(true) && std::getenv("VC3_TRACE_USB"))
+    if (!g_taken_out[p & 1].exchange(true) && std::getenv("GSQUAD_TRACE_USB"))
         std::fprintf(stderr, "[cards] player %d: card taken out\n", (p & 1) + 1);
 }
 void end_of_game(int p) { g_taken_out[p & 1] = false; }

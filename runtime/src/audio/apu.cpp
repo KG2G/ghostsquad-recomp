@@ -102,9 +102,9 @@ uint32_t g_sge_handle = 0;
 bool g_trace = false;
 std::set<uint32_t> g_seen;
 struct { uint32_t frames, idle_frames, voices, traps, fetches, locked_skips, underruns, lock_waits, idle_trapped, idle_halted; } g_stat{};
-bool g_mute[kMaxVoices] = {};  // VC3_APU_MUTE=v,v,... / VC3_APU_SOLO (debugging)
+bool g_mute[kMaxVoices] = {};  // GSQUAD_APU_MUTE=v,v,... / GSQUAD_APU_SOLO (debugging)
 double g_bin_energy[kMixbins] = {};  // per-mixbin signal energy since the last status line
-// VC3_TRACE_APU: how long front-end traps stay open (raised -> DSOUND resumes the FE), in ns.
+// GSQUAD_TRACE_APU: how long front-end traps stay open (raised -> DSOUND resumes the FE), in ns.
 std::atomic<int64_t> g_trap_raised_ns{0}, g_trap_open_sum_ns{0}, g_trap_open_max_ns{0}, g_traps_closed{0};
 int64_t now_ns() { return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count(); }
 
@@ -165,9 +165,9 @@ void voice_off(uint16_t v) {
     notify(v, n);
 }
 
-const bool g_trace_traps = std::getenv("VC3_TRACE_TRAPS") != nullptr;  // (testing) idle-voice traps and their acknowledgements
+const bool g_trace_traps = std::getenv("GSQUAD_TRACE_TRAPS") != nullptr;  // (testing) idle-voice traps and their acknowledgements
 
-// VC3_TRACE_APU: why a voice stopped (with its buffer, to match the VOICE_ON line).
+// GSQUAD_TRACE_APU: why a voice stopped (with its buffer, to match the VOICE_ON line).
 void trace_stop(uint16_t v, const char* why) {
     if (!g_trace) return;
     std::fprintf(stderr, "[apu] voice %u stop: %s (ba %06x cbo %06x, state %08x)\n", v, why, vget(v, V_BA) & 0xFFFFFF,
@@ -186,13 +186,13 @@ uint32_t sge_addr(uint32_t linear);
 
 void adpcm_decode(const uint8_t* in, int channels, int16_t* out);
 
-// VC3_DUMP_VOICES=dir (testing): every one-shot mono voice (ADPCM or 16-bit) that starts is logged to
+// GSQUAD_DUMP_VOICES=dir (testing): every one-shot mono voice (ADPCM or 16-bit) that starts is logged to
 // dir/voices.log (time, stage frame, the sound request being run, voice, sample hash, length, pitch) and
 // its samples saved once as dir/<hash>.raw (s16 mono) -- for matching the game's lines to arcade recordings.
 std::atomic<uint32_t> g_request_tag{0}, g_sequence_tag{0};
 std::atomic<int> g_sequence_frame{-1};
 void dump_voice(uint16_t v) {
-    static const char* dir = std::getenv("VC3_DUMP_VOICES");
+    static const char* dir = std::getenv("GSQUAD_DUMP_VOICES");
     if (!dir || !*dir) return;
     const uint32_t fmt = vget(v, V_FMT);
     const uint32_t cs = fmt >> 30, ss = (fmt >> 28) & 3;
@@ -226,7 +226,7 @@ void dump_voice(uint16_t v) {
         std::snprintf(name, sizeof name, "%s/%016llx.raw", dir, (unsigned long long)h);
         if (FILE* f = std::fopen(name, "wb")) { std::fwrite(pcm.data(), 2, pcm.size(), f); std::fclose(f); }
     }
-    static FILE* log = [] { char n[512]; std::snprintf(n, sizeof n, "%s/voices.log", std::getenv("VC3_DUMP_VOICES")); return std::fopen(n, "w"); }();
+    static FILE* log = [] { char n[512]; std::snprintf(n, sizeof n, "%s/voices.log", std::getenv("GSQUAD_DUMP_VOICES")); return std::fopen(n, "w"); }();
     if (log) {
         std::fprintf(log, "%.4f sf %d req %08x voice %u sample %016llx len %zu pitch %d seq %08x posted %d\n", now_ns() / 1e9,
                      0, g_request_tag.load(), v, (unsigned long long)h, pcm.size(),
@@ -327,9 +327,9 @@ constexpr FieldMethod kFieldMethods[] = {
     {0x3A4, V_LBO, 0xFFFFFF}, {0x3D8, V_OFFSET, 0xFFFFFF}, {0x3DC, V_NEXT, 0xFFFFFF},
 };
 
-int g_trace_voice = -1;  // VC3_TRACE_APU_VOICE=v: log every method touching voice v
+int g_trace_voice = -1;  // GSQUAD_TRACE_APU_VOICE=v: log every method touching voice v
 
-// VC3_TRACE_APU: the last APU accesses (FE methods, register reads and writes, idle-voice
+// GSQUAD_TRACE_APU: the last APU accesses (FE methods, register reads and writes, idle-voice
 // traps), dumped when a looping voice is released before it has played anything -- to see
 // what the game did and read in between.
 struct TraceEvent { char kind; uint32_t a, b, c; };
@@ -774,7 +774,7 @@ void process_voice(uint16_t v, float (*mix)[kFrame]) {
 // stand-in: a Freeverb-style stereo reverb (Jezar's public-domain design: 8 damped
 // comb filters + 4 all-pass filters per channel). The game's per-voice send levels
 // still decide how much of each sound is reverberated; the room character is generic.
-// VC3_REVERB=0 disables it, VC3_REVERB=x scales the wet level (default 1).
+// GSQUAD_REVERB=0 disables it, GSQUAD_REVERB=x scales the wet level (default 1).
 class Reverb {
 public:
     void init(float room, float damp) {
@@ -801,7 +801,7 @@ public:
 
 private:
     static int scale(int n) { return n * 48000 / 44100; }
-    // Freeverb's stock wet scale. Measured in-game (VC3_TRACE_APU "reverb rms" vs "send
+    // Freeverb's stock wet scale. Measured in-game (GSQUAD_TRACE_APU "reverb rms" vs "send
     // rms"), it gives roughly unity gain from the I3DL2 send to the reverb output.
     static constexpr float kWetScale = 3.0f;
     struct Comb {
@@ -880,15 +880,15 @@ void downmix(const float (*mix)[kFrame], float* out /* kFrame*2 */) {
     }
 }
 
-// VC3_APU_STEMS=ba,ba,... (debugging): every voice playing one of those buffers (base address, hex,
-// as VC3_TRACE_APU prints it) is also written on its own to work/stems/<ba>.wav (dry, stereo downmix,
-// time-aligned with VC3_WAV), from VC3_APU_STEMS_FROM seconds of audio on.
+// GSQUAD_APU_STEMS=ba,ba,... (debugging): every voice playing one of those buffers (base address, hex,
+// as GSQUAD_TRACE_APU prints it) is also written on its own to work/stems/<ba>.wav (dry, stereo downmix,
+// time-aligned with GSQUAD_WAV), from GSQUAD_APU_STEMS_FROM seconds of audio on.
 struct Stem { uint32_t ba; FILE* f = nullptr; uint32_t bytes = 0; float buf[kFrame * 2] = {}; bool used = false; };
 std::deque<Stem> g_stems;  // (deque: pointers stay valid as stems are added)
-bool g_stems_auto = false;  // VC3_APU_STEMS=loop: every looping or streaming voice
+bool g_stems_auto = false;  // GSQUAD_APU_STEMS=loop: every looping or streaming voice
 uint64_t g_frames_total = 0, g_stems_from = 0;
 void stems_init() {
-    if (const char* e = std::getenv("VC3_APU_STEMS"); e && !std::strcmp(e, "loop")) g_stems_auto = true;
+    if (const char* e = std::getenv("GSQUAD_APU_STEMS"); e && !std::strcmp(e, "loop")) g_stems_auto = true;
     else if (e)
         for (const char* p = e; *p;) {
             char* end;
@@ -898,7 +898,7 @@ void stems_init() {
             g_stems.push_back(st);
             p = *end ? end + 1 : end;
         }
-    if (const char* e = std::getenv("VC3_APU_STEMS_FROM")) g_stems_from = uint64_t(std::atof(e) * 48000 / kFrame);
+    if (const char* e = std::getenv("GSQUAD_APU_STEMS_FROM")) g_stems_from = uint64_t(std::atof(e) * 48000 / kFrame);
 }
 Stem* stem_for(uint16_t v) {
     if (g_stems.empty() && !g_stems_auto) return nullptr;
@@ -1015,7 +1015,7 @@ bool run_frame(float* out) {
                 ++g_stat.locked_skips;
             } else if (!g_mute[v]) {
                 ++g_stat.voices;
-                if (Stem* st = stem_for(v)) {  // VC3_APU_STEMS: this voice on its own as well
+                if (Stem* st = stem_for(v)) {  // GSQUAD_APU_STEMS: this voice on its own as well
                     float solo[kMixbins][kFrame] = {};
                     process_voice(v, solo);
                     for (int b = 0; b < kMixbins; ++b)
@@ -1217,9 +1217,9 @@ void det_chunk(uint64_t n) {
         // The queue's level steers the playback speed: the game's clock runs slower than the real one now and then (a
         // heavy scene below 60 frames a second, a frame held back, a wait for the other PC), and the sound comes from
         // the game's clock -- stretched a little meanwhile (same pitch), it plays on instead of running dry (a click
-        // and a gap each time); ahead, a little shorter. Near the target level it plays as made. VC3_DET_AUDIO_STRETCH=0:
+        // and a gap each time); ahead, a little shorter. Near the target level it plays as made. GSQUAD_DET_AUDIO_STRETCH=0:
         // off (testing).
-        static const bool stretch = !(std::getenv("VC3_DET_AUDIO_STRETCH") && !std::strcmp(std::getenv("VC3_DET_AUDIO_STRETCH"), "0"));
+        static const bool stretch = !(std::getenv("GSQUAD_DET_AUDIO_STRETCH") && !std::strcmp(std::getenv("GSQUAD_DET_AUDIO_STRETCH"), "0"));
         if (!g_stream || !stretch) {
             if (!g_stream || queued < 48000 * 4 * 150 / 1000) output(buf, kFrame * kFramesPerChunk);
         } else {
@@ -1446,18 +1446,18 @@ void set_sequence_tag(uint32_t cmd, int posted_frame) {
 }
 
 void init(bool play) {
-    g_trace = std::getenv("VC3_TRACE_APU") != nullptr;
-    if (const char* s = std::getenv("VC3_VOLUME")) g_volume = std::strtof(s, nullptr);
-    if (const char* s = std::getenv("VC3_MUSIC_VOLUME")) g_music_volume = std::strtof(s, nullptr);
-    if (const char* s = std::getenv("VC3_SFX_VOLUME")) g_sfx_volume = std::strtof(s, nullptr);
-    if (const char* s = std::getenv("VC3_APU_MUTE"))
+    g_trace = std::getenv("GSQUAD_TRACE_APU") != nullptr;
+    if (const char* s = std::getenv("GSQUAD_VOLUME")) g_volume = std::strtof(s, nullptr);
+    if (const char* s = std::getenv("GSQUAD_MUSIC_VOLUME")) g_music_volume = std::strtof(s, nullptr);
+    if (const char* s = std::getenv("GSQUAD_SFX_VOLUME")) g_sfx_volume = std::strtof(s, nullptr);
+    if (const char* s = std::getenv("GSQUAD_APU_MUTE"))
         for (char* e; *s; s = *e ? e + 1 : e) {
             const long v = std::strtol(s, &e, 0);
             if (e == s) break;
             if (v >= 0 && v < kMaxVoices) g_mute[v] = true;
         }
-    if (const char* s = std::getenv("VC3_TRACE_APU_VOICE")) g_trace_voice = std::atoi(s);
-    if (const char* s = std::getenv("VC3_APU_SOLO")) {  // mute every voice except these
+    if (const char* s = std::getenv("GSQUAD_TRACE_APU_VOICE")) g_trace_voice = std::atoi(s);
+    if (const char* s = std::getenv("GSQUAD_APU_SOLO")) {  // mute every voice except these
         bool keep[kMaxVoices] = {};
         for (char* e; *s; s = *e ? e + 1 : e) {
             const long v = std::strtol(s, &e, 0);
@@ -1467,18 +1467,18 @@ void init(bool play) {
         for (int v = 0; v < kMaxVoices; ++v) g_mute[v] = !keep[v];
     }
     for (uint32_t r = TVL2D; r <= 0x2074; r += 4) reg(r) = kNoVoice;
-    if (const char* r = std::getenv("VC3_REVERB")) g_reverb_wet = std::strtof(r, nullptr);
+    if (const char* r = std::getenv("GSQUAD_REVERB")) g_reverb_wet = std::strtof(r, nullptr);
     stems_init();
     g_reverb.init(0.5f, 0.5f);
     mmio::register_range(kBase, kSize, "apu", read, write);
     aci::init();
 
-    if (const char* path = std::getenv("VC3_WAV")) {
+    if (const char* path = std::getenv("GSQUAD_WAV")) {
         g_wav = std::fopen(path, "wb");
         if (g_wav) wav_header();
         else std::fprintf(stderr, "[apu] can't write %s\n", path);
     }
-    if (const char* a = std::getenv("VC3_AUDIO")) play = std::strcmp(a, "0") != 0;
+    if (const char* a = std::getenv("GSQUAD_AUDIO")) play = std::strcmp(a, "0") != 0;
     if (play) {
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
             std::fprintf(stderr, "[apu] SDL audio init failed: %s\n", SDL_GetError());

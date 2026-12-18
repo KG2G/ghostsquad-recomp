@@ -3,7 +3,7 @@
 #include "io/jvs.h"
 #include "gpu/frame_match.h"
 #include "io/input.h"
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
 #include "gpu/vk_present.h"
 #include "gpu/gl_device.h"
 #endif
@@ -50,7 +50,7 @@ namespace vc3::gpu::pgraph::glb { uint64_t draw_count(); }
 
 namespace vc3::gpu {
 
-// VC3_FAST_UNTIL (testing): set when fast-forward should end early (VC3_FAST_STOP_FRAME, hooks.cpp).
+// GSQUAD_FAST_UNTIL (testing): set when fast-forward should end early (GSQUAD_FAST_STOP_FRAME, hooks.cpp).
 std::atomic<bool> g_fast_stop{false};
 std::atomic<bool> g_fast_hold{false};  // the fast-forward key is held (set_fast_forward)
 std::atomic<int> g_script_fast{1};     // an input script's "fast N" (set_script_fast)
@@ -72,7 +72,7 @@ constexpr u32 PMC = 0x000000, PBUS = 0x001000, PFIFO = 0x002000, PTIMER = 0x0090
               USER = 0x800000;
 
 bool trace() {
-    static const bool on = std::getenv("VC3_TRACE_GPU") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_GPU") != nullptr;
     return on;
 }
 
@@ -160,7 +160,7 @@ u32 ramht_lookup(u32 handle) {
     }
     return (ramin32(e + 4) & 0xFFFF) << 4;
 }
-// VC3_TRACE_HITCH=1: frame times as the display sees them (vblanks at which the
+// GSQUAD_TRACE_HITCH=1: frame times as the display sees them (vblanks at which the
 // picture changed: a new display buffer, or a new frame written into it). Logs every frame longer than
 // 20 ms with what happened meanwhile, and a summary every 5 s.
 extern std::atomic<u64> g_gpu_busy_total_ns;
@@ -219,8 +219,8 @@ void note_frame_light() {
     if (u64 us = u64(ms * 1000.0), w = g_perf_worst_us.load(std::memory_order_relaxed); us > w) g_perf_worst_us.store(us, std::memory_order_relaxed);
     over20 += ms > 20.0;
     over33 += ms > 33.0;
-    // VC3_PERF_SECONDS=N (testing): the report every N s instead of every minute.
-    static const int every_s = std::getenv("VC3_PERF_SECONDS") ? std::max(1, std::atoi(std::getenv("VC3_PERF_SECONDS"))) : 60;
+    // GSQUAD_PERF_SECONDS=N (testing): the report every N s instead of every minute.
+    static const int every_s = std::getenv("GSQUAD_PERF_SECONDS") ? std::max(1, std::atoi(std::getenv("GSQUAD_PERF_SECONDS"))) : 60;
     if (now - report > std::chrono::seconds(every_s)) {
         static unsigned long long last_polls = 0;
         const unsigned long long polls = io::poll_count();
@@ -265,7 +265,7 @@ void note_frame_light() {
     }
 }
 void note_frame() {
-    static const bool on = std::getenv("VC3_TRACE_HITCH") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_HITCH") != nullptr;
     if (!on) {
         note_frame_light();
         return;
@@ -314,10 +314,10 @@ void note_frame() {
 
 
 // ------------------------------------------------------------------ methods
-// VC3_FLIP_STALL=0: old behaviour (never stall on a full flip queue).
-std::atomic<s64> g_flip_write_ns{0};  // when the latest FLIP_INCREMENT_WRITE was processed (VC3_TRACE_GAMESTEP)
+// GSQUAD_FLIP_STALL=0: old behaviour (never stall on a full flip queue).
+std::atomic<s64> g_flip_write_ns{0};  // when the latest FLIP_INCREMENT_WRITE was processed (GSQUAD_TRACE_GAMESTEP)
 s64 to_ns(Clock::time_point t);
-const bool g_flip_stall = !(std::getenv("VC3_FLIP_STALL") && !std::strcmp(std::getenv("VC3_FLIP_STALL"), "0"));
+const bool g_flip_stall = !(std::getenv("GSQUAD_FLIP_STALL") && !std::strcmp(std::getenv("GSQUAD_FLIP_STALL"), "0"));
 // Deterministic mode (det.h, netplay): the GPU runs only while the guest waits for it (det_drain), so everything
 // it writes to guest memory lands at fixed points. A FLIP_STALL that would block parks it (the guest carries on;
 // the vblank handler frees it, and the next drain runs on). (From hotd3-recomp.)
@@ -325,7 +325,7 @@ std::condition_variable_any g_drain_cv;  // (with g.m)
 bool g_det_flip_parked = false;
 std::atomic<u64> g_park_ns[2] = {};  // (deterministic GPU thread) time parked at flips / traps
 std::atomic<u64> g_park_n[2] = {};
-// VC3_DET_TRACE_FRAME=from:to (testing): GPU/guest events with wall and virtual times, guest vblanks from..to.
+// GSQUAD_DET_TRACE_FRAME=from:to (testing): GPU/guest events with wall and virtual times, guest vblanks from..to.
 std::atomic<bool> g_tf_on{false};
 std::atomic<u64> g_meth_n{0};  // (traces) method words processed
 std::map<u32, u64> g_meth_hist;  // (traces, GPU thread) words per (subchannel, first method) while tracing
@@ -356,7 +356,7 @@ bool g_guest_waits_gpu = false;  // (under g.m) the guest waits in a drain for t
 void det_publish(bool block);
 void gpu_settle(std::unique_lock<std::recursive_mutex>& lk) {
     static const s64 settle = [] {
-        const char* e = std::getenv("VC3_DET_SETTLE_US");
+        const char* e = std::getenv("GSQUAD_DET_SETTLE_US");
         return e ? s64(std::atoll(e)) * 1000 : s64(200'000);
     }();
     const s64 until = g_release_vt + settle;
@@ -373,15 +373,15 @@ u32 g_trap_get = ~0u;          // (under g.m) where the GPU thread took its last
 bool g_vtrap = false;          // (under g.m) a virtual trap waits for the ISR (drains stop at its PUT write)
 struct { bool pending; u32 regs[2]; u64 idx; } g_saved_trap{};  // (under g.m) the GPU thread's own trap meanwhile
 bool g_det_trap_parked = false;  // (under g.m) stalled at a software method until the ISR acknowledges
-// Pipelined deterministic mode (the default; VC3_DET_PIPELINE=0: the GPU runs only inside drains, as above).
+// Pipelined deterministic mode (the default; GSQUAD_DET_PIPELINE=0: the GPU runs only inside drains, as above).
 // The GPU runs beside the guest, and what the guest could see of its work waits for the next drain: the report and
 // semaphore writes to guest memory, and the software-method interrupt. Drains come at fixed points only -- each
 // vblank, every guest access to a GPU register (except PUT), a guest with nothing to run, and every
-// VC3_DET_DRAIN_US of virtual time (testing; default none: it cost more than it helped) -- and finish the GPU's work up to there first, so the guest sees
+// GSQUAD_DET_DRAIN_US of virtual time (testing; default none: it cost more than it helped) -- and finish the GPU's work up to there first, so the guest sees
 // the same as before, just at fewer points. (Serialised, the guest and the GPU thread's work added up: too slow for
 // the Steam Deck.)
 bool det_pipe() {
-    static const bool on = det::g_on && !(std::getenv("VC3_DET_PIPELINE") && !std::strcmp(std::getenv("VC3_DET_PIPELINE"), "0"));
+    static const bool on = det::g_on && !(std::getenv("GSQUAD_DET_PIPELINE") && !std::strcmp(std::getenv("GSQUAD_DET_PIPELINE"), "0"));
     return on;
 }
 struct DetWrite {
@@ -393,7 +393,7 @@ struct DetWrite {
 std::deque<DetWrite> g_det_writes;  // (under g.m)
 bool g_det_irq = false;              // (under g.m) an interrupt the GPU raised, for the next drain (unpipelined)
 // Lagged drains (pipelined). A drain needn't wait for ALL the commands the guest has given: the guest's PUT writes
-// are numbered, and most drains wait only for those written VC3_DET_LAG_US (default 14000: heavy scenes keep more frames than at 12000; 16000 hung mission 1 once, 18000 the attract demo) of virtual time earlier
+// are numbered, and most drains wait only for those written GSQUAD_DET_LAG_US (default 14000: heavy scenes keep more frames than at 12000; 16000 hung mission 1 once, 18000 the attract demo) of virtual time earlier
 // -- the GPU may trail the game as on the real machine, instead of catching up at every look. What the guest sees
 // (GET, the GPU's memory writes, the software-method interrupt) is the GPU's state at the end of that numbered
 // write's commands -- or where it stopped before it (a FLIP_STALL or a software method waiting for the guest):
@@ -409,7 +409,7 @@ s64 g_model_free = 0;  // (under g.m, cost model) virtual time the modelled GPU 
 // The modelled GPU's speed: virtual ns per KB of commands (0: a fixed lag instead). Changed only at fixed frames
 // (det_cost_adapt, from netplay's synced controls), so it is the same on both PCs at every PUT.
 s64 g_cost_ns_kb = [] {
-    const char* e = std::getenv("VC3_DET_COST_NS_KB");
+    const char* e = std::getenv("GSQUAD_DET_COST_NS_KB");
     return e ? s64(std::atoll(e)) : s64(16000);
 }();
 u64 g_model_bytes = 0;  // (under g.m) command bytes the model has costed, for det_gpu_load
@@ -436,16 +436,16 @@ void det_mark_hook(u32 addr, u32 bytes) {  // (GPU thread)
 u64 g_get_seen_put = ~0ull, g_get_seen_vis = ~0ull;  // (guest) the last GET read: polling without new commands?
 s64 det_lag_ns() {
     static const s64 ns = [] {
-        const char* e = std::getenv("VC3_DET_LAG_US");
+        const char* e = std::getenv("GSQUAD_DET_LAG_US");
         return s64(e ? std::max(0.0, std::atof(e)) : 14000.0) * 1000;
     }();
     return ns;
 }
 // The displayed picture's write-back to guest RAM (asynchronous) doesn't hold back "done": it lands in render-target
 // pages, which aren't game state (the netplay fingerprint skips them; the game logic doesn't read them). Holding it
-// (VC3_DET_RB_HOLD=1, testing) kept the guest waiting ~1.5 ms a frame for the GPU's copy at each frame's trap.
+// (GSQUAD_DET_RB_HOLD=1, testing) kept the guest waiting ~1.5 ms a frame for the GPU's copy at each frame's trap.
 bool det_rb_hold() {
-    static const bool on = std::getenv("VC3_DET_RB_HOLD") && std::strcmp(std::getenv("VC3_DET_RB_HOLD"), "0");
+    static const bool on = std::getenv("GSQUAD_DET_RB_HOLD") && std::strcmp(std::getenv("GSQUAD_DET_RB_HOLD"), "0");
     return on;
 }
 // (GPU thread, after each command) passed the watched PUT value: those writes are done.
@@ -481,13 +481,13 @@ void det_put_locked(u32 v) {
     const u32 prev = !g_puts.empty() ? g_puts.back().val : g.dma_put.load();
     const u64 idx = ++g_put_idx;
     const s64 now = det::now_ns();
-    // When the guest sees these commands done. Fixed lag: the lag from now. Cost model (VC3_DET_COST_NS_KB): a
+    // When the guest sees these commands done. Fixed lag: the lag from now. Cost model (GSQUAD_DET_COST_NS_KB): a
     // modelled GPU working through them at a fixed speed per byte (from the commands alone: the same on every PC)
     // -- light frames show soon, heavy ones late, as on a slow real GPU (the game then skips a picture and keeps
     // its pace, as in single play, instead of the whole game waiting for this PC's GPU thread).
     s64 due = now + det_lag_ns();
     if (const s64 ns_kb = g_cost_ns_kb; ns_kb > 0) {
-        static const s64 min_ns = std::getenv("VC3_DET_COST_MIN_US") ? std::atoll(std::getenv("VC3_DET_COST_MIN_US")) * 1000 : 2'000'000;
+        static const s64 min_ns = std::getenv("GSQUAD_DET_COST_MIN_US") ? std::atoll(std::getenv("GSQUAD_DET_COST_MIN_US")) * 1000 : 2'000'000;
         const u64 bytes = v > prev ? v - prev : 64 * 1024;  // (a wrap or jump: a typical batch)
         const s64 start = std::max(g_model_free, now);
         g_model_free = start + s64(bytes * u64(ns_kb) / 1024);
@@ -518,7 +518,7 @@ void zpass_poll() {
     static std::vector<std::pair<u32, u32>> done;
     done.clear();
     pgraph::glb::zpass_finished(done);
-    static const bool tr = std::getenv("VC3_TRACE_ZPASS") != nullptr;  // (testing) the counts, every 30th
+    static const bool tr = std::getenv("GSQUAD_TRACE_ZPASS") != nullptr;  // (testing) the counts, every 30th
     static u64 k = 0;
     for (const auto& [a, n] : done) {
         wr<u32>(a, n);
@@ -546,7 +546,7 @@ void kelvin_method(u32 method, u32 data) {
         }
         case 0x0130: {  // FLIP_STALL
             if (pgraph::glb::active() && !det::g_on) zpass_poll();
-            if (static const char* e = std::getenv("VC3_TRACE_FLIPS"); e && std::strchr(e, ':')) {
+            if (static const char* e = std::getenv("GSQUAD_TRACE_FLIPS"); e && std::strchr(e, ':')) {
                 const u64 f = g.flips.load();
                 g_tf_on = f >= std::strtoull(e, nullptr, 10) && f <= std::strtoull(std::strchr(e, ':') + 1, nullptr, 10);
                 if (f == std::strtoull(std::strchr(e, ':') + 1, nullptr, 10)) {
@@ -584,9 +584,9 @@ void kelvin_method(u32 method, u32 data) {
                 }
             }
             ++g.flips;
-            // VC3_SCRIPT_BY_FLIP: the input script counts game frames instead of vblanks
+            // GSQUAD_SCRIPT_BY_FLIP: the input script counts game frames instead of vblanks
             // (identical input timing for renderers of any speed).
-            if (static const bool by_flip = std::getenv("VC3_SCRIPT_BY_FLIP") != nullptr; by_flip) io::script_tick(g.flips.load());
+            if (static const bool by_flip = std::getenv("GSQUAD_SCRIPT_BY_FLIP") != nullptr; by_flip) io::script_tick(g.flips.load());
             break;
         }
         // Z-pass pixel counts (occlusion queries; the game measures its lights' visibility for lens flares and glare):
@@ -635,7 +635,7 @@ void kelvin_method(u32 method, u32 data) {
     }
 }
 
-const bool g_gpu_dump = std::getenv("VC3_GPU_DUMP") != nullptr;  // (VC3_GPU_DUMP logs every method: no bulk path)
+const bool g_gpu_dump = std::getenv("GSQUAD_GPU_DUMP") != nullptr;  // (GSQUAD_GPU_DUMP logs every method: no bulk path)
 
 void method(int subch, u32 m, u32 data) {
     auto& s = g.sub[size_t(subch)];
@@ -650,8 +650,8 @@ void method(int subch, u32 m, u32 data) {
         std::lock_guard lk(g.counts_m);
         ++g.method_counts[{s.cls, m}];
     }
-    // VC3_GPU_DUMP=N: write the method stream of the Nth frame (FLIP_STALL to FLIP_STALL) to work/gpu_frame.txt.
-    static const long dump_frame = std::getenv("VC3_GPU_DUMP") ? std::atol(std::getenv("VC3_GPU_DUMP")) : -1;
+    // GSQUAD_GPU_DUMP=N: write the method stream of the Nth frame (FLIP_STALL to FLIP_STALL) to work/gpu_frame.txt.
+    static const long dump_frame = std::getenv("GSQUAD_GPU_DUMP") ? std::atol(std::getenv("GSQUAD_GPU_DUMP")) : -1;
     static long flips = 0;
     static std::FILE* dump = nullptr;
     if (dump_frame >= 0) {
@@ -802,11 +802,11 @@ void run_pusher(u32 base) {
     }
 }
 
-std::atomic<u64> g_gpu_busy_ns{0};  // time the pusher spent processing (VC3_FPS)
+std::atomic<u64> g_gpu_busy_ns{0};  // time the pusher spent processing (GSQUAD_FPS)
 std::atomic<u64> g_gpu_busy_total_ns{0};
 // Of that, time spent waiting inside the command stream (FLIP_STALL: for the display to take a picture;
 // a graphics interrupt the game must handle first): not work (the minute line splits it out).
-std::atomic<u64> g_gpu_wait_ns{0};  // same, never reset (VC3_TRACE_HITCH)
+std::atomic<u64> g_gpu_wait_ns{0};  // same, never reset (GSQUAD_TRACE_HITCH)
 std::atomic<u64> g_gpu_idle_ns{0};  // time the GPU thread waited for commands, never reset (det_gpu_load)
 std::atomic<bool> g_pusher_busy{false};
 u64 g_vb_missed_busy = 0, g_vb_missed_idle = 0;  // vblanks without a new frame, by GPU thread state
@@ -848,9 +848,9 @@ void gpu_thread() {
             base = dma_base((g.regs[PFIFO + 0x122C] & 0xFFFF) << 4);  // CACHE1_DMA_INSTANCE
             g_gpu_idle_ns += u64(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - i0).count());
         }
-        // VC3_TEST_GPU_STALL=T:D (testing): once, after T s of run time, the GPU thread stops for D ms -- like
+        // GSQUAD_TEST_GPU_STALL=T:D (testing): once, after T s of run time, the GPU thread stops for D ms -- like
         // the NVIDIA Windows driver compiling for seconds on the first draws after a new program file.
-        if (static const char* st = std::getenv("VC3_TEST_GPU_STALL"); st && std::strchr(st, ':')) {
+        if (static const char* st = std::getenv("GSQUAD_TEST_GPU_STALL"); st && std::strchr(st, ':')) {
             static bool done = false;
             if (!done && log::uptime() >= std::atof(st)) {
                 done = true;
@@ -873,11 +873,11 @@ void gpu_thread() {
     }
 }
 
-// VC3_SHOT_EVERY=N: write the scan-out buffer to work/shots/frame_NNNNN.ppm every N frames.
-// VC3_FLIPSHOT=N: save the displayed picture once the guest has flipped N+2 times
+// GSQUAD_SHOT_EVERY=N: write the scan-out buffer to work/shots/frame_NNNNN.ppm every N frames.
+// GSQUAD_FLIPSHOT=N: save the displayed picture once the guest has flipped N+2 times
 // (work/flipshot.ppm) -- the same game frame whatever the renderer's speed.
 void maybe_flipshot() {
-    static const long at = std::getenv("VC3_FLIPSHOT") ? std::atol(std::getenv("VC3_FLIPSHOT")) : -1;
+    static const long at = std::getenv("GSQUAD_FLIPSHOT") ? std::atol(std::getenv("GSQUAD_FLIPSHOT")) : -1;
     static bool done = false;
     if (at < 0 || done || long(g.flips.load()) < at + 2) return;
     done = true;
@@ -897,24 +897,24 @@ void maybe_flipshot() {
 
 void maybe_screenshot() {
     maybe_flipshot();
-    static const long every = std::getenv("VC3_SHOT_EVERY") ? std::atol(std::getenv("VC3_SHOT_EVERY")) : 0;
+    static const long every = std::getenv("GSQUAD_SHOT_EVERY") ? std::atol(std::getenv("GSQUAD_SHOT_EVERY")) : 0;
     if (every <= 0 || g.frames % u64(every) != 0) return;
     // Optional capture window (vblank numbers), e.g. for recording a video.
-    // (VC3_SHOT_FROM=stop: from VC3_FAST_STOP_FRAME's stop on)
-    static const bool from_stop = std::getenv("VC3_SHOT_FROM") && !std::strcmp(std::getenv("VC3_SHOT_FROM"), "stop");
-    static const u64 from = std::getenv("VC3_SHOT_FROM") && !from_stop ? std::strtoull(std::getenv("VC3_SHOT_FROM"), nullptr, 10) : 0;
+    // (GSQUAD_SHOT_FROM=stop: from GSQUAD_FAST_STOP_FRAME's stop on)
+    static const bool from_stop = std::getenv("GSQUAD_SHOT_FROM") && !std::strcmp(std::getenv("GSQUAD_SHOT_FROM"), "stop");
+    static const u64 from = std::getenv("GSQUAD_SHOT_FROM") && !from_stop ? std::strtoull(std::getenv("GSQUAD_SHOT_FROM"), nullptr, 10) : 0;
     if (from_stop && !g_fast_stop.load(std::memory_order_relaxed)) return;
-    // (VC3_SHOT_COUNT=N: N screenshots at most)
-    static const long max_shots = std::getenv("VC3_SHOT_COUNT") ? std::atol(std::getenv("VC3_SHOT_COUNT")) : 0;
+    // (GSQUAD_SHOT_COUNT=N: N screenshots at most)
+    static const long max_shots = std::getenv("GSQUAD_SHOT_COUNT") ? std::atol(std::getenv("GSQUAD_SHOT_COUNT")) : 0;
     static long shots = 0;
-    static const u64 to = std::getenv("VC3_SHOT_TO") ? std::strtoull(std::getenv("VC3_SHOT_TO"), nullptr, 10) : ~0ull;
+    static const u64 to = std::getenv("GSQUAD_SHOT_TO") ? std::strtoull(std::getenv("GSQUAD_SHOT_TO"), nullptr, 10) : ~0ull;
     if (g.frames < from || g.frames > to) return;
     if (max_shots > 0 && shots++ >= max_shots) return;
     const u32 start = g.pcrtc_start & (mem::kRamSize - 1);
     if (!start) return;
     std::filesystem::create_directories("work/shots");
     char name[64];
-    static const bool with_stage = std::getenv("VC3_SHOT_STAGE") != nullptr;  // (testing: the stage frame in the name too)
+    static const bool with_stage = std::getenv("GSQUAD_SHOT_STAGE") != nullptr;  // (testing: the stage frame in the name too)
     if (with_stage) std::snprintf(name, sizeof name, "work/shots/frame_%05llu_s%05d.ppm", (unsigned long long)g.frames, 0);
     else std::snprintf(name, sizeof name, "work/shots/frame_%05llu.ppm", (unsigned long long)g.frames);
     std::FILE* f = std::fopen(name, "wb");
@@ -941,22 +941,22 @@ void maybe_screenshot() {
 // after) races it -- jitter of a millisecond decided whether a picture was shown on this
 // refresh or the next, so pictures were shown twice and skipped at random: judder that
 // looks like ghosting with VSync on (issue #12). Missing
-// reports just leave the timer free-running. VC3_VSYNC=0 / VC3_VSYNC_LOCK=0 turn
+// reports just leave the timer free-running. GSQUAD_VSYNC=0 / GSQUAD_VSYNC_LOCK=0 turn
 // this off.
 std::atomic<bool> g_vs_locked{false};
 std::atomic<s64> g_vs_report_ns{0};  // time of the latest locked refresh (steady clock, ns)
 std::atomic<u64> g_vs_reports{0};
-std::atomic<s64> g_tick_ns{0};  // when the latest guest vblank ticked (VC3_TRACE_SCREEN)
+std::atomic<s64> g_tick_ns{0};  // when the latest guest vblank ticked (GSQUAD_TRACE_SCREEN)
 std::atomic<int> g_vs_per_vblank{1};    // display refreshes per guest vblank while lockable
 // Like the CRTC, the picture shown during a refresh is latched at vblank: the
 // window presents the buffer that was being scanned out at the last guest vblank.
 std::atomic<u64> g_display_seq{0};
 std::mutex g_tick_m;  // wait_tick: woken at every guest vblank
 std::condition_variable g_tick_cv;
-// Where between two display refreshes the locked tick falls (fraction of a refresh after one; VC3_VS_PHASE).
+// Where between two display refreshes the locked tick falls (fraction of a refresh after one; GSQUAD_VS_PHASE).
 // Halfway by default; early (0.2) with the display's own vblanks as the clock (Windows, start_kmt).
 std::atomic<double> g_vs_phase{[] {
-    const char* e = std::getenv("VC3_VS_PHASE");
+    const char* e = std::getenv("GSQUAD_VS_PHASE");
     const double v = e ? std::atof(e) : 0.5;
     return v > 0.0 && v < 1.0 ? v : 0.5;
 }()};
@@ -973,7 +973,7 @@ void vblank_tick() {
     g_display_seq.fetch_add(1, std::memory_order_release);
     g_tick_cv.notify_all();
     {
-        // VC3_TRACE_HITCH: the picture changed this vblank if the game switched
+        // GSQUAD_TRACE_HITCH: the picture changed this vblank if the game switched
         // display buffers or a frame was written into one (copy-swap scenes).
         static u32 last_start = 0;
         static u64 last_writes = 0;
@@ -986,8 +986,8 @@ void vblank_tick() {
         static u64 last_flips = 0;
         const u64 f = g.flips.load();
         if (f == last_flips) ++(g_pusher_busy ? g_vb_missed_busy : g_vb_missed_idle);
-        // VC3_TRACE_GAMESTEP (testing): guest flips per vblank -- 0 then 2 is a picture shown twice, then one skipped.
-        if (static const bool gs = std::getenv("VC3_TRACE_GAMESTEP") != nullptr; gs) {
+        // GSQUAD_TRACE_GAMESTEP (testing): guest flips per vblank -- 0 then 2 is a picture shown twice, then one skipped.
+        if (static const bool gs = std::getenv("GSQUAD_TRACE_GAMESTEP") != nullptr; gs) {
             static unsigned long h[3] = {}, n = 0, pairs = 0;
             static u64 prev_d = 1;
             const u64 d = f - last_flips;
@@ -1001,12 +1001,12 @@ void vblank_tick() {
         }
         last_flips = f;
     }
-    static const bool by_flip = std::getenv("VC3_SCRIPT_BY_FLIP") != nullptr;
+    static const bool by_flip = std::getenv("GSQUAD_SCRIPT_BY_FLIP") != nullptr;
     if (!by_flip) io::script_tick(g.frames);
     vc3::per_vblank();
     profiler::vblank(long(g.frames));
     maybe_screenshot();
-    static const bool fps = std::getenv("VC3_FPS") != nullptr;
+    static const bool fps = std::getenv("GSQUAD_FPS") != nullptr;
     if (fps && g.frames % 300 == 0) {
         static u64 last = 0;
         const u64 f = g.flips.load();
@@ -1030,7 +1030,7 @@ void vblank_tick() {
 
 // Deterministic mode: the GPU catches up with the guest's commands (see g_drain_cv).
 std::atomic<u64> g_drain_n{0}, g_drain_wait_ns{0};  // (the netplay report)
-// VC3_DET_TRACE_DRAIN (testing): drains and waits by cause (register offset, or 1 vblank, 2 timer, 3 idle, 4 post).
+// GSQUAD_DET_TRACE_DRAIN (testing): drains and waits by cause (register offset, or 1 vblank, 2 timer, 3 idle, 4 post).
 u32 g_drain_cause = 0;
 u64 g_wait_kind[5] = {};  // (under g.m) waits at vblanks, idle, GET reads, other register reads, the rest (ns)
 std::map<u32, std::pair<u64, u64>> g_drain_causes;
@@ -1051,12 +1051,12 @@ bool det_drain_old() {  // (unpipelined) true: it showed the guest something new
         g_det_draining = false;
         const u64 w = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - t0).count());
         g_drain_wait_ns += w;
-        if (static const bool tr = std::getenv("VC3_DET_TRACE_DRAIN"); tr) g_drain_causes[g_drain_cause].second += w;
+        if (static const bool tr = std::getenv("GSQUAD_DET_TRACE_DRAIN"); tr) g_drain_causes[g_drain_cause].second += w;
         // (the 10 s report: waits by kind)
         const u32 c = g_drain_cause;
         g_wait_kind[c == 1 ? 0 : c == 3 ? 1 : c == 0x800044 ? 2 : c == 2 ? 4 : (c & 0x1000000) ? 4 : 3] += w;
     }
-    if (static const bool tr = std::getenv("VC3_DET_TRACE_DRAIN"); tr) ++g_drain_causes[g_drain_cause].first;
+    if (static const bool tr = std::getenv("GSQUAD_DET_TRACE_DRAIN"); tr) ++g_drain_causes[g_drain_cause].first;
     g_drain_cause = 0;
     if (g_det_writes.empty() && !g_det_irq) return false;
     for (const DetWrite& w : g_det_writes) {
@@ -1109,11 +1109,11 @@ bool det_drain_to(u64 target) {
         tf("guest waited us/stalled", u64(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count()), stalled());
         const u64 w = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - t0).count());
         g_drain_wait_ns += w;
-        if (static const bool tr = std::getenv("VC3_DET_TRACE_DRAIN"); tr) g_drain_causes[g_drain_cause].second += w;
+        if (static const bool tr = std::getenv("GSQUAD_DET_TRACE_DRAIN"); tr) g_drain_causes[g_drain_cause].second += w;
         const u32 c = g_drain_cause;
         g_wait_kind[c == 1 ? 0 : c == 3 ? 1 : (c == USER + 0x44 || c == PFIFO + 0x1244) ? 2 : c == 5 ? 4 : (c & 0x1000000) ? 4 : 3] += w;
     }
-    if (static const bool tr = std::getenv("VC3_DET_TRACE_DRAIN"); tr) ++g_drain_causes[g_drain_cause].first;
+    if (static const bool tr = std::getenv("GSQUAD_DET_TRACE_DRAIN"); tr) ++g_drain_causes[g_drain_cause].first;
     g_drain_cause = 0;
     // Where the guest's view stops: at T, or (stopped short, parked) where the GPU waits -- everything so far.
     bool at_stall = !reached();
@@ -1234,7 +1234,7 @@ void det_drain_timer(s64 at, s64 every) {
 // -- the judder of issue #12. Only when the game runs ahead of the wall clock (a late frame shows at once).
 unsigned g_det_late[4] = {};  // vblanks on time (1 ms), late 1-5 ms, 5-10 ms, more
 void det_vblank_time(s64 v) {
-    static const bool off = std::getenv("VC3_DET_VSYNC_LOCK") && !std::strcmp(std::getenv("VC3_DET_VSYNC_LOCK"), "0");  // (testing)
+    static const bool off = std::getenv("GSQUAD_DET_VSYNC_LOCK") && !std::strcmp(std::getenv("GSQUAD_DET_VSYNC_LOCK"), "0");  // (testing)
     if (off) return;
     static u64 seen_reports = 0;
     if (g_vs_locked.load(std::memory_order_relaxed)) {
@@ -1269,7 +1269,7 @@ void det_vblank_time(s64 v) {
 
 void det_vblank(u64 n) {  // vblank n at n/60 s of virtual time
     det::schedule(s64(n * 1'000'000'000ull / 60), [n] {
-        if (static const char* e = std::getenv("VC3_DET_TRACE_FRAME"); e && std::strchr(e, ':'))
+        if (static const char* e = std::getenv("GSQUAD_DET_TRACE_FRAME"); e && std::strchr(e, ':'))
             g_tf_on = n >= std::strtoull(e, nullptr, 10) && n <= std::strtoull(std::strchr(e, ':') + 1, nullptr, 10);
         tf("guest vblank", n);
         g_drain_cause = 1;
@@ -1290,7 +1290,7 @@ void det_vblank(u64 n) {  // vblank n at n/60 s of virtual time
                 for (u64& x : g_wait_kind) x = 0;
             }
             for (unsigned& x : g_det_late) x = 0;
-            if (static const bool tr = std::getenv("VC3_DET_TRACE_DRAIN"); tr) {
+            if (static const bool tr = std::getenv("GSQUAD_DET_TRACE_DRAIN"); tr) {
                 std::lock_guard lk(g.m);
                 for (const auto& [c, v] : g_drain_causes) std::fprintf(stderr, "[det]   cause %06x: %llu drains, %.0f ms\n", c, (unsigned long long)v.first, double(v.second) / 1e6);
                 g_drain_causes.clear();
@@ -1299,9 +1299,9 @@ void det_vblank(u64 n) {  // vblank n at n/60 s of virtual time
         io::det_latch(n);  // the controls the game sees this frame (netplay: both players', may wait)
         det_vblank_time(s64(n * 1'000'000'000ull / 60));
         vblank_tick();
-        // VC3_DET_HASH=N (testing): every N vblanks, a hash of guest RAM without the GPU's pages (two runs
+        // GSQUAD_DET_HASH=N (testing): every N vblanks, a hash of guest RAM without the GPU's pages (two runs
         // with the same inputs must print the same).
-        if (static const u64 every = std::getenv("VC3_DET_HASH") ? std::strtoull(std::getenv("VC3_DET_HASH"), nullptr, 10) : 0; every && n % every == 0) {
+        if (static const u64 every = std::getenv("GSQUAD_DET_HASH") ? std::strtoull(std::getenv("GSQUAD_DET_HASH"), nullptr, 10) : 0; every && n % every == 0) {
             u64 h = 1469598103934665603ull;
             for (u32 pg = 0; pg < (mem::kRamSize >> 12); ++pg) {
                 if (det::gpu_page(pg)) continue;
@@ -1326,18 +1326,18 @@ void vblank_thread() {
             next = Clock::now();
             continue;
         }
-        // VC3_FAST_UNTIL=S (testing): run the game's frame clock VC3_FAST_FACTOR times
+        // GSQUAD_FAST_UNTIL=S (testing): run the game's frame clock GSQUAD_FAST_FACTOR times
         // faster (default 4) for its first S seconds of run time -- to reach a late scene in a
         // scripted run quickly, then play it at normal speed.
-        static const double fast_until = std::getenv("VC3_FAST_UNTIL") ? std::atof(std::getenv("VC3_FAST_UNTIL")) : 0;
-        static const double fast_factor = std::getenv("VC3_FAST_FACTOR") ? std::max(1.0, std::atof(std::getenv("VC3_FAST_FACTOR"))) : 4.0;
-        // VC3_FAST_STOP_VBLANK=N (testing): normal speed from display vblank N (the VC3_WINDOW_SHOT numbers).
-        static const u64 fast_stop_vb = std::getenv("VC3_FAST_STOP_VBLANK") ? std::strtoull(std::getenv("VC3_FAST_STOP_VBLANK"), nullptr, 10) : 0;
+        static const double fast_until = std::getenv("GSQUAD_FAST_UNTIL") ? std::atof(std::getenv("GSQUAD_FAST_UNTIL")) : 0;
+        static const double fast_factor = std::getenv("GSQUAD_FAST_FACTOR") ? std::max(1.0, std::atof(std::getenv("GSQUAD_FAST_FACTOR"))) : 4.0;
+        // GSQUAD_FAST_STOP_VBLANK=N (testing): normal speed from display vblank N (the GSQUAD_WINDOW_SHOT numbers).
+        static const u64 fast_stop_vb = std::getenv("GSQUAD_FAST_STOP_VBLANK") ? std::strtoull(std::getenv("GSQUAD_FAST_STOP_VBLANK"), nullptr, 10) : 0;
         const int sfast = g_script_fast.load(std::memory_order_relaxed);  // an input script's "fast N"
         const bool fast = sfast > 1 || (fast_until > 0 && log::uptime() < fast_until && !g_fast_stop.load(std::memory_order_relaxed) &&
                           (!fast_stop_vb || g_display_seq.load(std::memory_order_relaxed) < fast_stop_vb));
-        // The fast-forward cheat: VC3_CHEAT_FAST_FORWARD times as fast while its key is held.
-        static const double hold_factor = std::getenv("VC3_CHEAT_FAST_FORWARD") ? std::atof(std::getenv("VC3_CHEAT_FAST_FORWARD")) : 0;
+        // The fast-forward cheat: GSQUAD_CHEAT_FAST_FORWARD times as fast while its key is held.
+        static const double hold_factor = std::getenv("GSQUAD_CHEAT_FAST_FORWARD") ? std::atof(std::getenv("GSQUAD_CHEAT_FAST_FORWARD")) : 0;
         const int scene = g_scene_fast.load(std::memory_order_relaxed);
         const bool hold = (hold_factor > 1 && g_fast_hold.load(std::memory_order_relaxed)) || scene > 1;
         {  // (for the log) the speed a fast-forward reached, when it ends
@@ -1353,16 +1353,16 @@ void vblank_thread() {
             }
             was = hold;
         }
-        // VC3_SLOW_AFTER=V:F (testing): from guest vblank V on, the frame clock F times slower (every frame
-        // of a scene captured by a slow renderer, e.g. VC3_WINDOW_SHOT without dropped frames).
-        static const double slow_after = std::getenv("VC3_SLOW_AFTER") ? std::atof(std::getenv("VC3_SLOW_AFTER")) : 0;
+        // GSQUAD_SLOW_AFTER=V:F (testing): from guest vblank V on, the frame clock F times slower (every frame
+        // of a scene captured by a slow renderer, e.g. GSQUAD_WINDOW_SHOT without dropped frames).
+        static const double slow_after = std::getenv("GSQUAD_SLOW_AFTER") ? std::atof(std::getenv("GSQUAD_SLOW_AFTER")) : 0;
         static const double slow_factor = [] {
-            const char* e = std::getenv("VC3_SLOW_AFTER");
+            const char* e = std::getenv("GSQUAD_SLOW_AFTER");
             const char* c = e ? std::strchr(e, ':') : nullptr;
             return c ? std::max(1.0, std::atof(c + 1)) : 4.0;
         }();
-        // VC3_CAM_SLOW=F (dev, with VC3_CAM_NEAR): F times slower while the camera is near the spot (every frame shot).
-        static const double cam_slow = std::getenv("VC3_CAM_SLOW") ? std::max(1.0, std::atof(std::getenv("VC3_CAM_SLOW"))) : 1.0;
+        // GSQUAD_CAM_SLOW=F (dev, with GSQUAD_CAM_NEAR): F times slower while the camera is near the spot (every frame shot).
+        static const double cam_slow = std::getenv("GSQUAD_CAM_SLOW") ? std::max(1.0, std::atof(std::getenv("GSQUAD_CAM_SLOW"))) : 1.0;
         const double slow = slow_after > 0 && double(g.frames) >= slow_after ? slow_factor
                             : cam_slow > 1 && pgraph::glb::g_cam_near.load(std::memory_order_relaxed) ? cam_slow : 1.0;
         // Phase-locked loop: steer the tick to fall halfway between two display refreshes. Not while fast-forwarding
@@ -1436,7 +1436,7 @@ u32 reg_read(void*, u32 addr, unsigned size) {
         case PFIFO + 0x124C: v = g.subroutine.load(); break;  // CACHE1_DMA_SUBROUTINE
         case PTIMER + 0x400: case PTIMER + 0x410: {
             const u64 ns = u64(gpu_clock_ns());  // (deterministic mode: the virtual clock -- D3D times its GPU waits with it)
-            static const bool tr = std::getenv("VC3_TRACE_PTIMER") != nullptr;
+            static const bool tr = std::getenv("GSQUAD_TRACE_PTIMER") != nullptr;
             if (tr) std::fprintf(stderr, "[ptimer] read at t %lld\n", (long long)det::now_ns());
             v = r == PTIMER + 0x400 ? u32(ns) & ~0x1Fu : u32(ns >> 32) & 0x1FFFFFFF;
             break;
@@ -1564,7 +1564,7 @@ int g_src_w = 640, g_src_h = 480;
 bool g_src_from_ram = true;
 // The current picture as RGBA bytes, g_src_w x g_src_h (screenshots).
 void read_picture(std::vector<u8>& rgba) {
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan) {
         int w = 0, h = 0;
         if (!vkp::read_picture(rgba, w, h)) rgba.assign(size_t(g_src_w) * size_t(g_src_h) * 4, 0);
@@ -1597,7 +1597,7 @@ int det_gpu_load() {
     if (db < 256 * 1024 || g_cost_ns_kb <= 0) return state = 0;  // (loading: too little to judge)
     const s64 need = s64(dw * 1024 / db) * 115 / 100;  // (+15%: the frames vary)
     state = need > g_cost_ns_kb ? 1 : need < g_cost_ns_kb * 85 / 100 ? -1 : 0;
-    if (static const bool tr = std::getenv("VC3_TRACE_COST"); tr)
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_COST"); tr)
         std::fprintf(stderr, "[det] GPU thread %llu ns/KB (+15%%: %lld) over %llu KB, model %lld\n", (unsigned long long)(dw * 1024 / db),
                      (long long)need, (unsigned long long)(db / 1024), (long long)g_cost_ns_kb);
     return state;
@@ -1630,7 +1630,7 @@ void init_hardware() {
         if (det_pipe()) {
             det::set_idle_hook(det_idle_hook);
             det::set_mark_hook(det_mark_hook);
-            const char* us = std::getenv("VC3_DET_DRAIN_US");
+            const char* us = std::getenv("GSQUAD_DET_DRAIN_US");
             if (const s64 every = s64(us ? std::atoll(us) : 0) * 1000; every > 0) det_drain_timer(every, every);
         } else {
             det::set_post_hook(det_drain_hook);
@@ -1649,10 +1649,10 @@ namespace {
 // Display refresh state, updated about once a second from the window's display.
 SDL_Window* g_window = nullptr;
 bool g_vsync = true;
-// VC3_CROSSHAIR=on|off and VC3_CROSSHAIR_SIZE (1 = 100%) at start; set_crosshair while playing.
+// GSQUAD_CROSSHAIR=on|off and GSQUAD_CROSSHAIR_SIZE (1 = 100%) at start; set_crosshair while playing.
 std::atomic<int> g_crosshair_on{-1};  // which players get one: bit 0 player 1, bit 1 player 2 (-1: from the environment)
 std::atomic<float> g_crosshair_size{-1.0f};
-// Crosshair colors (0xRRGGBB) per player: VC3_CROSSHAIR_COLOR_P1/_P2 at start, set_crosshair_color while playing.
+// Crosshair colors (0xRRGGBB) per player: GSQUAD_CROSSHAIR_COLOR_P1/_P2 at start, set_crosshair_color while playing.
 std::atomic<uint32_t> g_crosshair_rgb[2] = {0xFF2828u, 0x288CFFu};
 double g_refresh = 0;  // Hz
 int g_vs_k = 0;        // refreshes per guest vblank if lockable, else 0
@@ -1678,7 +1678,7 @@ void update_display_mode() {
     // the display's rate, e.g. 59.94). Any faster display: guest vblanks fall on
     // refreshes picked by an accumulator, averaging exactly 60 Hz (e.g. 144 Hz: 2,3,2,3,2...),
     // so the cadence is fixed instead of depending on how two free clocks line up.
-    static const bool no_lock = std::getenv("VC3_VSYNC_LOCK") && !std::strcmp(std::getenv("VC3_VSYNC_LOCK"), "0");
+    static const bool no_lock = std::getenv("GSQUAD_VSYNC_LOCK") && !std::strcmp(std::getenv("GSQUAD_VSYNC_LOCK"), "0");
     g_vs_k = g_vsync && !no_lock && k >= 1 && k <= 4 && std::fabs(r / double(k) - 60.0) < 1.0 ? int(k) : 0;
     g_vs_per_vblank = std::max(1, g_vs_k);
     // Presents wait for vsync only where that is needed: to measure the refresh for
@@ -1688,7 +1688,7 @@ void update_display_mode() {
     const bool wayland = !std::strcmp(SDL_GetCurrentVideoDriver(), "wayland");
     const bool block = g_vsync && (g_vs_k || !wayland);
     g_present_blocks = block;
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan) vkp::set_vsync(block);
     else
 #endif
@@ -1709,10 +1709,10 @@ void update_display_mode() {
 // screen (vkp::shown_clock), not when presents return -- on GNOME (Mutter, Wayland) presents came back every
 // 16.71 ms on a 16.68 ms display (the compositor's frame scheduling), the timer locked to that slower clock and
 // ~70 pictures a minute were shown twice: judder everywhere. Same median and steering as the Windows display
-// clock. VC3_SHOWN_CLOCK=0: present returns as before.
+// clock. GSQUAD_SHOWN_CLOCK=0: present returns as before.
 bool report_shown_clock() {
-#ifdef VC3_HAVE_VULKAN
-    static const bool off = std::getenv("VC3_SHOWN_CLOCK") && !std::strcmp(std::getenv("VC3_SHOWN_CLOCK"), "0");
+#ifdef GSQUAD_HAVE_VULKAN
+    static const bool off = std::getenv("GSQUAD_SHOWN_CLOCK") && !std::strcmp(std::getenv("GSQUAD_SHOWN_CLOCK"), "0");
     long long vb = 0;
     unsigned long long cnt = 0;
     if (off || !g_vulkan || !vkp::shown_clock(vb, cnt)) return false;
@@ -1787,8 +1787,8 @@ void on_refresh(Clock::time_point now) {
 }  // namespace
 
 bool wants_vulkan_window() {
-#ifdef VC3_HAVE_VULKAN
-    const char* r = std::getenv("VC3_RENDERER");
+#ifdef GSQUAD_HAVE_VULKAN
+    const char* r = std::getenv("GSQUAD_RENDERER");
     return r && !std::strcmp(r, "vulkan");
 #else
     return false;
@@ -1797,9 +1797,9 @@ bool wants_vulkan_window() {
 
 bool init(SDL_Window* window) {
     g_window = window;
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (wants_vulkan_window()) {
-        const char* vs = std::getenv("VC3_VSYNC");
+        const char* vs = std::getenv("GSQUAD_VSYNC");
         g_vsync = !(vs && !std::strcmp(vs, "0"));
         if (!vkp::init(window)) {
             std::fprintf(stderr, "[present] Vulkan presentation unavailable\n");
@@ -1813,7 +1813,7 @@ bool init(SDL_Window* window) {
     g_glctx = SDL_GL_CreateContext(window);
     if (!g_glctx) return false;
     SDL_GL_MakeCurrent(window, g_glctx);
-    const char* vs = std::getenv("VC3_VSYNC");
+    const char* vs = std::getenv("GSQUAD_VSYNC");
     g_vsync = !(vs && !std::strcmp(vs, "0"));
     glCreateTextures(GL_TEXTURE_2D, 1, &g_ram_tex);
     glTextureStorage2D(g_ram_tex, 1, GL_RGBA8, 640, 480);
@@ -1836,7 +1836,7 @@ bool init(SDL_Window* window) {
         else std::fprintf(stderr, "[gl] renderer context: %s\n", SDL_GetError());
     }
 #else
-    if (std::getenv("VC3_NO_SHARE") == nullptr)
+    if (std::getenv("GSQUAD_NO_SHARE") == nullptr)
         pgraph::glb::set_share(SDL_EGL_GetCurrentDisplay(), SDL_EGL_GetCurrentConfig(), g_glctx);
 #endif
     update_display_mode();
@@ -1886,12 +1886,12 @@ void window_to_game(float nx, float ny, float& gx, float& gy) {
 }
 
 Clock::time_point g_surface_reset_at{};  // Vulkan: recreate the surface then (after a fullscreen switch)
-// Windows (elsewhere with VC3_VK_RESET_SURFACE=1, for testing).
+// Windows (elsewhere with GSQUAD_VK_RESET_SURFACE=1, for testing).
 bool surface_resets() {
 #ifdef _WIN32
     return true;
 #else
-    static const bool on = std::getenv("VC3_VK_RESET_SURFACE") != nullptr;
+    static const bool on = std::getenv("GSQUAD_VK_RESET_SURFACE") != nullptr;
     return on;
 #endif
 }
@@ -1903,20 +1903,20 @@ bool g_kmt = false;  // the lock is on the display's real vblanks (report_kmt_ti
 // unreliable (switch_to_kmt): then the borderless window exactly screen-sized, presents vsync'd into 3 images, the
 // tick early in each refresh (0.2). On a Steam Deck to a TV this took camera moves from constant judder to smooth;
 // on a desktop (NVIDIA, 59.95 Hz) the compositor path stays smoother, so it isn't used everywhere.
-// VC3_KMT_VBLANK=1: from the start; =0: never. VC3_BORDERLESS_EXACT=0/1, VC3_VK_IMAGES, VC3_VS_PHASE override parts.
+// GSQUAD_KMT_VBLANK=1: from the start; =0: never. GSQUAD_BORDERLESS_EXACT=0/1, GSQUAD_VK_IMAGES, GSQUAD_VS_PHASE override parts.
 void start_kmt() {
 #ifdef _WIN32
     static bool tried = false;
     if (tried || !g_window) return;
     tried = true;
-    const char* off = std::getenv("VC3_KMT_VBLANK");
+    const char* off = std::getenv("GSQUAD_KMT_VBLANK");
     if (off && !std::strcmp(off, "0")) return;
     void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
     g_kmt = platform::kmt_vblank_start(hwnd);
     std::fprintf(stderr, "[present] display vblank clock (graphics kernel): %s\n", g_kmt ? "on" : "not available");
     if (!g_kmt) return;
-    if (!std::getenv("VC3_VK_IMAGES")) platform::set_env("VC3_VK_IMAGES", "3");
-    if (!std::getenv("VC3_VS_PHASE")) g_vs_phase.store(0.2);
+    if (!std::getenv("GSQUAD_VK_IMAGES")) platform::set_env("GSQUAD_VK_IMAGES", "3");
+    if (!std::getenv("GSQUAD_VS_PHASE")) g_vs_phase.store(0.2);
     g_pacing = -1;  // (choose again: vsync'd presents)
 #endif
 }
@@ -1929,11 +1929,11 @@ void switch_to_kmt(const char* why) {
     static bool done = false;
     if (done) return;
     done = true;
-    const char* e = std::getenv("VC3_KMT_VBLANK");
+    const char* e = std::getenv("GSQUAD_KMT_VBLANK");
     if (e && !std::strcmp(e, "0")) return;
     std::fprintf(stderr, "[present] %s: switching to the display's own vblanks\n", why);
     start_kmt();
-    const char* ex = std::getenv("VC3_BORDERLESS_EXACT");
+    const char* ex = std::getenv("GSQUAD_BORDERLESS_EXACT");
     SDL_Rect b{};
     if (g_kmt && g_borderless_fs && !(ex && !std::strcmp(ex, "0")) &&
         SDL_GetDisplayBounds(SDL_GetDisplayForWindow(g_window), &b))
@@ -1947,7 +1947,7 @@ void toggle_fullscreen() {
     if (!g_window) return;
     // Vulkan, real fullscreen: start afresh once the window has its new size (see vkp::reset_surface).
     auto reset_surface_soon = [] {
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
         if (g_vulkan && surface_resets()) g_surface_reset_at = Clock::now() + std::chrono::milliseconds(150);
 #endif
     };
@@ -1958,7 +1958,7 @@ void toggle_fullscreen() {
     // fresh surface: the window itself kept the state) -- while both renderers were smooth in a
     // window, shown by the desktop compositor, which never tears. Not exactly screen-sized, it stays
     // a window to the drivers and to Windows, and F11 just resizes it (issue #12).
-    // VC3_FULLSCREEN_MODE=exclusive (or VC3_GL_FULLSCREEN=exclusive): real fullscreen. (Only where the
+    // GSQUAD_FULLSCREEN_MODE=exclusive (or GSQUAD_GL_FULLSCREEN=exclusive): real fullscreen. (Only where the
     // desktop's refresh suits 60 fps; else real fullscreen at a mode that does, as below.)
     static bool borderless = false;
     static SDL_Rect saved{};
@@ -1988,8 +1988,8 @@ void toggle_fullscreen() {
     };
 #ifdef _WIN32
     static const bool exclusive = [] {
-        const char* a = std::getenv("VC3_FULLSCREEN_MODE");
-        const char* b = std::getenv("VC3_GL_FULLSCREEN");
+        const char* a = std::getenv("GSQUAD_FULLSCREEN_MODE");
+        const char* b = std::getenv("GSQUAD_GL_FULLSCREEN");
         return (a && !std::strcmp(a, "exclusive")) || (b && !std::strcmp(b, "exclusive"));
     }();
     SDL_Rect b{};
@@ -2001,8 +2001,8 @@ void toggle_fullscreen() {
         SDL_SetWindowBordered(g_window, false);
         SDL_SetWindowPosition(g_window, b.x, b.y);
         // Exactly the screen's size with the display's own vblanks as the clock (switch_to_kmt); else one row taller
-        // (the compositor keeps showing it, and its clock keeps running). VC3_BORDERLESS_EXACT=0/1 overrides.
-        const char* ex = std::getenv("VC3_BORDERLESS_EXACT");
+        // (the compositor keeps showing it, and its clock keeps running). GSQUAD_BORDERLESS_EXACT=0/1 overrides.
+        const char* ex = std::getenv("GSQUAD_BORDERLESS_EXACT");
         const bool exact = ex ? std::strcmp(ex, "0") != 0 : g_kmt;
         SDL_SetWindowSize(g_window, b.w, b.h + (exact ? 0 : 1));
         std::fprintf(stderr, "[present] fullscreen: borderless window %dx%d (%s; shown by the desktop compositor)\n", b.w, b.h,
@@ -2053,7 +2053,7 @@ std::string perf_since_mark() {
     return b;
 }
 void set_fast_forward(bool on) {
-    static const bool cheat = std::getenv("VC3_CHEAT_FAST_FORWARD") && std::atof(std::getenv("VC3_CHEAT_FAST_FORWARD")) > 1;
+    static const bool cheat = std::getenv("GSQUAD_CHEAT_FAST_FORWARD") && std::atof(std::getenv("GSQUAD_CHEAT_FAST_FORWARD")) > 1;
     if (!cheat || g_fast_hold.exchange(on) == on) return;
     static int logged = 0;
     if (logged < 20 && ++logged) std::fprintf(stderr, "[main] %.1f s: fast-forward %s\n", log::uptime(), on ? "on" : "off");
@@ -2089,10 +2089,10 @@ u64 g_pics_gpu = 0, g_pics_ram = 0, g_pics_cpu_wrote = 0, g_pics_none = 0;
 u64 g_pics_stale = 0;  // flips to a buffer whose frame was not published yet: the current picture kept (stale_frame)
 u32 g_last_pic_start = 0;  // the buffer and frame (DisplayFrame::seq) of the picture shown
 u64 g_last_pic_seq = 0;
-// VC3_TRACE_GAMESTEP (testing): how far the rendered frame moved between new pictures (1 = even; 0 = the same
+// GSQUAD_TRACE_GAMESTEP (testing): how far the rendered frame moved between new pictures (1 = even; 0 = the same
 // frame again; 2+ = one skipped) -- whether the window shows the frame the guest flipped to.
 void trace_picture_step(const pgraph::glb::DisplayFrame* f) {
-    static const bool on = std::getenv("VC3_TRACE_GAMESTEP") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_GAMESTEP") != nullptr;
     if (!on) return;
     static u64 last = 0, last_flip = 0;
     static unsigned long h[4] = {}, fh[3] = {}, age[4] = {}, n = 0;
@@ -2126,18 +2126,18 @@ void trace_picture_step(const pgraph::glb::DisplayFrame* f) {
 // start of missions (Linux 60 Hz: judder on camera moves). Linux waits up to half a 60 Hz frame for it (it came
 // 2.5-7 ms after the tick at mission starts); Windows doesn't wait (presents there block on the compositor, and
 // presents up to 8 ms after the tick doubled the skipped pictures on an NVIDIA desktop). Still not there: keep
-// the current picture. VC3_STALE_WAIT_US: how long to wait (default Linux 8000, Windows 0; -1: off).
+// the current picture. GSQUAD_STALE_WAIT_US: how long to wait (default Linux 8000, Windows 0; -1: off).
 bool stale_frame(u32 start) {
 #ifdef _WIN32
     constexpr int kDefaultWait = 0;
 #else
     constexpr int kDefaultWait = 8000;
 #endif
-    static const int wait_us = std::getenv("VC3_STALE_WAIT_US") ? std::atoi(std::getenv("VC3_STALE_WAIT_US")) : kDefaultWait;
+    static const int wait_us = std::getenv("GSQUAD_STALE_WAIT_US") ? std::atoi(std::getenv("GSQUAD_STALE_WAIT_US")) : kDefaultWait;
     if (wait_us < 0 || !g_last_pic_seq || start == g_last_pic_start) return false;
     const auto w0 = Clock::now();
     const u64 s = pgraph::glb::wait_published(start, g_last_pic_seq, wait_us);
-    if (static const bool tr = std::getenv("VC3_TRACE_GAMESTEP") != nullptr; tr) {
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_GAMESTEP") != nullptr; tr) {
         const double ms = std::chrono::duration<double, std::milli>(Clock::now() - w0).count();
         if (ms > 0.05) std::fprintf(stderr, "[gamestep] flip %llu: waited %.2f ms for the frame (%s); tick %.2f ms ago, last flip-write %.2f ms ago\n",
                                     (unsigned long long)g.flips.load(), ms, s > g_last_pic_seq ? "arrived" : "not ready",
@@ -2151,7 +2151,7 @@ void select_picture(u32 start) {
     if (stale_frame(start)) return;
     g_last_pic_start = start;
     pgraph::glb::DisplayFrame f;
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan) {
         if (pgraph::glb::display_frame(start, f)) {
             trace_picture_step(&f);
@@ -2225,20 +2225,20 @@ void select_picture(u32 start) {
     g_src_from_ram = true;
 }
 
-// Crosshairs over the picture (VC3_CROSSHAIR=on|p1|p2|off), for players in a game only: rectangles in window pixels,
+// Crosshairs over the picture (GSQUAD_CROSSHAIR=on|p1|p2|off), for players in a game only: rectangles in window pixels,
 // top-left origin, drawn after the picture (outline first).
 using dev::OverlayRect;
 using dev::OverlayImage;
 std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, float ph, std::vector<OverlayImage>& images) {
     std::vector<OverlayRect> out;
     if (g_crosshair_on < 0) {
-        const char* m = std::getenv("VC3_CROSSHAIR");
+        const char* m = std::getenv("GSQUAD_CROSSHAIR");
         g_crosshair_on = crosshair_mask(m);
-        const char* e = std::getenv("VC3_CROSSHAIR_SIZE");
+        const char* e = std::getenv("GSQUAD_CROSSHAIR_SIZE");
         const float v = e ? float(std::atof(e)) : 1.0f;
         g_crosshair_size = std::clamp(v > 0 ? v : 1.0f, 0.25f, 4.0f);
         for (int p = 0; p < 2; ++p)
-            if (const char* c = std::getenv(p == 0 ? "VC3_CROSSHAIR_COLOR_P1" : "VC3_CROSSHAIR_COLOR_P2")) set_crosshair_color(p, c);
+            if (const char* c = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_COLOR_P1" : "GSQUAD_CROSSHAIR_COLOR_P2")) set_crosshair_color(p, c);
     }
     if (!g_crosshair_on || pause::active()) return out;  // (none over the pause menu)
     const float gw = std::min(pw, ph * 4.0f / 3.0f), gx0 = x + (pw - gw) / 2;
@@ -2251,7 +2251,7 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
         float ax, ay;
         if (!(g_crosshair_on & (1 << p)) || !io::input::crosshair(p, ax, ay) || !vc3::player_in_game(p)) continue;
         const int cx = int(gx0 + ax * gw / 640.0f), cy = int(y + ay * ph / 480.0f);
-        // A custom image (VC3_CROSSHAIR_IMAGE_P1/_P2), centred on the aim, fitted into the built-in
+        // A custom image (GSQUAD_CROSSHAIR_IMAGE_P1/_P2), centred on the aim, fitted into the built-in
         // crosshair's size (5% of the window height at 100%).
         if (const auto* img = crosshair::get(p, std::max(8, int(s * 0.05f + 0.5f)))) {
             images.push_back({cx - img->w / 2, cy - img->h / 2, img->w, img->h, img->px.data(), p, img->version});
@@ -2270,13 +2270,13 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
 }
 
 // Everything drawn over the picture in a w x h window: crosshairs, then the Sinden lightgun
-// border (VC3_SINDEN_BORDER=percent, 0 off): a white frame at the window's edges, that
+// border (GSQUAD_SINDEN_BORDER=percent, 0 off): a white frame at the window's edges, that
 // percent of the window height thick. The gun's camera finds the screen by it; the gun then
 // moves the system mouse over the whole screen, which maps to the game like any mouse.
 std::vector<OverlayRect> overlay_rects(int w, int h, float x, float y, float pw, float ph, std::vector<OverlayImage>& images) {
     std::vector<OverlayRect> out = crosshair_rects(h, x, y, pw, ph, images);
     static const float pct = [] {
-        const char* e = std::getenv("VC3_SINDEN_BORDER");
+        const char* e = std::getenv("GSQUAD_SINDEN_BORDER");
         const float v = e ? float(std::atof(e)) : 0.0f;
         return v > 0 ? std::clamp(v, 0.5f, 10.0f) : 0.0f;
     }();
@@ -2444,11 +2444,11 @@ void draw_picture() {
     glClear(GL_COLOR_BUFFER_BIT);
     glNamedFramebufferTexture(g_read_fbo, GL_COLOR_ATTACHMENT0, g_src_tex, 0);
     // A picture over twice the window's size: halved first (2:1 linear blits = 2x2 averages), as in the
-    // Vulkan presenter -- one linear blit from far larger shimmered (issue #3). VC3_NO_HALVING=1: off.
+    // Vulkan presenter -- one linear blit from far larger shimmered (issue #3). GSQUAD_NO_HALVING=1: off.
     GLuint read = g_read_fbo;
     int sw = g_src_w, sh = g_src_h;
     {
-        static const bool no_halving = std::getenv("VC3_NO_HALVING") != nullptr;
+        static const bool no_halving = std::getenv("GSQUAD_NO_HALVING") != nullptr;
         static GLuint half_tex[4] = {}, half_fbo[4] = {};
         static int half_w[4] = {}, half_h[4] = {};
         for (int i = 0; !no_halving && i < 4 && sw >= 2 * int(pw) && sh >= 2 * int(ph) && sw >= 4 && sh >= 4; ++i) {
@@ -2522,7 +2522,7 @@ void draw_picture() {
 // refreshes themselves drive the guest vblank). Returns false if nothing was shown.
 std::string g_capture_shot;  // GL: where the next present saves the window (F9 capture)
 void request_window_shot(const std::string& path) {
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan) return vkp::request_shot(path);
 #endif
     g_capture_shot = path;
@@ -2538,17 +2538,17 @@ void request_window_shot(const std::string& path) {
 // frames' timing about -- jumpy with Vulkan and OpenGL alike. So fullscreen presents each new picture
 // exactly once, vsync'd (no tearing): with a fixed refresh the compositor-locked timer puts each one on
 // its own refresh; with G-Sync they arrive at a steady 60 per second and are shown as they come.
-// VC3_GL_PACING=swap / VC3_FULLSCREEN_PACING=repeat: the old way (mode 0).
+// GSQUAD_GL_PACING=swap / GSQUAD_FULLSCREEN_PACING=repeat: the old way (mode 0).
 void choose_pacing() {
 #ifdef _WIN32
-    static const char* const gl_pacing = std::getenv("VC3_GL_PACING");
-    static const char* const fs_pacing = std::getenv("VC3_FULLSCREEN_PACING");
+    static const char* const gl_pacing = std::getenv("GSQUAD_GL_PACING");
+    static const char* const fs_pacing = std::getenv("GSQUAD_FULLSCREEN_PACING");
     static const bool gl_swap = gl_pacing && !std::strcmp(gl_pacing, "swap");
     static const bool fs_repeat = fs_pacing && !std::strcmp(fs_pacing, "repeat");
     // Vulkan in a window (and the borderless "fullscreen") paces like OpenGL there: its vsync'd presents
     // came back unevenly after a resize (F11) and its timer, locked on them, drifted (16.72-16.96 ms on
-    // a 16.68 ms display, ~33 pictures a minute skipped) until a restart. VC3_VK_PACING=fifo: the old way.
-    static const bool vk_fifo = std::getenv("VC3_VK_PACING") && !std::strcmp(std::getenv("VC3_VK_PACING"), "fifo");
+    // a 16.68 ms display, ~33 pictures a minute skipped) until a restart. GSQUAD_VK_PACING=fifo: the old way.
+    static const bool vk_fifo = std::getenv("GSQUAD_VK_PACING") && !std::strcmp(std::getenv("GSQUAD_VK_PACING"), "fifo");
     const bool fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
     int mode = 0;
     if (g_present_blocks && !g_dwm_failed) {
@@ -2562,7 +2562,7 @@ void choose_pacing() {
     g_fresh_only = g_dwm_lock = mode != 0;
     g_vs_locked = false;  // lock again from the new timing source
     if (!g_vulkan) SDL_GL_SetSwapInterval(mode == 1 ? 0 : (g_present_blocks ? 1 : 0));
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     else vkp::set_vsync(mode != 1 && g_present_blocks);  // mode 1: mailbox (the compositor takes the newest)
 #endif
     if (g_present_blocks)
@@ -2576,7 +2576,7 @@ void choose_pacing() {
 
 #ifdef _WIN32
 // Report the compositor's latest refresh to the vblank timer's lock (modes 1 and 2).
-// VC3_KMT_VBLANK=1 (testing): the lock on the display's real vblanks (platform::kmt_vblank_*) instead of the
+// GSQUAD_KMT_VBLANK=1 (testing): the lock on the display's real vblanks (platform::kmt_vblank_*) instead of the
 // compositor's clock. Each step's time per vblank, median of the last 120 (as for the compositor).
 void report_kmt_timing() {
     long long vb = 0;
@@ -2719,7 +2719,7 @@ void report_dwm_timing() {
 }
 #endif
 
-#if defined(_WIN32) && defined(VC3_HAVE_VULKAN)
+#if defined(_WIN32) && defined(GSQUAD_HAVE_VULKAN)
 // Issue #21: on some Windows setups the timer locked to the compositor still left a picture up for two
 // refreshes now and then, where the game's own 60 Hz timer may do better. With Vulkan's record of when
 // pictures really reached the screen, from 20 s after the game starts (not start-up's loading or the attract
@@ -2729,12 +2729,12 @@ void report_dwm_timing() {
 // fixes those) doesn't count. Two windows in a row with 5+ misses and 1%+ of the pictures -> 30 s on the game's
 // own timer (after 2 s to settle), kept if its miss rate is under half the locked one, else locked again.
 // Decided once, logged (first Windows test: start-up hitches set it off and 10 skipped pictures a minute on
-// the free timer went uncounted, so it wrongly kept the free timer). VC3_AUTO_UNLOCK=0: never.
-// VC3_AUTO_UNLOCK_LATE=N: the miss count that sets it off (testing: 0 sets it off in the first window).
+// the free timer went uncounted, so it wrongly kept the free timer). GSQUAD_AUTO_UNLOCK=0: never.
+// GSQUAD_AUTO_UNLOCK_LATE=N: the miss count that sets it off (testing: 0 sets it off in the first window).
 void auto_lock_check(Clock::time_point now) {
-    static const bool off = std::getenv("VC3_AUTO_UNLOCK") && !std::strcmp(std::getenv("VC3_AUTO_UNLOCK"), "0");
+    static const bool off = std::getenv("GSQUAD_AUTO_UNLOCK") && !std::strcmp(std::getenv("GSQUAD_AUTO_UNLOCK"), "0");
     static const unsigned long long need = [] {
-        const char* e = std::getenv("VC3_AUTO_UNLOCK_LATE");
+        const char* e = std::getenv("GSQUAD_AUTO_UNLOCK_LATE");
         return e ? std::strtoull(e, nullptr, 10) : 5ull;
     }();
     static int state = 0;  // 0 watching the lock, 1 settling on the free timer, 2 measuring it, 3 decided
@@ -2812,7 +2812,7 @@ void auto_lock_check(Clock::time_point now) {
 
 bool present() {
     if (!g_glctx && !g_vulkan) return false;
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan && g_surface_reset_at.time_since_epoch().count() && Clock::now() >= g_surface_reset_at) {
         g_surface_reset_at = {};
         vkp::reset_surface();
@@ -2834,7 +2834,7 @@ bool present() {
     if (pause::active() && now - last_present < std::chrono::microseconds(16000)) return false;
     last_present = now;
     static u64 uploads = 0, skipped = 0;
-    static const bool tp = std::getenv("VC3_TRACE_PRESENT") != nullptr;
+    static const bool tp = std::getenv("GSQUAD_TRACE_PRESENT") != nullptr;
     static double last_upload_ms = 0, last_present_ms = 0;
     static Clock::time_point last_done{};
     if (fresh && shown_seq && seq - shown_seq > 1) {
@@ -2867,7 +2867,7 @@ bool present() {
                          g_vs_locked ? "phase-locked" : "free timer", g_present_blocks ? ", vsync" : "",
                          (unsigned long long)m_missed, m_worst_work, m_worst_gap, (unsigned long long)g_pics_stale);
             g_pics_stale = 0;
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
             unsigned long long shown = 0, late = 0, close = 0;
             double worst = 0;
             if (g_vulkan && vkp::take_display_stats(shown, late, close, worst))
@@ -2907,17 +2907,17 @@ bool present() {
     }
     const auto t_pr = Clock::now();
     draw_picture();
-    // VC3_WINDOW_SHOT=from:to:step: save the picture (render resolution) every `step`
+    // GSQUAD_WINDOW_SHOT=from:to:step: save the picture (render resolution) every `step`
     // vblanks to work/wshots/VVVVV_fFFFFF.ppm (vblank, guest flip) -- for surveying a run.
-    if (static const char* ws = std::getenv("VC3_WINDOW_SHOT"); ws && std::strchr(ws, ':') && fresh) {
+    if (static const char* ws = std::getenv("GSQUAD_WINDOW_SHOT"); ws && std::strchr(ws, ':') && fresh) {
         static long from = std::atol(ws), to = std::atol(std::strchr(ws, ':') + 1),
                     step = std::strchr(std::strchr(ws, ':') + 1, ':') ? std::atol(std::strchr(std::strchr(ws, ':') + 1, ':') + 1) : 60;
         static long next = from;
-        // VC3_SHOT_BY_FLIP=1: from/to/step count guest flips instead of vblanks (the same
+        // GSQUAD_SHOT_BY_FLIP=1: from/to/step count guest flips instead of vblanks (the same
         // game frames whatever the host speed; tests/render/compare.py).
-        static const bool by_flip = std::getenv("VC3_SHOT_BY_FLIP") != nullptr;
+        static const bool by_flip = std::getenv("GSQUAD_SHOT_BY_FLIP") != nullptr;
         const long at = by_flip ? long(g.flips.load()) : long(seq);
-        static const bool cam_near = std::getenv("VC3_CAM_NEAR") != nullptr;
+        static const bool cam_near = std::getenv("GSQUAD_CAM_NEAR") != nullptr;
         if (at >= next && at <= to && (!cam_near || pgraph::glb::g_cam_near.load(std::memory_order_relaxed))) {
             next = at + std::max(1L, step);
             std::filesystem::create_directories("work/wshots");
@@ -2944,9 +2944,9 @@ bool present() {
         match::feed(src.data(), g_src_w, g_src_h, seq);
     }
     // An input script's "shot NAME" (picture checks, tools/checks.py): the next new picture (render resolution) to
-    // $VC3_CHECK_DIR/NAME.ppm (default work/checks).
+    // $GSQUAD_CHECK_DIR/NAME.ppm (default work/checks).
     if (std::string check; fresh && io::script_shot(check)) {
-        static const std::string dir = std::getenv("VC3_CHECK_DIR") ? std::getenv("VC3_CHECK_DIR") : "work/checks";
+        static const std::string dir = std::getenv("GSQUAD_CHECK_DIR") ? std::getenv("GSQUAD_CHECK_DIR") : "work/checks";
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
         std::vector<u8> src;
@@ -2975,10 +2975,10 @@ bool present() {
         }
         g_capture_shot.clear();
     }
-    // VC3_WINDOW_SHOT=N: save what the window shows at guest vblank N (work/window_shot.ppm,
-    // window resolution) -- checks the display path, unlike VC3_SHOT_EVERY (guest RAM).
-    if (static const long shot_at = std::getenv("VC3_WINDOW_SHOT") && !std::strchr(std::getenv("VC3_WINDOW_SHOT"), ':')
-                                        ? std::atol(std::getenv("VC3_WINDOW_SHOT")) : -1;
+    // GSQUAD_WINDOW_SHOT=N: save what the window shows at guest vblank N (work/window_shot.ppm,
+    // window resolution) -- checks the display path, unlike GSQUAD_SHOT_EVERY (guest RAM).
+    if (static const long shot_at = std::getenv("GSQUAD_WINDOW_SHOT") && !std::strchr(std::getenv("GSQUAD_WINDOW_SHOT"), ':')
+                                        ? std::atol(std::getenv("GSQUAD_WINDOW_SHOT")) : -1;
         shot_at >= 0 && fresh && seq >= u64(shot_at)) {
         static bool done = false;
         if (!done && !g_vulkan) {
@@ -3020,14 +3020,14 @@ bool present() {
     // the wait only added delay (Windows 60 Hz, compositor bypassed: 99.2% vs 98.2% on time, +3.5 ms).
     // Linux only: Windows on a high-refresh display (fullscreen 120 Hz mode) measured the same with and without it (on screen:
     // 232 vs 219 late pictures a minute, 50.0% vs 48.9% within 1 ms) -- the wait only added latency there.
-    // VC3_PRESENT_DUE=0: off, =1: on (Windows too). The wait itself is right before the submit, in the Vulkan presenter. Vulkan only: its
+    // GSQUAD_PRESENT_DUE=0: off, =1: on (Windows too). The wait itself is right before the submit, in the Vulkan presenter. Vulkan only: its
     // presenter's own work (image, recording, the queue it shares with the GPU thread) is what varied; OpenGL's swaps
     // already leave 0.4 ms after the tick, 0.1 ms apart (a due time only added ~4 ms there).
     static double due_ms = 2.0;
     static long long due_tick_ns = 0;  // the tick of the present that waits (0: none)
     due_tick_ns = 0;
     static const bool due_on = [] {
-        const char* e = std::getenv("VC3_PRESENT_DUE");
+        const char* e = std::getenv("GSQUAD_PRESENT_DUE");
 #ifdef _WIN32
         return e && !std::strcmp(e, "1");
 #else
@@ -3054,10 +3054,10 @@ bool present() {
         }
         if (ready > due_ms) due_ms += (ready - due_ms) * 0.25;
         due_ms = std::clamp(due_ms, 0.5, 6.0);
-        if (static const bool tp2 = std::getenv("VC3_TRACE_PRESENT") != nullptr; tp2 && n % 600 == 0)
+        if (static const bool tp2 = std::getenv("GSQUAD_TRACE_PRESENT") != nullptr; tp2 && n % 600 == 0)
             std::fprintf(stderr, "[present] due %.2f ms after the tick\n", due_ms);
     };
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(g_window, &w, &h);
@@ -3080,7 +3080,7 @@ bool present() {
 #endif
     {
         SDL_GL_SwapWindow(g_window);
-        if (static const bool tp3 = std::getenv("VC3_TRACE_PRESENT") != nullptr; tp3 && fresh && !pause::active()) {
+        if (static const bool tp3 = std::getenv("GSQUAD_TRACE_PRESENT") != nullptr; tp3 && fresh && !pause::active()) {
             // (testing) how evenly swaps leave after their tick: spread of tick -> swap, per 600 new pictures
             static double sum = 0, sum2 = 0, worst = 0;
             static int k = 0;
@@ -3096,9 +3096,9 @@ bool present() {
         // Hard sync (OpenGL, VSync): wait here until the swap is done. Otherwise the driver queues
         // frames ahead -- NVIDIA on Windows up to 3, plus the copy on Optimus laptops -- which adds
         // input lag and makes the time a present returns say little about the real refresh (which
-        // the vsync lock steers by). On by default on Windows; VC3_GL_HARD_SYNC=0/1 overrides.
+        // the vsync lock steers by). On by default on Windows; GSQUAD_GL_HARD_SYNC=0/1 overrides.
         static const bool hard_sync = [] {
-            if (const char* e = std::getenv("VC3_GL_HARD_SYNC")) return std::strcmp(e, "0") != 0;
+            if (const char* e = std::getenv("GSQUAD_GL_HARD_SYNC")) return std::strcmp(e, "0") != 0;
 #ifdef _WIN32
             return true;
 #else
@@ -3122,10 +3122,10 @@ bool present() {
     last_upload_ms = std::chrono::duration<double, std::milli>(t_pr - t_up).count();
     last_present_ms = std::chrono::duration<double, std::milli>(last_done - t_pr).count();
 #ifdef _WIN32
-    // VC3_TRACE_FRAMES=1 (Windows, testing): every present to vc3.frames.csv beside the log -- when the game ticked,
+    // GSQUAD_TRACE_FRAMES=1 (Windows, testing): every present to vc3.frames.csv beside the log -- when the game ticked,
     // the present's start and return, and the compositor's counters at that moment (where the display side is
     // otherwise invisible: AMD's Vulkan driver on Windows has no present-wait).
-    if (static const bool tf = std::getenv("VC3_TRACE_FRAMES") != nullptr; tf) {
+    if (static const bool tf = std::getenv("GSQUAD_TRACE_FRAMES") != nullptr; tf) {
         static std::FILE* f = [] {
             std::FILE* o = std::fopen("vc3.frames.csv", "w");
             if (o) std::fprintf(o, "vblank,new_picture,tick_ns,present_start_ns,present_end_ns,dwm_vblank_ns,dwm_refresh,"
@@ -3142,11 +3142,11 @@ bool present() {
             if (++n % 600 == 0) std::fflush(f);
         }
     }
-    if (static const bool force = std::getenv("VC3_KMT_VBLANK") && !std::strcmp(std::getenv("VC3_KMT_VBLANK"), "1"); force)
-        switch_to_kmt("VC3_KMT_VBLANK=1");
+    if (static const bool force = std::getenv("GSQUAD_KMT_VBLANK") && !std::strcmp(std::getenv("GSQUAD_KMT_VBLANK"), "1"); force)
+        switch_to_kmt("GSQUAD_KMT_VBLANK=1");
     if (g_kmt) report_kmt_timing();
     else if (g_dwm_lock) report_dwm_timing();
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     if (g_vulkan) auto_lock_check(now);
 #endif
 #endif
@@ -3178,7 +3178,7 @@ bool present() {
 }
 
 void shutdown() {
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
     vkp::shutdown();
 #endif
     if (g_glctx) SDL_GL_DestroyContext(g_glctx);

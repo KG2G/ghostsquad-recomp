@@ -87,8 +87,8 @@ std::vector<uint32_t> hex_list(const char* env) {
 void apply_game_options() {
     struct Opt { const char* env; uint32_t addr; int lo, hi; };
     static const Opt kOpts[] = {
-        {"VC3_DIFFICULTY", 0x447258, 0, 2}, {"VC3_LIFE", 0x447259, 1, 9},
-        {"VC3_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"VC3_REGION", 0x44725C, 0, 1}, {"VC3_CALIBRATION", 0x44725D, 0, 1}, {"VC3_IC_CARDS", 0x447265, 0, 1},
+        {"GSQUAD_DIFFICULTY", 0x447258, 0, 2}, {"GSQUAD_LIFE", 0x447259, 1, 9},
+        {"GSQUAD_ADVERTISE_SOUND", 0x44725A, 0, 1}, {"GSQUAD_REGION", 0x44725C, 0, 1}, {"GSQUAD_CALIBRATION", 0x44725D, 0, 1}, {"GSQUAD_IC_CARDS", 0x447265, 0, 1},
     };
     static int values[std::size(kOpts)];
     static const bool parsed = [] {
@@ -101,7 +101,7 @@ void apply_game_options() {
     (void)parsed;
     for (size_t i = 0; i < std::size(kOpts); ++i)
         if (values[i] >= 0 && rd<uint8_t>(kOpts[i].addr) != values[i]) wr<uint8_t>(kOpts[i].addr, uint8_t(values[i]));
-    static const bool freeplay = std::getenv("VC3_FREEPLAY") && !std::strcmp(std::getenv("VC3_FREEPLAY"), "1");
+    static const bool freeplay = std::getenv("GSQUAD_FREEPLAY") && !std::strcmp(std::getenv("GSQUAD_FREEPLAY"), "1");
     if (freeplay) {
         if (rd<uint8_t>(0x4472DF) != 1) wr<uint8_t>(0x4472DF, 1);
         if (rd<uint8_t>(0x4B9E87) != 1) wr<uint8_t>(0x4B9E87, 1);
@@ -132,8 +132,8 @@ int pulse_vblanks(const char* env, int def_ms) {
 
 void game_outputs() {
     namespace o = io::outputs;
-    static const int kRecoilVblanks = pulse_vblanks("VC3_RECOIL_MS", 50), kDamageVblanks = pulse_vblanks("VC3_DAMAGE_MS", 250);
-    static const bool trace = std::getenv("VC3_TRACE_OUTPUTS") != nullptr;
+    static const int kRecoilVblanks = pulse_vblanks("GSQUAD_RECOIL_MS", 50), kDamageVblanks = pulse_vblanks("GSQUAD_DAMAGE_MS", 250);
+    static const bool trace = std::getenv("GSQUAD_TRACE_OUTPUTS") != nullptr;
     for (int p = 0; p < kMaxPlayers; ++p) {
         OutPlayer& s = g_out[p];
         const auto id = [p](o::Id p1) { return o::Id(p1 + p); };  // P1_x, P2_x are next to each other
@@ -200,7 +200,7 @@ void remember_outputs() {
 // Infinite ammo (setting cheat_ammo): the magazine of the weapon in hand stays full. (Infinite life: the hook on
 // fn_0009c9a0.)
 void cheats() {
-    static const bool ammo = cheat_setting("VC3_CHEAT_AMMO") != 0;
+    static const bool ammo = cheat_setting("GSQUAD_CHEAT_AMMO") != 0;
     if (!ammo) return;
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) != 2) continue;
@@ -213,7 +213,7 @@ void cheats() {
 
 // fn_0009c9a0(p, damage): player p is hit. Infinite life (setting cheat_lives): no damage.
 void player_hit(Cpu& c) {
-    static const bool lives = cheat_setting("VC3_CHEAT_LIVES") != 0;
+    static const bool lives = cheat_setting("GSQUAD_CHEAT_LIVES") != 0;
     const uint32_t p = rd<uint32_t>(c.esp + 4);
     if (p < uint32_t(kMaxPlayers) && rd<int32_t>(c.esp + 8) > 0) g_out[p].hit = true;
     if (lives) wr<int32_t>(c.esp + 8, 0);
@@ -237,8 +237,8 @@ void per_vblank() {
             logged = n;
         }
     }
-    // VC3_DUMP_THREADS=V,V,... (testing): at those vblanks, log what every guest thread is doing.
-    if (static const char* dt = std::getenv("VC3_DUMP_THREADS"); dt)
+    // GSQUAD_DUMP_THREADS=V,V,... (testing): at those vblanks, log what every guest thread is doing.
+    if (static const char* dt = std::getenv("GSQUAD_DUMP_THREADS"); dt)
         for (const char* p = dt; *p;) {
             char* end;
             if (std::strtoul(p, &end, 10) == vb)
@@ -246,12 +246,12 @@ void per_vblank() {
                              kernel::ps::dump_threads().c_str());
             p = *end ? end + 1 : end;
         }
-    // VC3_RAM_POKE=ADDR=VAL@VBLANK[+],... (hex address, decimal value): write a guest byte at that
+    // GSQUAD_RAM_POKE=ADDR=VAL@VBLANK[+],... (hex address, decimal value): write a guest byte at that
     // vblank, or every vblank from it with '+'.
     struct Poke { uint32_t addr; uint8_t val; unsigned long from; bool keep; };
     static const std::vector<Poke> pokes = [] {
         std::vector<Poke> v;
-        if (const char* e = std::getenv("VC3_RAM_POKE"))
+        if (const char* e = std::getenv("GSQUAD_RAM_POKE"))
             for (const char* p = e; *p;) {
                 char* end;
                 Poke k{uint32_t(std::strtoul(p, &end, 16)), 0, 0, false};
@@ -265,22 +265,22 @@ void per_vblank() {
     }();
     for (const Poke& k : pokes)
         if (vb == k.from || (k.keep && vb > k.from)) wr<uint8_t>(k.addr, k.val);
-    // VC3_RAM_WATCH=ADDR,...: log changes of those guest bytes per vblank.
-    static const std::vector<uint32_t> watch = hex_list("VC3_RAM_WATCH");
+    // GSQUAD_RAM_WATCH=ADDR,...: log changes of those guest bytes per vblank.
+    static const std::vector<uint32_t> watch = hex_list("GSQUAD_RAM_WATCH");
     static std::vector<int> last(watch.size(), -1);
     for (size_t i = 0; i < watch.size(); ++i)
         if (const int b = rd<uint8_t>(watch[i]); b != last[i]) {
             std::fprintf(stderr, "[watch] vblank %lu %#x: %d -> %d\n", vb, watch[i], last[i], b);
             last[i] = b;
         }
-    // VC3_RAM_DUMP=N,N,...: guest RAM 0-16 MiB (VC3_RAM_DUMP_MB) at those vblanks -> work/ramdump/N.bin.
-    if (const char* dump = std::getenv("VC3_RAM_DUMP"))
+    // GSQUAD_RAM_DUMP=N,N,...: guest RAM 0-16 MiB (GSQUAD_RAM_DUMP_MB) at those vblanks -> work/ramdump/N.bin.
+    if (const char* dump = std::getenv("GSQUAD_RAM_DUMP"))
         for (const char* p = dump; *p;) {
             char* end;
             if (std::strtoul(p, &end, 10) == vb) {
                 std::filesystem::create_directories("work/ramdump");
                 if (std::FILE* f = std::fopen(("work/ramdump/" + std::to_string(vb) + ".bin").c_str(), "wb")) {
-                    const char* mb = std::getenv("VC3_RAM_DUMP_MB");
+                    const char* mb = std::getenv("GSQUAD_RAM_DUMP_MB");
                     std::fwrite(host_ptr(0), 1, size_t(mb ? std::atoi(mb) : 16) << 20, f);
                     std::fclose(f);
                 }
@@ -289,9 +289,9 @@ void per_vblank() {
         }
 }
 
-// The game's debug print (printf-like, compiled out in the arcade build): VC3_GAME_PRINT=1 logs its messages.
+// The game's debug print (printf-like, compiled out in the arcade build): GSQUAD_GAME_PRINT=1 logs its messages.
 void game_print(Cpu& c) {
-    static const bool on = std::getenv("VC3_GAME_PRINT") != nullptr;
+    static const bool on = std::getenv("GSQUAD_GAME_PRINT") != nullptr;
     if (!on) return;
     const u32 fmt = rd<u32>(c.esp + 4);
     u32 arg = c.esp + 8;
@@ -352,11 +352,11 @@ AimCentre g_cal_saved[2];
 bool g_cal_loaded = false;
 unsigned long g_cal_screen_vb = 0;  // the calibration screen's last frame (vblank count + 1)
 std::string cal_file() {
-    const char* e = std::getenv("VC3_HDD_DIR");
+    const char* e = std::getenv("GSQUAD_HDD_DIR");
     return std::string(e && *e ? e : "work/hdd") + "/aim_calibration.txt";
 }
 bool cal_off() {
-    static const bool test_mode = [] { const char* e = std::getenv("VC3_TEST_MODE"); return e && std::atoi(e); }();
+    static const bool test_mode = [] { const char* e = std::getenv("GSQUAD_TEST_MODE"); return e && std::atoi(e); }();
     return det::g_on || test_mode;
 }
 // (Read again whenever the file changes: the launcher's reset buttons, between games in one run.)
@@ -475,7 +475,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
             // fn_0004E5D0(fov, aspect, near, far) builds the frustum planes the game culls objects against (called
             // after the projection is set, with aspect 4:3). In widescreen, widen the culling aspect to the displayed
             // width so objects in the side areas are drawn instead of popping in at the old 4:3 edge.
-            static const bool off = std::getenv("VC3_WIDE_CULL") && std::getenv("VC3_WIDE_CULL")[0] == '0';
+            static const bool off = std::getenv("GSQUAD_WIDE_CULL") && std::getenv("GSQUAD_WIDE_CULL")[0] == '0';
             const double k = gpu::pgraph::glb::widescreen_factor();
             if (k < 1.0 && !off) wr<float>(c.esp + 8, float(double(rd<float>(c.esp + 8)) / k));
             return false;

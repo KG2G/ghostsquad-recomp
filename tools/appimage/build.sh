@@ -8,7 +8,7 @@ python3 "$root/tools/make_shader_seed.py" || echo "warning: no shader seed (fres
 docker build -t gs-appimage "$root/tools/appimage"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/src" -w /src gs-appimage sh -c '
   set -e
-  cmake -S . -B build-appimage -G Ninja -DCMAKE_BUILD_TYPE=Release -DVC3_NATIVE=OFF -DVC3_STATIC_SHADERC=ON \
+  cmake -S . -B build-appimage -G Ninja -DCMAKE_BUILD_TYPE=Release -DGSQUAD_NATIVE=OFF -DGSQUAD_STATIC_SHADERC=ON \
         -DVulkan_INCLUDE_DIR=/src/work/third_party/Vulkan-Headers/include
   cmake --build build-appimage --target vc3
   rm -rf build-appimage/AppDir

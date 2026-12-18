@@ -10,7 +10,7 @@ namespace vc3::gpu { extern std::atomic<bool> g_fast_stop; }
 #include "gpu/smaa.h"
 #include "platform.h"
 #include "log.h"
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
 #include "gpu/vk_present.h"
 #endif
 #include "io/jvs.h"
@@ -47,14 +47,14 @@ dev::Device* g_dev = nullptr;  // the GPU thread's graphics device
 bool g_shared = false;
 
 // ================================================================ helpers
-// Time spent per backend activity (VC3_FPS report from flush()).
+// Time spent per backend activity (GSQUAD_FPS report from flush()).
 struct Prof {
     const char* name;
     std::chrono::nanoseconds t{};
     u64 n = 0;
     std::atomic<u64> minute_ns{0}, minute_n{0};  // since the log's last minute line (take_decode_report)
 };
-// Surface transfer counts by reason (VC3_FPS report).
+// Surface transfer counts by reason (GSQUAD_FPS report).
 u64 g_n_fb_copy = 0, g_fb_copy_px = 0, g_n_dl_flip = 0, g_n_dl_sync = 0, g_n_dl_reshape = 0, g_n_up_new = 0, g_n_up_changed = 0;
 Prof g_prof_prog{"program"}, g_prof_texbind{"tex-bind"}, g_prof_state{"uniforms+state"}, g_prof_vbo{"vbo+draw"};
 Prof g_prof_tex_hash{"tex-hash"}, g_prof_tex_upload{"tex-decode+upload"}, g_prof_surf_up{"surf-upload"},
@@ -128,13 +128,13 @@ struct ZetaSurface {
 };
 
 std::vector<ColorSurface> g_color;
-// VC3_GL_FULL_SYNC=1: write every GL-rendered surface back to RAM at each flip
+// GSQUAD_GL_FULL_SYNC=1: write every GL-rendered surface back to RAM at each flip
 // (otherwise render targets that are only ever sampled as textures stay on the GPU).
-const bool g_full_sync = std::getenv("VC3_GL_FULL_SYNC") != nullptr;
-// Internal resolution scale (VC3_RES_SCALE=N, 1-8): GL copies of guest surfaces are
+const bool g_full_sync = std::getenv("GSQUAD_GL_FULL_SYNC") != nullptr;
+// Internal resolution scale (GSQUAD_RES_SCALE=N, 1-8): GL copies of guest surfaces are
 // N times the guest size in each direction. Guest RAM always holds the native-size
 // image: uploads are scaled up and write-backs scaled down at that boundary.
-// Widescreen (VC3_WIDESCREEN=auto (the display's shape), 16:9, 16:10, 21:9, or a width/height ratio): screen-size
+// Widescreen (GSQUAD_WIDESCREEN=auto (the display's shape), 16:9, 16:10, 21:9, or a width/height ratio): screen-size
 // surfaces (640x480) get extra width; the 4:3 picture keeps its shape in the middle
 // (so the crosshair still lines up with what the game hit-tests) and 3D extends into
 // the sides. g_wide_k is the 4:3 picture's share of the width (1: off).
@@ -176,10 +176,10 @@ std::condition_variable g_publish_cv;  // a frame was published (wait_published)
 std::map<u32, DisplayFrame> g_published;
 
 u64 g_epoch = 0;
-// VC3_TRACE_STREAM=1 (testing): streamed bytes by kind, every 600 frames.
+// GSQUAD_TRACE_STREAM=1 (testing): streamed bytes by kind, every 600 frames.
 u64 g_sb[5] = {};  // 0 uniforms, 1 vertex arrays, 2 indices, 3 CPU-path vertices, 4 draws
 void stream_trace_tick() {
-    static const bool on = std::getenv("VC3_TRACE_STREAM") != nullptr;
+    static const bool on = std::getenv("GSQUAD_TRACE_STREAM") != nullptr;
     static u64 last_epoch = 0;
     if (!on || g_epoch < last_epoch + 600) return;
     const double f = double(g_epoch - last_epoch);
@@ -190,7 +190,7 @@ void stream_trace_tick() {
 }
 u64 g_3d_epoch = ~0ull;  // last frame with a 3D draw (any target)
 std::atomic<bool> g_no_cull{false};   // F8 (developer)
-std::atomic<bool> g_no_atest{std::getenv("VC3_DBG_NOATEST") != nullptr};  // F7 (developer)
+std::atomic<bool> g_no_atest{std::getenv("GSQUAD_DBG_NOATEST") != nullptr};  // F7 (developer)
 std::atomic<bool> g_no_depth{false};  // F6 (developer)
 std::map<u32, u64> g_smaa_done;   // colour target -> frame it was last anti-aliased in (SMAA)
 std::map<u32, bool> g_smaa_dirty;  // colour target -> scene drawn since its last pass (SMAA)
@@ -763,8 +763,8 @@ dev::Tex texture_for(const Texture& t, float* wide_k = nullptr, u64* content = n
         return c.tex;
     }
     std::vector<u32> px(size_t(t.w) * t.h);
-    // VC3_DUMP_CUBES=1: write each cube map upload to work/cubes/ as a strip of its 6 faces.
-    static const bool dump_cubes = std::getenv("VC3_DUMP_CUBES") != nullptr;
+    // GSQUAD_DUMP_CUBES=1: write each cube map upload to work/cubes/ as a strip of its 6 faces.
+    static const bool dump_cubes = std::getenv("GSQUAD_DUMP_CUBES") != nullptr;
     std::vector<u32> strip;
     if (t.cube && dump_cubes) strip.resize(size_t(t.w) * 6 * t.h);
     for (int face = 0; face < faces; ++face) {  // +X -X +Y -Y +Z -Z, as in GL
@@ -1135,7 +1135,7 @@ struct GpuVertex {
 }  // namespace
 
 bool init() {
-    const char* r = std::getenv("VC3_RENDERER");
+    const char* r = std::getenv("GSQUAD_RENDERER");
     if (r && std::string(r) == "vulkan") {
         g_dev = dev::create_vulkan_device();
         if (!g_dev) std::fprintf(stderr, "[gpu] Vulkan unavailable: using OpenGL\n");
@@ -1148,7 +1148,7 @@ bool init() {
         g_dev = dev::create_gl_device();
         g_shared = dev::gl::shared();
     } else {
-#ifdef VC3_HAVE_VULKAN
+#ifdef GSQUAD_HAVE_VULKAN
         g_shared = vkp::active();  // the window presents device textures directly
 #endif
     }
@@ -1195,7 +1195,7 @@ void clear(const Surface& s, u32 flags, u32 rect_h, u32 rect_v, u32 color, u32 z
 // everything else -- the crosshair, enemy markers, score popups, shootable menu items --
 // stays where the game put it, so aim and what it shows keep matching. Elements
 // drawn with the HUD's textures move out to the edge on their side of the screen
-// (player 1 left, player 2 right). VC3_WIDE_HUD=0 keeps the HUD in the 4:3 part.
+// (player 1 left, player 2 right). GSQUAD_WIDE_HUD=0 keeps the HUD in the 4:3 part.
 bool g_wide_hud = true;
 // "Haze / blur effect" off (the default): the two section-2 screen effects are left out.
 //  - Normal mission (stage 0), section 2: the heat haze -- ~40 quads drawn into the picture, each reading a
@@ -1346,7 +1346,7 @@ void note_bar(const DrawState& d, const std::vector<Vertex>& tris) {
         x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
         bright = std::max({bright, v.d0[0], v.d0[1], v.d0[2]});
     }
-    if (static const bool tr = std::getenv("VC3_TRACE_BARS") != nullptr; tr && x0 <= 1.0f && x1 >= 639.0f && y1 >= 478.0f && y0 > 240.0f)
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_BARS") != nullptr; tr && x0 <= 1.0f && x1 >= 639.0f && y1 >= 478.0f && y0 > 240.0f)
         std::fprintf(stderr, "[bars] epoch %llu bottom bar y %.0f..%.0f colour %.2f %.2f %.2f %.2f\n", (unsigned long long)g_epoch, y0, y1,
                      tris[0].d0[0], tris[0].d0[1], tris[0].d0[2], tris[0].d0[3]);
     if (x0 > 1.0f || x1 < 639.0f || y1 < 478.0f || y0 <= 240.0f || bright > 0.1f) return;
@@ -1419,7 +1419,7 @@ bool gauge_bullet(const TriBox& b) {
 // 48 px of a recent spark) caught them; once one was a spark, the next frame's were near a recent spark and
 // stayed sparks for good -- left in the 4:3 part while the rest of the panel moved out (issue #26).
 bool revolver_part(const TriBox& b, bool atlas) {
-    if (static const bool off = std::getenv("VC3_NO_REVOLVER_FIX") != nullptr; off) return false;  // (testing)
+    if (static const bool off = std::getenv("GSQUAD_NO_REVOLVER_FIX") != nullptr; off) return false;  // (testing)
     if (!atlas || b.y0 < 280.0f || !(b.x1 <= 260.0f || b.x0 >= 380.0f)) return false;
     const bool rounds = b.u0 >= 0.375f && b.u1 <= 0.47f && b.v0 >= 0.67f && b.v1 <= 0.765f;
     const bool disc = b.u0 >= 0.73f && b.u1 <= 0.85f && b.v0 >= 0.885f && b.v1 <= 1.0f;
@@ -1634,12 +1634,12 @@ bool hud_enabled(const DrawState& d) {
         if (!d.flat2d || g_draw_vertices == 0) return false;
         return g_wide_hud && !d.full_screen_2d && gs_hud(d);
     }
-    // VC3_TRACE_HUD_TEX=1 (testing): each texture drawn flat in 2D during gameplay, with where (up to 12
+    // GSQUAD_TRACE_HUD_TEX=1 (testing): each texture drawn flat in 2D during gameplay, with where (up to 12
     // places per texture) -- to find HUD pieces missing from kHudTextures.
-    if (static const bool tr = std::getenv("VC3_TRACE_HUD_TEX") != nullptr;
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_HUD_TEX") != nullptr;
         tr && !d.full_screen_2d && d.flat2d && !g_draw_tris.empty() && g_score_seen_epoch != ~0ull && g_score_seen_epoch + 1 >= g_epoch) {
         // =top: every distinct (texture, place) in the top band, once each (a boss's bar and name).
-        static const bool top = !std::strcmp(std::getenv("VC3_TRACE_HUD_TEX"), "top");
+        static const bool top = !std::strcmp(std::getenv("GSQUAD_TRACE_HUD_TEX"), "top");
         static std::map<u64, int> seen;
         static std::set<std::pair<u64, BoxKey>> seen_top;
         TriBox bb = g_draw_tris[0];
@@ -1655,7 +1655,7 @@ bool hud_enabled(const DrawState& d) {
                          (unsigned long long)g_epoch, bb.x0, bb.y0, bb.x1, bb.y1, g_draw_tris.size());
         }
     }
-    if (static const bool tc = std::getenv("VC3_TRACE_HUD_CLASS") != nullptr; tc && d.bx1 < 230 && d.by0 > 300 && d.bx1 - d.bx0 < 120)  // (testing)
+    if (static const bool tc = std::getenv("GSQUAD_TRACE_HUD_CLASS") != nullptr; tc && d.bx1 < 230 && d.by0 > 300 && d.bx1 - d.bx0 < 120)  // (testing)
         std::fprintf(stderr, "[hudtex2] tex %016llx known %d flat %d fs %d tris %zu bounds %.0f,%.0f-%.0f,%.0f\n", (unsigned long long)g_draw_tex0_hash,
                      int(hud_texture(g_draw_tex0_hash)), int(d.flat2d), int(d.full_screen_2d), g_draw_tris.size(), d.bx0, d.by0, d.bx1, d.by1);
     if (!g_wide_hud || d.full_screen_2d || !d.flat2d || g_draw_tris.empty() || !hud_texture(g_draw_tex0_hash)) return false;
@@ -1738,7 +1738,7 @@ bool hud_enabled(const DrawState& d) {
             for (const auto& sp : g_recent_sparks)
                 if (sp.epoch + 30 >= g_epoch && std::fabs(cx - sp.x) <= 48 && std::fabs(cy - sp.y) <= 48) { near_spark = true; break; }
         const bool spark = at_aim || near_spark || (atlas_draw && spark_part(tb));  // the bullet sprite spark is caught at the aim
-        if (static const bool tc = std::getenv("VC3_TRACE_HUD_CLASS") != nullptr; tc && tb.x1 < 200 && tb.y0 > 300)  // (testing)
+        if (static const bool tc = std::getenv("GSQUAD_TRACE_HUD_CLASS") != nullptr; tc && tb.x1 < 200 && tb.y0 > 300)  // (testing)
         {
             float a0x, a0y, a1x, a1y;
             vc3::io::shot_point(0, a0x, a0y);
@@ -1788,7 +1788,7 @@ bool hud_enabled(const DrawState& d) {
         // like the score panel: those were taken for HUD and moved to the edge. They stay (clipped).
         if (side && g_draw_tex0_hash == kAmmoSheet && b.y1 < 240.0f) side = 0;
         if (side && score_font && table_up && b.y1 <= 420.0f) side = 0;  // (a results table's numbers: see table_up)
-        if (static const bool tc2 = std::getenv("VC3_TRACE_HUD_CLASS") != nullptr; tc2 && b.x1 < 200 && b.y0 > 300 && b.x1 - b.x0 > 30)
+        if (static const bool tc2 = std::getenv("GSQUAD_TRACE_HUD_CLASS") != nullptr; tc2 && b.x1 < 200 && b.y0 > 300 && b.x1 - b.x0 > 30)
             std::fprintf(stderr, "[hudside] tex %016llx box %.0f,%.0f-%.0f,%.0f side %d\n", (unsigned long long)g_draw_tex0_hash, b.x0, b.y0,
                          b.x1, b.y1, side);
         if (!side) continue;
@@ -1929,8 +1929,8 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         // "Nearest mip level" blended between the two nearest levels instead (trilinear): with one level
         // per spot, the seams where the level changes slid along surfaces as the camera moved and their
         // detail popped -- the shimmer on the subway gate's bars at every resolution (issue #3), which no
-        // supersampling or SMAA removes. VC3_TRILINEAR=0: as the game asks.
-        static const bool trilinear = !(std::getenv("VC3_TRILINEAR") && !std::strcmp(std::getenv("VC3_TRILINEAR"), "0"));
+        // supersampling or SMAA removes. GSQUAD_TRILINEAR=0: as the game asks.
+        static const bool trilinear = !(std::getenv("GSQUAD_TRILINEAR") && !std::strcmp(std::getenv("GSQUAD_TRILINEAR"), "0"));
         if (trilinear && sd.mip == dev::kMipNearest && t.levels > 1) sd.mip = dev::kMipLinear;
         sd.mag = t.filter_linear ? dev::kLinear : dev::kNearest;
         sd.lod_bias = t.lod_bias;
@@ -1990,7 +1990,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
                               (d.bx1 >= sw - 2.0f && d.bx0 <= sw * 0.45f && d.bx0 > 2.0f));
     const bool stretch = ((d.full_screen_2d || d.half_screen_2d) && (!d.textured() || copies_wide || effect_layer)) ||
                          centred_transition || flash_piece;
-    if (static const bool tf = std::getenv("VC3_TRACE_FS2D") != nullptr; tf && !stretch && d.blend && !(d.tex[0].w == 640 && d.tex[0].h == 480) && d.bx1 - d.bx0 >= 600.0f && d.by1 - d.by0 >= 440.0f) {  // (testing)
+    if (static const bool tf = std::getenv("GSQUAD_TRACE_FS2D") != nullptr; tf && !stretch && d.blend && !(d.tex[0].w == 640 && d.tex[0].h == 480) && d.bx1 - d.bx0 >= 600.0f && d.by1 - d.by0 >= 440.0f) {  // (testing)
         static std::map<std::string, u64> seen;
         char k[200];
         std::snprintf(k, sizeof k, "box %.0f,%.0f-%.0f,%.0f count %u flat %d fs %d prim %x tex %08x %ux%u fmt%02x linear %d blend %d %x/%x hash %016llx", d.bx0, d.by0, d.bx1, d.by1, g_dc.count, int(d.flat2d), int(d.full_screen_2d), d.gl_prim, d.tex[0].base, d.tex[0].w,
@@ -2020,7 +2020,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     for (int i = 0; i < 4; ++i)
         reads_itself |= tex_wide[i] < 1.0f && d.tex[i].base == d.surf.color_base;
     const bool feedback_sprites = g_cur_wide < 1.0f && reads_itself && d.blend && !d.full_screen_2d;
-    if (static const bool tr = std::getenv("VC3_TRACE_RTT") != nullptr; tr) {  // (testing) draws sampling a recent render target
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_RTT") != nullptr; tr) {  // (testing) draws sampling a recent render target
         static std::map<u32, u64> targets;  // colour base -> last epoch drawn into
         targets[d.surf.color_base] = g_epoch;
         for (int i = 0; i < 4; ++i) {
@@ -2037,7 +2037,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
             last = g_epoch;
         }
     }
-    if (static const bool ts = std::getenv("VC3_TRACE_SELFREAD") != nullptr; ts) {  // (testing) draws reading their own target
+    if (static const bool ts = std::getenv("GSQUAD_TRACE_SELFREAD") != nullptr; ts) {  // (testing) draws reading their own target
         bool self = false;
         int ti = -1;
         for (int i = 0; i < 4; ++i)
@@ -2081,7 +2081,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
             else if (d.blend && !d.flat2d) shot_effect = true;
         }
     }
-    if (static const bool tc = std::getenv("VC3_TRACE_CLIP") != nullptr; tc && g_cur_wide < 1.0f && d.bx0 < 0.0f && d.by0 < 140.0f && g_epoch >= 1000 && d.bx1 - d.bx0 < 600.0f) {
+    if (static const bool tc = std::getenv("GSQUAD_TRACE_CLIP") != nullptr; tc && g_cur_wide < 1.0f && d.bx0 < 0.0f && d.by0 < 140.0f && g_epoch >= 1000 && d.bx1 - d.bx0 < 600.0f) {
         static int n = 0;
         if (n++ < 300) {
             float a0x, a0y, a1x, a1y;
@@ -2182,7 +2182,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
 }
 
 // Upload the per-draw uniform block and hand the draw to the device.
-// VC3_DRAW_TRACE=N: during frame N (renderer epoch, ~ guest flip), save the colour target
+// GSQUAD_DRAW_TRACE=N: during frame N (renderer epoch, ~ guest flip), save the colour target
 // after every draw to work/drawtrace/DDDD_<target>.ppm and describe each draw in
 // work/drawtrace/draws.txt -- for finding what a missing effect does.
 // request_draw_trace(dir) (the F9 capture) does the same for the next frame, into dir.
@@ -2207,14 +2207,14 @@ void trace_take_request() {
         g_trace_n = 0;
     }
 }
-float g_cam[3] = {};  // (dev, VC3_CAM_NEAR) the camera position, end of the last frame
+float g_cam[3] = {};  // (dev, GSQUAD_CAM_NEAR) the camera position, end of the last frame
 std::atomic<bool> g_cam_near{false};
-long g_auto_full_epoch = -1;  // VC3_DRAW_TRACE_AUTO's next full frame
-// VC3_DRAW_TRACE=N, or FROM:TO:STEP (several frames, each into work/drawtrace/eNNNNN).
+long g_auto_full_epoch = -1;  // GSQUAD_DRAW_TRACE_AUTO's next full frame
+// GSQUAD_DRAW_TRACE=N, or FROM:TO:STEP (several frames, each into work/drawtrace/eNNNNN).
 bool env_trace_epoch(long e) {
     static long from = -1, to = -1, step = 1;
     static const bool parsed = [] {
-        if (const char* v = std::getenv("VC3_DRAW_TRACE")) {
+        if (const char* v = std::getenv("GSQUAD_DRAW_TRACE")) {
             from = to = std::atol(v);
             if (const char* c = std::strchr(v, ':')) {
                 to = std::atol(c + 1);
@@ -2227,7 +2227,7 @@ bool env_trace_epoch(long e) {
     return (from >= 0 && e >= from && e <= to && (e - from) % step == 0) || e == g_auto_full_epoch;
 }
 bool env_trace_multi() {
-    static const bool m = std::getenv("VC3_DRAW_TRACE") && std::strchr(std::getenv("VC3_DRAW_TRACE"), ':');
+    static const bool m = std::getenv("GSQUAD_DRAW_TRACE") && std::strchr(std::getenv("GSQUAD_DRAW_TRACE"), ':');
     return m;
 }
 // Screen depth: the NV2A clamps it per pixel and doesn't clip at the near/far planes. With the
@@ -2243,14 +2243,14 @@ void fix_zclamp(std::string& s) {
         s.replace(i, e - i, lin ? "(" + arg + ")" : "clamp(" + arg + ", 0.0, 1.0)");
     }
 }
-// VC3_DRAW_TRACE_AUTO=vbhex[,count] (with _LITE): when a draw from that array covers part of the screen
+// GSQUAD_DRAW_TRACE_AUTO=vbhex[,count] (with _LITE): when a draw from that array covers part of the screen
 // but changes no pixel, the next frame gets the full trace (up to count times, 30+ frames apart).
 bool trace_lite() {
-    static const bool l = std::getenv("VC3_DRAW_TRACE_LITE") != nullptr;
-    // VC3_DRAW_TRACE_FULL=N[,N...]: these frames get the full trace (pictures, ram.bin) anyway
+    static const bool l = std::getenv("GSQUAD_DRAW_TRACE_LITE") != nullptr;
+    // GSQUAD_DRAW_TRACE_FULL=N[,N...]: these frames get the full trace (pictures, ram.bin) anyway
     static const std::vector<long> full = [] {
         std::vector<long> v;
-        if (const char* e = std::getenv("VC3_DRAW_TRACE_FULL"))
+        if (const char* e = std::getenv("GSQUAD_DRAW_TRACE_FULL"))
             for (const char* p = e; *p;) { v.push_back(std::strtol(p, const_cast<char**>(&p), 10)); if (*p == ',') ++p; else break; }
         return v;
     }();
@@ -2305,15 +2305,15 @@ void trace_draw() {
         std::fprintf(log, " hud L%d R%d clip%d", l, r, c);
     }
     std::fprintf(log, " vb %08x h0 %016llx%s", g_trace_vb, (unsigned long long)g_draw_tex0_hash, d.flat2d ? " flat2d" : "");
-    if (static const bool nr = std::getenv("VC3_DRAW_TRACE_LITE") && std::getenv("VC3_DRAW_TRACE_LITE")[0] == '2'; nr && trace_lite()) {
-        std::fprintf(log, "\n");  // VC3_DRAW_TRACE_LITE=2: the draw list only (no readbacks: full speed)
+    if (static const bool nr = std::getenv("GSQUAD_DRAW_TRACE_LITE") && std::getenv("GSQUAD_DRAW_TRACE_LITE")[0] == '2'; nr && trace_lite()) {
+        std::fprintf(log, "\n");  // GSQUAD_DRAW_TRACE_LITE=2: the draw list only (no readbacks: full speed)
         ++n;
         return;
     }
     const int w = g_cur_gw, h = g_cur_gh;
     std::vector<u32> px(size_t(w) * size_t(h));
     g_dev->read(g_cur_color_tex, w, h, px.data());
-    if (trace_lite()) {  // VC3_DRAW_TRACE_LITE=1: no pictures, just how many pixels each draw changed
+    if (trace_lite()) {  // GSQUAD_DRAW_TRACE_LITE=1: no pictures, just how many pixels each draw changed
         static std::vector<u32> prev;
         static u32 prev_target = 0;
         long chg = -1;
@@ -2327,7 +2327,7 @@ void trace_draw() {
         static u32 auto_vb = 0;
         static long auto_left = 0, auto_last = -1000;
         static const bool auto_parsed = [] {
-            if (const char* e = std::getenv("VC3_DRAW_TRACE_AUTO")) {
+            if (const char* e = std::getenv("GSQUAD_DRAW_TRACE_AUTO")) {
                 char* p = nullptr;
                 auto_vb = u32(std::strtoul(e, &p, 16));
                 auto_left = (p && *p == ',') ? std::atol(p + 1) : 3;
@@ -2480,7 +2480,7 @@ void submit_draw() {
     trace_draw();
 }
 
-// SMAA (VC3_SMAA) goes on the 3D picture before the 2D overlays (HUD, text), which stay
+// SMAA (GSQUAD_SMAA) goes on the 3D picture before the 2D overlays (HUD, text), which stay
 // sharp: when an overlay is drawn into a displayed buffer whose scene changed since its last
 // pass, in a frame with 3D (the scene may be rendered elsewhere and copied in, as in
 // widescreen), the buffer is anti-aliased in place. The last run of overlays (the HUD) is
@@ -2929,8 +2929,8 @@ void map_title_fill(const DrawState& d, const std::vector<Vertex>& tris) {
 void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     if (tris.empty() || skip_stale_map(d_in, tris) || skip_haze(d_in)) return;
     g_draw_n.fetch_add(1, std::memory_order_relaxed);
-    // VC3_TEST_DRAW_US=n (testing): each draw costs n us more on the GPU thread (a slow PC, e.g. the Steam Deck).
-    if (static const long slow = std::getenv("VC3_TEST_DRAW_US") ? std::atol(std::getenv("VC3_TEST_DRAW_US")) : 0; slow > 0) {
+    // GSQUAD_TEST_DRAW_US=n (testing): each draw costs n us more on the GPU thread (a slow PC, e.g. the Steam Deck).
+    if (static const long slow = std::getenv("GSQUAD_TEST_DRAW_US") ? std::atol(std::getenv("GSQUAD_TEST_DRAW_US")) : 0; slow > 0) {
         const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(slow);
         while (std::chrono::steady_clock::now() < until) {}
     }
@@ -2978,10 +2978,10 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
 
     ps.emplace(g_prof_vbo);
     // A movie frame (the attract video: a full-screen 640x480 picture the CPU writes each frame; the mission briefings:
-    // a linear 512x512 the GPU decodes into) in widescreen: black side bars (the game's clear colour there is white), or zoomed to fill the width (VC3_MOVIE_WIDE=zoom: the top and
+    // a linear 512x512 the GPU decodes into) in widescreen: black side bars (the game's clear colour there is white), or zoomed to fill the width (GSQUAD_MOVIE_WIDE=zoom: the top and
     // bottom cropped; texts drawn over it stay where the game put them).
-    // (VC3_MOVIE_WIDE=bars: zoomed the same, with black bars over the top and bottom -- a 2:1 picture, a cinema look)
-    static const char* movie_wide_env = std::getenv("VC3_MOVIE_WIDE");
+    // (GSQUAD_MOVIE_WIDE=bars: zoomed the same, with black bars over the top and bottom -- a 2:1 picture, a cinema look)
+    static const char* movie_wide_env = std::getenv("GSQUAD_MOVIE_WIDE");
     static const bool movie_bars_set = movie_wide_env && !std::strcmp(movie_wide_env, "bars");
     static const bool movie_zoom_set = movie_wide_env && (!std::strcmp(movie_wide_env, "zoom") || movie_bars_set);
     const bool movie = g_cur_wide < 1.0f && d.full_screen_2d && d.surf.width == 640 && d.surf.height == 480 && d.tex_used &&
@@ -3535,16 +3535,16 @@ bool draw_gpu(const DrawState& d, const GpuArrays& arr, const std::vector<u32>& 
     // Face culling on the GPU (NV2A meaning; the device maps it to its own orientation).
     g_dc.rs.front_ccw = d.front_ccw;
     if (d.cull && !g_no_cull) g_dc.rs.cull = d.cull_face == 0x404 ? dev::kCullFront : d.cull_face == 0x405 ? dev::kCullBack : dev::kCullBoth;
-    // VC3_DBG_VB=hex[,hex...] + VC3_DBG_MODE=nocull|nodepth|both (testing): change the state of draws from these arrays.
+    // GSQUAD_DBG_VB=hex[,hex...] + GSQUAD_DBG_MODE=nocull|nodepth|both (testing): change the state of draws from these arrays.
     {
         static std::vector<u32> dbg_vbs = [] {
             std::vector<u32> v;
-            if (const char* e = std::getenv("VC3_DBG_VB"))
+            if (const char* e = std::getenv("GSQUAD_DBG_VB"))
                 for (const char* p = e; *p;) { v.push_back(u32(std::strtoul(p, const_cast<char**>(&p), 16))); if (*p == ',') ++p; else break; }
             return v;
         }();
-        static const std::string dbg_mode = std::getenv("VC3_DBG_MODE") ? std::getenv("VC3_DBG_MODE") : "nocull";
-        static const bool dbg_all = std::getenv("VC3_DBG_VB") && std::string(std::getenv("VC3_DBG_VB")) == "all";
+        static const std::string dbg_mode = std::getenv("GSQUAD_DBG_MODE") ? std::getenv("GSQUAD_DBG_MODE") : "nocull";
+        static const bool dbg_all = std::getenv("GSQUAD_DBG_VB") && std::string(std::getenv("GSQUAD_DBG_VB")) == "all";
         if (dbg_all || (!dbg_vbs.empty() && std::find(dbg_vbs.begin(), dbg_vbs.end(), g_trace_vb) != dbg_vbs.end())) {
             if (dbg_mode == "nocull" || dbg_mode == "both") g_dc.rs.cull = dev::kCullNone;
             if (dbg_mode == "nodepth" || dbg_mode == "both") g_dc.rs.depth_test = false;
@@ -3633,7 +3633,7 @@ bool draw_gpu(const DrawState& d, const GpuArrays& arr, const std::vector<u32>& 
         // 0xFFFF is an ordinary index.)
         u32 max_index = 0;
         for (u32 i : idx) max_index = std::max(max_index, i);
-        g_dc.index16 = max_index <= 0xFFFFu && !std::getenv("VC3_INDEX32");
+        g_dc.index16 = max_index <= 0xFFFFu && !std::getenv("GSQUAD_INDEX32");
         const size_t isz = g_dc.index16 ? 2 : 4;
         u8* dst = g_dev->stream(idx.size() * isz, isz, g_dc.index);
         dev::StreamWriteTimer swt(idx.size() * isz);
@@ -3959,7 +3959,7 @@ void publish(const ColorSurface& cs) {
             sl.h = h;
         }
     }
-    // The picture as shown: copied, anti-aliased here (VC3_SMAA) unless that was done before
+    // The picture as shown: copied, anti-aliased here (GSQUAD_SMAA) unless that was done before
     // its overlays (smaa_before_overlay).
     const auto aa = g_smaa_done.find(cs.desc.color_base);
     const bool aa_done = aa != g_smaa_done.end() && aa->second == g_epoch && !g_smaa_dirty[cs.desc.color_base];
@@ -3989,7 +3989,7 @@ void publish(const ColorSurface& cs) {
 }
 
 void flush() {
-    static const bool report = std::getenv("VC3_FPS") != nullptr;
+    static const bool report = std::getenv("GSQUAD_FPS") != nullptr;
     static int frames = 0;
     if (report && ++frames % 300 == 0) {
         std::string r = "[gl] per 300 frames:";
@@ -4018,7 +4018,7 @@ void flush() {
                 finish_readback(cs, true);
                 const auto t1 = std::chrono::steady_clock::now();
                 publish(cs);
-                if (static const bool tr = std::getenv("VC3_TRACE_GAMESTEP") != nullptr; tr) {
+                if (static const bool tr = std::getenv("GSQUAD_TRACE_GAMESTEP") != nullptr; tr) {
                     const auto t2 = std::chrono::steady_clock::now();
                     const double a = std::chrono::duration<double, std::milli>(t1 - t0).count(), b = std::chrono::duration<double, std::milli>(t2 - t1).count();
                     if (a + b > 1.0) std::fprintf(stderr, "[gamestep] publish %08x: read-back wait %.2f ms, publish %.2f ms\n", cs.desc.color_base, a, b);
@@ -4033,9 +4033,9 @@ void flush() {
             if (g_full_sync) download_color(cs);
             else start_readback(cs);
         }
-    // VC3_CAM_NEAR=x,y,z,r[,stop] (dev): VC3_WINDOW_SHOT only while the camera is within r of the
-    // spot, and VC3_FAST_UNTIL's fast-forward ends once it comes within `stop` (default 4r).
-    if (static const char* cn = std::getenv("VC3_CAM_NEAR"); cn) {
+    // GSQUAD_CAM_NEAR=x,y,z,r[,stop] (dev): GSQUAD_WINDOW_SHOT only while the camera is within r of the
+    // spot, and GSQUAD_FAST_UNTIL's fast-forward ends once it comes within `stop` (default 4r).
+    if (static const char* cn = std::getenv("GSQUAD_CAM_NEAR"); cn) {
         static float nx = 0, ny = 0, nz = 0, nr = 1, ns = 0;
         static const int got = std::sscanf(cn, "%f,%f,%f,%f,%f", &nx, &ny, &nz, &nr, &ns);
         if (got < 5) ns = 4 * nr;
@@ -4047,8 +4047,8 @@ void flush() {
         g_cam[2] = -(V[12] * V[8] + V[13] * V[9] + V[14] * V[10]);
         const float d = std::sqrt((g_cam[0] - nx) * (g_cam[0] - nx) + (g_cam[1] - ny) * (g_cam[1] - ny) + (g_cam[2] - nz) * (g_cam[2] - nz));
         g_cam_near.store(d < nr, std::memory_order_relaxed);
-        // VC3_CAM_TRACE=1: a full draw trace of the first frame near the spot (with VC3_DUMP_VB: those arrays' vertices)
-        if (static bool traced = false; d < nr && !traced && std::getenv("VC3_CAM_TRACE")) {
+        // GSQUAD_CAM_TRACE=1: a full draw trace of the first frame near the spot (with GSQUAD_DUMP_VB: those arrays' vertices)
+        if (static bool traced = false; d < nr && !traced && std::getenv("GSQUAD_CAM_TRACE")) {
             traced = true;
             g_auto_full_epoch = long(g_epoch) + 1;
             std::fprintf(stderr, "[camnear] full trace of frame %ld\n", g_auto_full_epoch);
@@ -4056,9 +4056,9 @@ void flush() {
         if (d < ns && !vc3::gpu::g_fast_stop.exchange(true))
             std::fprintf(stderr, "[camnear] camera %.2f %.2f %.2f: normal speed from here\n", g_cam[0], g_cam[1], g_cam[2]);
     }
-    if (static const char* tc = std::getenv("VC3_TRACE_AT_CAM"); tc) {  // (dev) x,y,z[,count]: full trace when the camera is there
+    if (static const char* tc = std::getenv("GSQUAD_TRACE_AT_CAM"); tc) {  // (dev) x,y,z[,count]: full trace when the camera is there
         static float tx = 0, ty = 0, tz = 0; static int left = 1, near_frames = 0; static long last = -1000;
-        static const bool parsed = [] { int n = 1; std::sscanf(std::getenv("VC3_TRACE_AT_CAM"), "%f,%f,%f,%d", &tx, &ty, &tz, &n); left = n; return true; }();
+        static const bool parsed = [] { int n = 1; std::sscanf(std::getenv("GSQUAD_TRACE_AT_CAM"), "%f,%f,%f,%d", &tx, &ty, &tz, &n); left = n; return true; }();
         (void)parsed;
         const u32 dev = vc3::rd<u32>(0x158db8u), m = dev + 0x21 * 64;
         float V[16];
@@ -4093,7 +4093,7 @@ void finish_readbacks(bool block) {
 void set_share(void* dpy, void* cfg, void* ctx) { dev::gl::set_share(dpy, cfg, ctx); }
 
 void configure() {
-    if (const char* e = std::getenv("VC3_WIDESCREEN"); e && *e && std::strcmp(e, "0")) {
+    if (const char* e = std::getenv("GSQUAD_WIDESCREEN"); e && *e && std::strcmp(e, "0")) {
         double a = 16.0 / 9.0;
         if (!std::strcmp(e, "auto")) {  // match the display's shape (4:3 or narrower: the original)
             SDL_InitSubSystem(SDL_INIT_VIDEO);
@@ -4107,7 +4107,7 @@ void configure() {
         }
         g_wide_k = std::clamp((4.0 / 3.0) / a, 0.3, 1.0);
     }
-    if (const char* e = std::getenv("VC3_RES_SCALE")) {
+    if (const char* e = std::getenv("GSQUAD_RES_SCALE")) {
         if (!std::strcmp(e, "auto")) {  // match the display: the scale nearest its height
             SDL_InitSubSystem(SDL_INIT_VIDEO);
             const SDL_DisplayMode* m = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
@@ -4118,8 +4118,8 @@ void configure() {
             g_scale = n >= 1 && n <= 8 ? n : 1;
         }
     }
-    g_wide_hud = !(std::getenv("VC3_WIDE_HUD") && !std::strcmp(std::getenv("VC3_WIDE_HUD"), "0"));
-    g_haze = std::getenv("VC3_HAZE") && !std::strcmp(std::getenv("VC3_HAZE"), "1");
+    g_wide_hud = !(std::getenv("GSQUAD_WIDE_HUD") && !std::strcmp(std::getenv("GSQUAD_WIDE_HUD"), "0"));
+    g_haze = std::getenv("GSQUAD_HAZE") && !std::strcmp(std::getenv("GSQUAD_HAZE"), "1");
 }
 bool shared() { return g_shared; }
 bool widescreen() { return g_wide_k < 1.0; }

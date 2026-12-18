@@ -23,7 +23,7 @@
 namespace vc3::kernel::ps {
 
 namespace {
-const bool g_trace_threads = std::getenv("VC3_TRACE_THREADS") != nullptr;
+const bool g_trace_threads = std::getenv("GSQUAD_TRACE_THREADS") != nullptr;
 
 constexpr u32 kThreadExitSentinel = 0xFFFEFFF0;
 constexpr u32 kKthreadSize = 0x110;
@@ -341,7 +341,7 @@ KEXPORT(NtResumeThread) {
 KEXPORT(NtSuspendThread) {
     GuestThread* t = find_by_kthread(handle_to_object(a[0]));
     if (!t) return STATUS_INVALID_HANDLE;
-    static const bool no_suspend = std::getenv("VC3_NO_SUSPEND") != nullptr;  // debugging aid
+    static const bool no_suspend = std::getenv("GSQUAD_NO_SUSPEND") != nullptr;  // debugging aid
     if (g_trace_threads) std::fprintf(stderr, "[thr] %u suspends %u (count %d)\n", t_self ? t_self->id : 0, t->id, t->suspend_count);
     if (no_suspend) { if (a[1]) wr<u32>(a[1], 0); return STATUS_SUCCESS; }
     {
@@ -361,7 +361,7 @@ KEXPORT(KeDelayExecutionThread) {
         sched::yield_to_equals();
         return STATUS_SUCCESS;
     }
-    if (rel >= 1000000 && std::getenv("VC3_TRACE_WAITS"))  // (100 ms or more)
+    if (rel >= 1000000 && std::getenv("GSQUAD_TRACE_WAITS"))  // (100 ms or more)
         std::fprintf(stderr, "[wait] %.1f s: thread %u sleeps %lld ms; from%s\n", log::uptime(), t_self ? t_self->id : 0,
                      (long long)(rel / 10000), current_stack().c_str());
     if (det::g_on) {  // a wait on nothing, on the virtual clock

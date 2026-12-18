@@ -17,7 +17,7 @@
 
 namespace vc3::gpu::pgraph::glb {
 
-// Reads the display options (VC3_WIDESCREEN, VC3_RES_SCALE, VC3_WIDE_HUD); main calls it
+// Reads the display options (GSQUAD_WIDESCREEN, GSQUAD_RES_SCALE, GSQUAD_WIDE_HUD); main calls it
 // once the launcher has set them, before anything renders.
 void configure();
 bool init();      // creates an offscreen EGL context on the calling (GPU) thread
@@ -49,8 +49,8 @@ struct DisplayFrame {
     dev::Sync fence = 0;       // wait for it before reading (GL: a GLsync)
     u32 bytes = 0;             // guest bytes of the surface (for ram_matches)
     u64 ram_sparse = 0;        // sparse hash of guest RAM once the write-back landed (0: not yet)
-    u64 seq = 0;               // running count of published frames (VC3_TRACE_GAMESTEP)
-    u64 flip = 0;              // guest flips counted when it was published (VC3_TRACE_GAMESTEP)
+    u64 seq = 0;               // running count of published frames (GSQUAD_TRACE_GAMESTEP)
+    u64 flip = 0;              // guest flips counted when it was published (GSQUAD_TRACE_GAMESTEP)
 };
 // Latest frame published for scan-out address `base` (window thread).
 bool display_frame(u32 base, DisplayFrame& out);
@@ -96,8 +96,8 @@ void flush();
 void request_draw_trace(const std::string& dir);
 // A trace is being written this frame: draws then also find their screen bounds.
 bool tracing_now();
-bool auto_full_now();  // VC3_DRAW_TRACE_AUTO: this frame gets the full trace
-// SMAA is on (VC3_SMAA): draws then also find out whether they are 2D overlays.
+bool auto_full_now();  // GSQUAD_DRAW_TRACE_AUTO: this frame gets the full trace
+// SMAA is on (GSQUAD_SMAA): draws then also find out whether they are 2D overlays.
 bool smaa_enabled();
 // The final-stage cheat: hide the chosen mission's briefing map, which otherwise stays over
 // the final stage's intro.
@@ -111,9 +111,9 @@ bool toggle_no_alpha_test();
 // Developer switch (F6): depth test off (painter's order), to tell a surface hidden by a wrong
 // depth from one never drawn.
 bool toggle_no_depth_test();
-// HUD in widescreen (VC3_WIDE_HUD) while playing (the pause menu).
+// HUD in widescreen (GSQUAD_WIDE_HUD) while playing (the pause menu).
 void set_wide_hud(bool on);
-// The "Haze / blur effect" setting (VC3_HAZE=1: on, as on the arcade) and the mission being played (set-stage hook).
+// The "Haze / blur effect" setting (GSQUAD_HAZE=1: on, as on the arcade) and the mission being played (set-stage hook).
 void set_haze(bool on);
 void set_stage(int stage);
 // The draw's position array (physical address), for the draw trace (draws.txt "vb").
@@ -140,7 +140,7 @@ void shader_stats(u64& n, u64& ns);
 // Startup shader compilation (programs known from earlier runs): done / total (any thread).
 void shader_warmup_progress(int& done, int& total);
 
-// (dev, VC3_CAM_NEAR) the camera at the end of the last frame and whether it is near the spot.
+// (dev, GSQUAD_CAM_NEAR) the camera at the end of the last frame and whether it is near the spot.
 extern float g_cam[3];
 extern std::atomic<bool> g_cam_near;
 }  // namespace vc3::gpu::pgraph::glb

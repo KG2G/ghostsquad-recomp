@@ -171,13 +171,13 @@ struct Controller {
             }
 
             {
-                static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
+                static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
                 if (tr) std::fprintf(stderr, "[ohci] retire ed %08x td %08x (tail %08x next %08x) dev %u ep %u dir %u %u/%u cc %u sw[%08x %08x %08x %08x] frame %u\n",
                                      ed, td, tail, next, fa, en, dir, done, len, cc, rd<u32>(td + 16), rd<u32>(td + 20),
                                      rd<u32>(td + 24), rd<u32>(td + 28), frame);
             }
             if (cc != CC_NOERROR) {
-                static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
+                static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
                 if (tr || cc != CC_DATAUNDERRUN)
                     std::fprintf(stderr, "[ohci] %s TD %08x ep %u/%u dir %u: cc %u (%u of %u bytes, R=%u)\n", name, td, fa, en,
                                  dir, cc, done, len, (t0 >> 18) & 1);
@@ -318,7 +318,7 @@ void write(void* ctx, u32 addr, u32 v, unsigned size) {
     std::lock_guard lk(h.m);
     const u32 off = addr & 0xFFF;
     note('G', off, v, h.vector);
-    static const bool tr = std::getenv("VC3_TRACE_USB") != nullptr;
+    static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr;
     if (tr) std::fprintf(stderr, "[ohci] %s write %#x = %08x\n", h.name, off, v);
     if (size != 4) std::fprintf(stderr, "[ohci] %s %u-byte write to %#x\n", h.name, size, off);
     switch (off) {
@@ -331,8 +331,8 @@ void write(void* ctx, u32 addr, u32 v, unsigned size) {
         case 0x10:
             // The start-of-frame interrupt switched on: the driver waits for a frame before editing its lists (at boot,
             // or a cancelled transfer's clean-up -- where a rare crash came from, see hooks.cpp usb_td_walk_guard).
-            // VC3_TRACE_USB_ABORT=1 (testing): logged, with the controller's recent events.
-            if ((v & INT_SF) && !(h.int_enable & INT_SF) && std::getenv("VC3_TRACE_USB_ABORT")) {
+            // GSQUAD_TRACE_USB_ABORT=1 (testing): logged, with the controller's recent events.
+            if ((v & INT_SF) && !(h.int_enable & INT_SF) && std::getenv("GSQUAD_TRACE_USB_ABORT")) {
                 std::fprintf(stderr, "[ohci] %.2f s: %s: the driver waits for a frame to edit its lists\n", log::uptime(), h.name);
                 dump_events();
             }

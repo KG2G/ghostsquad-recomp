@@ -1,5 +1,5 @@
 #pragma once
-// The game's progress read from its memory (testing): the progress log (VC3_PROGRESS=1) and the
+// The game's progress read from its memory (testing): the progress log (GSQUAD_PROGRESS=1) and the
 // conditions of event-based input scripts (io/jvs.cpp, "wait ..." lines).
 #include <cstdint>
 #include <string>
@@ -18,7 +18,7 @@ std::string state_name(int state);
 // A condition "key=value", "key!=value", "key>=value", "key<=value", "key>value", "key<value"
 // err set when it can't be read.
 bool condition(const std::string& cond, std::string* err = nullptr);
-// Each vblank: with VC3_PROGRESS=1, a "[progress]" line for every change.
+// Each vblank: with GSQUAD_PROGRESS=1, a "[progress]" line for every change.
 void progress_tick(uint64_t vblank);
 
 }  // namespace vc3::game

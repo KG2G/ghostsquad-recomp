@@ -67,7 +67,7 @@ bool crosshair(int p, float& x, float& y);
 // shows that place.
 void set_calibration_offset(int p, float dx, float dy);
 void calibration_offset(int p, float& dx, float& dy);
-// VC3_TEST_GUN_ERROR=dx,dy (testing): every aiming device reads that many 4:3 pixels off (jvs.cpp, crosshair).
+// GSQUAD_TEST_GUN_ERROR=dx,dy (testing): every aiming device reads that many 4:3 pixels off (jvs.cpp, crosshair).
 void test_gun_error(float& ex, float& ey);
 
 // Devices for the launcher.

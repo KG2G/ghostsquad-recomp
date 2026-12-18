@@ -337,42 +337,42 @@ inline u64 pshufw(u64 a, u8 imm) {
 // Named MMX operations on SSE2 (each maps to one or two host instructions; the
 // lifter emits these). Forced inline: lifted functions can be huge, and GCC stops
 // inlining into very large functions otherwise.
-#define VC3_MMX [[gnu::always_inline]] inline
-VC3_MMX __m128i X(u64 v) { return _mm_cvtsi64_si128(s64(v)); }
-VC3_MMX u64 U(__m128i v) { return u64(_mm_cvtsi128_si64(v)); }
-VC3_MMX __m128i XX(u64 a, u64 b) { return _mm_unpacklo_epi64(X(a), X(b)); }  // a low, b high
-#define VC3_MMX_BIN(name, intr) VC3_MMX u64 name(u64 a, u64 b) { return U(intr(X(a), X(b))); }
-VC3_MMX_BIN(paddb, _mm_add_epi8) VC3_MMX_BIN(paddw, _mm_add_epi16) VC3_MMX_BIN(paddd, _mm_add_epi32)
-VC3_MMX_BIN(psubb, _mm_sub_epi8) VC3_MMX_BIN(psubw, _mm_sub_epi16) VC3_MMX_BIN(psubd, _mm_sub_epi32)
-VC3_MMX_BIN(paddsb, _mm_adds_epi8) VC3_MMX_BIN(paddsw, _mm_adds_epi16)
-VC3_MMX_BIN(psubsb, _mm_subs_epi8) VC3_MMX_BIN(psubsw, _mm_subs_epi16)
-VC3_MMX_BIN(paddusb, _mm_adds_epu8) VC3_MMX_BIN(paddusw, _mm_adds_epu16)
-VC3_MMX_BIN(psubusb, _mm_subs_epu8) VC3_MMX_BIN(psubusw, _mm_subs_epu16)
-VC3_MMX_BIN(pmullw, _mm_mullo_epi16) VC3_MMX_BIN(pmulhw, _mm_mulhi_epi16) VC3_MMX_BIN(pmulhuw, _mm_mulhi_epu16)
-VC3_MMX_BIN(pcmpeqb, _mm_cmpeq_epi8) VC3_MMX_BIN(pcmpeqw, _mm_cmpeq_epi16) VC3_MMX_BIN(pcmpeqd, _mm_cmpeq_epi32)
-VC3_MMX_BIN(pcmpgtb, _mm_cmpgt_epi8) VC3_MMX_BIN(pcmpgtw, _mm_cmpgt_epi16) VC3_MMX_BIN(pcmpgtd, _mm_cmpgt_epi32)
-VC3_MMX_BIN(pavgb, _mm_avg_epu8) VC3_MMX_BIN(pavgw, _mm_avg_epu16)
-VC3_MMX_BIN(pminub, _mm_min_epu8) VC3_MMX_BIN(pmaxub, _mm_max_epu8)
-VC3_MMX_BIN(pminsw, _mm_min_epi16) VC3_MMX_BIN(pmaxsw, _mm_max_epi16)
-VC3_MMX_BIN(pmaddwd_x, _mm_madd_epi16) VC3_MMX_BIN(psadbw_x, _mm_sad_epu8)
+#define GSQUAD_MMX [[gnu::always_inline]] inline
+GSQUAD_MMX __m128i X(u64 v) { return _mm_cvtsi64_si128(s64(v)); }
+GSQUAD_MMX u64 U(__m128i v) { return u64(_mm_cvtsi128_si64(v)); }
+GSQUAD_MMX __m128i XX(u64 a, u64 b) { return _mm_unpacklo_epi64(X(a), X(b)); }  // a low, b high
+#define GSQUAD_MMX_BIN(name, intr) GSQUAD_MMX u64 name(u64 a, u64 b) { return U(intr(X(a), X(b))); }
+GSQUAD_MMX_BIN(paddb, _mm_add_epi8) GSQUAD_MMX_BIN(paddw, _mm_add_epi16) GSQUAD_MMX_BIN(paddd, _mm_add_epi32)
+GSQUAD_MMX_BIN(psubb, _mm_sub_epi8) GSQUAD_MMX_BIN(psubw, _mm_sub_epi16) GSQUAD_MMX_BIN(psubd, _mm_sub_epi32)
+GSQUAD_MMX_BIN(paddsb, _mm_adds_epi8) GSQUAD_MMX_BIN(paddsw, _mm_adds_epi16)
+GSQUAD_MMX_BIN(psubsb, _mm_subs_epi8) GSQUAD_MMX_BIN(psubsw, _mm_subs_epi16)
+GSQUAD_MMX_BIN(paddusb, _mm_adds_epu8) GSQUAD_MMX_BIN(paddusw, _mm_adds_epu16)
+GSQUAD_MMX_BIN(psubusb, _mm_subs_epu8) GSQUAD_MMX_BIN(psubusw, _mm_subs_epu16)
+GSQUAD_MMX_BIN(pmullw, _mm_mullo_epi16) GSQUAD_MMX_BIN(pmulhw, _mm_mulhi_epi16) GSQUAD_MMX_BIN(pmulhuw, _mm_mulhi_epu16)
+GSQUAD_MMX_BIN(pcmpeqb, _mm_cmpeq_epi8) GSQUAD_MMX_BIN(pcmpeqw, _mm_cmpeq_epi16) GSQUAD_MMX_BIN(pcmpeqd, _mm_cmpeq_epi32)
+GSQUAD_MMX_BIN(pcmpgtb, _mm_cmpgt_epi8) GSQUAD_MMX_BIN(pcmpgtw, _mm_cmpgt_epi16) GSQUAD_MMX_BIN(pcmpgtd, _mm_cmpgt_epi32)
+GSQUAD_MMX_BIN(pavgb, _mm_avg_epu8) GSQUAD_MMX_BIN(pavgw, _mm_avg_epu16)
+GSQUAD_MMX_BIN(pminub, _mm_min_epu8) GSQUAD_MMX_BIN(pmaxub, _mm_max_epu8)
+GSQUAD_MMX_BIN(pminsw, _mm_min_epi16) GSQUAD_MMX_BIN(pmaxsw, _mm_max_epi16)
+GSQUAD_MMX_BIN(pmaddwd_x, _mm_madd_epi16) GSQUAD_MMX_BIN(psadbw_x, _mm_sad_epu8)
 // Shifts take the full 64-bit count; SSE2 shifts by register have the same rules
 // (logical: >= width gives 0; arithmetic: saturates to width - 1).
-VC3_MMX_BIN(psllw, _mm_sll_epi16) VC3_MMX_BIN(pslld, _mm_sll_epi32)
-VC3_MMX_BIN(psrlw, _mm_srl_epi16) VC3_MMX_BIN(psrld, _mm_srl_epi32)
-VC3_MMX_BIN(psraw, _mm_sra_epi16) VC3_MMX_BIN(psrad, _mm_sra_epi32)
-#undef VC3_MMX_BIN
-VC3_MMX u64 packsswb(u64 a, u64 b) { const __m128i v = XX(a, b); return U(_mm_packs_epi16(v, v)); }
-VC3_MMX u64 packssdw(u64 a, u64 b) { const __m128i v = XX(a, b); return U(_mm_packs_epi32(v, v)); }
-VC3_MMX u64 packuswb(u64 a, u64 b) { const __m128i v = XX(a, b); return U(_mm_packus_epi16(v, v)); }
+GSQUAD_MMX_BIN(psllw, _mm_sll_epi16) GSQUAD_MMX_BIN(pslld, _mm_sll_epi32)
+GSQUAD_MMX_BIN(psrlw, _mm_srl_epi16) GSQUAD_MMX_BIN(psrld, _mm_srl_epi32)
+GSQUAD_MMX_BIN(psraw, _mm_sra_epi16) GSQUAD_MMX_BIN(psrad, _mm_sra_epi32)
+#undef GSQUAD_MMX_BIN
+GSQUAD_MMX u64 packsswb(u64 a, u64 b) { const __m128i v = XX(a, b); return U(_mm_packs_epi16(v, v)); }
+GSQUAD_MMX u64 packssdw(u64 a, u64 b) { const __m128i v = XX(a, b); return U(_mm_packs_epi32(v, v)); }
+GSQUAD_MMX u64 packuswb(u64 a, u64 b) { const __m128i v = XX(a, b); return U(_mm_packus_epi16(v, v)); }
 // Interleaving the full 64-bit inputs gives the low result in the low half and
 // the high result in the high half.
-VC3_MMX u64 punpcklbw(u64 a, u64 b) { return U(_mm_unpacklo_epi8(X(a), X(b))); }
-VC3_MMX u64 punpckhbw(u64 a, u64 b) { return U(_mm_srli_si128(_mm_unpacklo_epi8(X(a), X(b)), 8)); }
-VC3_MMX u64 punpcklwd(u64 a, u64 b) { return U(_mm_unpacklo_epi16(X(a), X(b))); }
-VC3_MMX u64 punpckhwd(u64 a, u64 b) { return U(_mm_srli_si128(_mm_unpacklo_epi16(X(a), X(b)), 8)); }
-VC3_MMX u64 punpckldq(u64 a, u64 b) { return (a & 0xFFFFFFFFull) | (b << 32); }
-VC3_MMX u64 punpckhdq(u64 a, u64 b) { return (a >> 32) | (b & 0xFFFFFFFF00000000ull); }
-#undef VC3_MMX
+GSQUAD_MMX u64 punpcklbw(u64 a, u64 b) { return U(_mm_unpacklo_epi8(X(a), X(b))); }
+GSQUAD_MMX u64 punpckhbw(u64 a, u64 b) { return U(_mm_srli_si128(_mm_unpacklo_epi8(X(a), X(b)), 8)); }
+GSQUAD_MMX u64 punpcklwd(u64 a, u64 b) { return U(_mm_unpacklo_epi16(X(a), X(b))); }
+GSQUAD_MMX u64 punpckhwd(u64 a, u64 b) { return U(_mm_srli_si128(_mm_unpacklo_epi16(X(a), X(b)), 8)); }
+GSQUAD_MMX u64 punpckldq(u64 a, u64 b) { return (a & 0xFFFFFFFFull) | (b << 32); }
+GSQUAD_MMX u64 punpckhdq(u64 a, u64 b) { return (a >> 32) | (b & 0xFFFFFFFF00000000ull); }
+#undef GSQUAD_MMX
 
 inline u64 cvtps2pi(const Cpu& c, float x0, float x1, bool trunc) {
     const s32 a = trunc ? cvt_f2i_trunc(x0) : cvt_f2i_mxcsr(c, x0);

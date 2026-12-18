@@ -86,7 +86,7 @@ const Category kCategories[] = {
                   "p2_mouse_sensitivity", "p2_rumble", "p2_adaptive_triggers"}},
     {"IC cards", {"card_p1", "card_p2"}},  // (only with the IC cards option on: cards_on())
 };
-bool cards_on() { const char* e = std::getenv("VC3_IC_CARDS"); return e && !std::strcmp(e, "1"); }
+bool cards_on() { const char* e = std::getenv("GSQUAD_IC_CARDS"); return e && !std::strcmp(e, "1"); }
 
 void destroy() {
     if (g_ctx) {
@@ -118,7 +118,7 @@ void style(float scale) {  // the launcher's look
 
 void ensure(int w, int h, float scale) {
     if (g_ctx && w == g_w && h == g_h && scale == g_scale) return;
-    if (std::getenv("VC3_TRACE_MENU")) std::fprintf(stderr, "[menu] new context %dx%d (was %dx%d)\n", w, h, g_w, g_h);
+    if (std::getenv("GSQUAD_TRACE_MENU")) std::fprintf(stderr, "[menu] new context %dx%d (was %dx%d)\n", w, h, g_w, g_h);
     destroy();
     g_ctx = ImGui::CreateContext();
     ImGui::SetCurrentContext(g_ctx);
@@ -191,7 +191,7 @@ void apply(const char* key, const std::string& v) {
     else if (!std::strcmp(key, "crosshair_color_p2")) gpu::set_crosshair_color(1, v);
     else if (!std::strcmp(key, "wide_hud")) gpu::pgraph::glb::set_wide_hud(v != "0");
     else if (!std::strcmp(key, "haze")) gpu::pgraph::glb::set_haze(v == "1");
-    else if (!std::strcmp(key, "arcade_timing")) platform::set_env("VC3_ARCADE_TIMING", v.c_str());  // (read per frame: hooks.cpp)
+    else if (!std::strcmp(key, "arcade_timing")) platform::set_env("GSQUAD_ARCADE_TIMING", v.c_str());  // (read per frame: hooks.cpp)
     else if (!std::strcmp(key, "gamma") || !std::strcmp(key, "contrast") || !std::strcmp(key, "brightness"))
         gpu::grade::set(float(std::atof(settings::get("brightness").c_str())), float(std::atof(settings::get("contrast").c_str())),
                         float(std::atof(settings::get("gamma").c_str())));
@@ -245,9 +245,9 @@ void set_saving(bool on) { g_saving = on; }
 void test_open(bool want, bool options) {
     if (want && !pause::menu_open()) open();
     if (want && options) {
-        // VC3_TEST_PAUSE_PAGE=options: the categories; a category's name (e.g. controls): that category.
+        // GSQUAD_TEST_PAUSE_PAGE=options: the categories; a category's name (e.g. controls): that category.
         g_page = Page::kOptions;
-        const char* pg = std::getenv("VC3_TEST_PAUSE_PAGE");
+        const char* pg = std::getenv("GSQUAD_TEST_PAUSE_PAGE");
         for (int c = 0; pg && c < int(std::size(kCategories)); ++c)
             if (!SDL_strcasecmp(pg, kCategories[c].title)) g_page = Page::kCategory, g_cat = c;
     }
@@ -601,7 +601,7 @@ void frame(SDL_Window* win) {
     // Down past the last row goes round to the first, up from the first to the last (as in the launcher).
     ImGui::NavMoveRequestTryWrapping(ImGui::GetCurrentWindow(), ImGuiNavMoveFlags_LoopY);
     ImGui::End();
-    if (std::getenv("VC3_TRACE_MENU")) {
+    if (std::getenv("GSQUAD_TRACE_MENU")) {
         static bool last_popup = false;
         const bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
         if (popup != last_popup || ImGui::IsKeyPressed(ImGuiKey_Space) || ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_UpArrow))
@@ -691,7 +691,7 @@ void frame(SDL_Window* win) {
     g_ui_h = ph;
     g_ui_ww = ww, g_ui_wh = wh;
     publish(std::move(d));
-    if (std::getenv("VC3_TRACE_MENU"))
+    if (std::getenv("GSQUAD_TRACE_MENU"))
         std::fprintf(stderr, "[menu] picture %llu made in %.2f ms (%zu vertices)\n", (unsigned long long)g_ui_version,
                      double(SDL_GetTicksNS() - t0) / 1e6, size_t(dd->TotalVtxCount));
 }

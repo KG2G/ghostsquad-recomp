@@ -22,7 +22,7 @@ bool take_display_stats(unsigned long long& shown, unsigned long long& late, uns
 // closer than a 60 Hz refresh -- only a variable-refresh display, G-Sync / FreeSync, shows pictures like that).
 struct DisplayTotals { unsigned long long shown = 0, hitch = 0, close = 0, long_gap = 0, fast = 0; };
 bool display_totals(DisplayTotals& t);
-// VC3_TRACE_SCREEN=1: every picture's timeline to vc3.screen.csv (when its guest vblank ticked, when it was
+// GSQUAD_TRACE_SCREEN=1: every picture's timeline to vc3.screen.csv (when its guest vblank ticked, when it was
 // presented, when it reached the screen; the compositor's latest refresh time and count at the present).
 // Called just before present() with what the present belongs to (steady-clock ns; 0 where unknown).
 bool screen_trace_on();
