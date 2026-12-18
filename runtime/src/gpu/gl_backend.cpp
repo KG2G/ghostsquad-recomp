@@ -3059,19 +3059,13 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     constexpr float kEdgeFade = 32.0f;
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
-        // (the card entry screen: its edge colours drawn out across the bars, fading to black over their outer half)
+        // (the card entry screen: its edges drawn out across the bars, fading smoothly to black across them)
         // (the left: the blue panel drawn out, past the picture's dark edge line -- further in is the ENTRY bar's green
-        // glow; the right: mirrored about a line just inside the edge, past its dark edge line)
+        // glow; the right: its edge colour too, softened up and down -- a mirror there would show the texts and the
+        // emblem)
         edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 3);
-        edge_extend(2, 0.0f, float(d.surf.height), false, false, true, 3, 3);
-        {  // (the right's outer half, fading to black: the mirror's last column drawn out -- further out the mirror would
-           // show the emblem again)
-            const int s = g_scale, half = side_w / 2, x = g_cur_gw - side_w + half;
-            const dev::Tex col = staging(s, g_cur_gh);
-            g_dev->blit(g_cur_color_tex, x - s, 0, x, g_cur_gh, col, 0, 0, s, g_cur_gh, false);
-            g_dev->blit(col, 0, 0, s, g_cur_gh, g_cur_color_tex, x, 0, g_cur_gw, g_cur_gh, true);
-        }
-        clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
+        edge_extend(2, 0.0f, float(d.surf.height), false, true, false, 0, 3);
+        clip_in = 0.0f, soft_px = float(side_w);  // (fading out across the whole bar)
         // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
         // texture its alpha is 0, and the right one was discarded)
         float umid = 0.0f;
