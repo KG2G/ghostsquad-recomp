@@ -86,8 +86,10 @@ const std::vector<Option> kOptions = {
     {"crosshair", "GSQUAD_CROSSHAIR", "Display", "Crosshair",
      "A crosshair at each player's aim point (colors below), shown while that player is "
      "in a game (from pressing start until game over; either side can play alone). One player only: e.g. "
-     "a light gun player without one and a gamepad player with one.",
-     {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"off", "Off"}}, "on"},
+     "a light gun player without one and a gamepad player with one. Where the game has none: the game's own "
+     "cursor in its menus and loading screens, this crosshair only where the game shows no cursor.",
+     {{"on", "Both players"}, {"game", "Where the game has none"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"},
+      {"off", "Off"}}, "on"},
     {"crosshair_style", "GSQUAD_CROSSHAIR_STYLE", "Display", "Crosshair style",
      "Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.",
      {{"standard", "Standard"}, {"custom", "Custom"}}, "standard"},

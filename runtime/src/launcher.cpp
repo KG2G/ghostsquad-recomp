@@ -591,7 +591,10 @@ void card_rows(float label_w) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(p == 0 ? "Card (player 1)" : "Card (player 2)");
         ImGui::SameLine(label_w);
-        ImGui::SetNextItemWidth(-1.0f);
+        // A card file chosen: a Delete button after the list (asks first).
+        const bool is_file = !cur.empty() && cur != "new";
+        const float del_w = ImGui::CalcTextSize("Delete").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+        ImGui::SetNextItemWidth(is_file ? -(del_w + ImGui::GetStyle().ItemSpacing.x) : -1.0f);
         ImGui::BeginDisabled(settings::overridden(key));
         if (ImGui::BeginCombo("##card", io::cards::label(cur).c_str())) {
             auto item = [&](const std::string& value, const std::string& text) {
@@ -613,6 +616,26 @@ void card_rows(float label_w) {
             tooltip("The card in this player's reader. New card: a blank card, made when the game first looks for it "
                     "(the game then asks for the player's name); after that it's in this list. The cards are files in "
                     "the data folder's work/cards folder.");
+        if (is_file) {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(settings::overridden(key));
+            if (ImGui::Button("Delete")) ImGui::OpenPopup("Delete card?");
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
+                tooltip("Deletes this card for good: its name, rank, progress and records.");
+            if (ImGui::BeginPopupModal("Delete card?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::Text("Delete the card \"%s\" for good?", io::cards::label(cur).c_str());
+                ImGui::TextUnformatted("Its name, rank, progress and records are lost.");
+                ImGui::Spacing();
+                if (ImGui::Button("Delete card")) {
+                    if (io::cards::remove(cur)) settings::set(key, "");
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+        }
         ImGui::PopID();
     }
 }

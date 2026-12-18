@@ -151,6 +151,14 @@ std::string folder() {
     return e && *e ? e : "work/cards";
 }
 
+bool remove(const std::string& file) {
+    // (only a plain file name in the cards folder)
+    if (file.empty() || file == "new" || file.find_first_of("/\\") != std::string::npos || file == "." || file == "..")
+        return false;
+    std::error_code ec;
+    return fs::remove(fs::path(folder()) / file, ec) && !ec;
+}
+
 std::vector<Info> list() {
     std::vector<std::pair<uint32_t, Info>> v;
     std::error_code ec;
