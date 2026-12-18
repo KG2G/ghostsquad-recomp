@@ -16,50 +16,97 @@ The installer checks both, decrypts and unpacks the game, then checks the game e
 (`vsg.xbe`, SHA-1 `0359561d1f4a1638e52c0dd10a03651c8ad39782`) against the one this code was
 recompiled from.
 
+## Features
+
+- **Native code**: the arcade game's own code, recompiled to x86-64; runs on Windows and Linux at a steady 60 fps.
+- **Graphics**: Vulkan 1.3 or OpenGL 4.5; up to 8x the original 640x480; widescreen (16:9, 16:10, 21:9) with
+  aiming across the whole picture, the HUD at the screen edges and the 4:3 menus framed with matching side bars;
+  SMAA anti-aliasing, anisotropic filtering, gamma / contrast / brightness; a shader cache so new effects don't stutter.
+- **Two players**, each with their own aim device: mouse, a lightgun read on its own (Sinden, GUN4IR, ...), a
+  gamepad stick or gyro, keyboard, a Wiimote with a sensor bar; Sinden border; crosshairs (standard, the game's own
+  cursor, or your own image).
+- **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
+  weapons and costumes from game to game, and cards carry over to new versions.
+- **DualSense adaptive triggers** tuned for each of the game's 25 weapons, rumble, and recoil / lamp outputs for
+  MAMEHooker, QMamehook and similar tools.
+- **Cheats**: infinite ammo (firing modes included) and life, all mission levels, all weapons, all costumes, turbo
+  fire, fast-forward.
+- **The cabinet**: free play, coins, the full test menu (settings kept like the cabinet's battery-backed memory),
+  difficulty presets, English or Japanese.
+- **Launcher** with game file install, settings and an update check; a pause menu in the game.
+
 ## System requirements
 
 | | Minimum | Recommended |
 |---|---|---|
 | **OS** | Windows 10 version 1803 (64-bit), or Linux x86-64 with glibc 2.35+ (e.g. Ubuntu 22.04, SteamOS 3) | Windows 10/11 64-bit, or a current Linux distribution |
-| **CPU** | x86-64 with SSE4.2, 4 threads | 4 cores / 8 threads or better |
-| **GPU** | OpenGL 4.5 | Vulkan 1.3 |
+| **CPU** | x86-64 with SSE4.2 (Intel Core 2009+, AMD FX / Ryzen), 4 threads | 4 cores / 8 threads or better |
+| **GPU** | OpenGL 4.5 (e.g. NVIDIA GTX 600, AMD HD 7000, Intel HD 500 series or newer) | Vulkan 1.3 (e.g. NVIDIA GTX 900, AMD RX 400, Intel UHD 600 series or newer) |
 | **RAM** | 4 GB | 8 GB |
-| **Disk** | about 1 GB free | an SSD |
+| **Disk** | about 1 GB free, on any drive (exFAT / FAT32 USB drives and SD cards work too) | an SSD |
+
+- Higher **Resolution** settings (up to 8x) and **SMAA** need a faster graphics card; on older cards keep
+  *Match display* (or 1x-2x) and SMAA off. Cards whose drivers lack Vulkan 1.3 use OpenGL automatically.
+- Input: mouse, keyboard and gamepads (also gyro aiming on pads with motion sensors); lightguns that act as a
+  mouse (e.g. Sinden, GUN4IR) or a joystick, and Wiimotes (with a sensor bar), can aim for each player separately.
 
 ## Playing a release build
 
 1. Download the AppImage (Linux) or the Windows build from the Releases page.
 2. Start it. The launcher opens on **Game files**: pick your `ghostsqu.zip` and `gdx-0012a.chd`
    with Browse (files in the program's own folder are filled in for you) and choose where to install.
-3. Press **INSTALL**, then **PLAY**.
+3. Press **INSTALL**. When it's done the launcher shows **Graphics** so you can set things up
+   (renderer, window, controls, ...); then press **PLAY**. From then on the button is just **PLAY**.
 
 By default the game, its settings, IC cards and the log live in the per-user data folder (Linux:
 `~/.local/share/ghostsquad-recomp/ghostsquad-recomp/`, Windows: `%APPDATA%\ghostsquad-recomp\ghostsquad-recomp\`).
-Choose another **Install to** folder and everything goes there instead: it's portable.
+Choose another **Install to** folder and everything goes there instead (the game files, saves, cards and shader
+caches in `work`, plus `settings.ini` and `ghostsquad.log`): it's portable. Install into the program's own folder
+and that folder can be moved or copied as a whole; for a folder elsewhere, a one-line `location.txt` in the
+per-user folder points the program to it.
 Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.md).
 
 ### Launcher
 
-- **Graphics**: renderer (OpenGL / Vulkan), 3D resolution (Match display or 1x-8x), aspect ratio
-  (4:3, 16:9, 16:10, 21:9) with aiming across the whole picture, videos and HUD in widescreen,
-  anisotropic filtering, SMAA, shader cache.
-- **Display**: fullscreen / windowed, window size, gamma / contrast / brightness, vsync, crosshair
-  (both players, one, the game's own cursor in menus only, or none; style: standard, the game's cursor or
-  a custom image; size, colours), Sinden lightgun border.
-- **Sound**: on / off, master, music and sound effects volume.
-- **Game**: free play, difficulty presets (or the test menu's enemies and life settings), attract mode
-  sound, language, IC cards (saved per player in the data folder; they keep your progress, levels,
-  weapons and costumes across updates), cheats (infinite ammo / life, all mission levels, all weapons,
-  all costumes, turbo fire, fast-forward while a key is held).
-- **Controls**: per player, the aim device (system mouse, gamepad stick, keyboard, one specific mouse or
-  lightgun, Wiimote IR, a light gun in joystick mode) and the inputs for trigger, reload, change (shot
-  selector), action, start and coin; gyro aim, rumble, DualSense adaptive triggers (per weapon), aim
-  calibration at game start, recoil / lamp outputs for MAMEHooker, QMamehook and similar tools (as MAME
-  sends them, game name `ghostsqu`).
-- **Updates**: checks GitHub for a newer version at start (can be turned off).
+- **Graphics**: renderer (OpenGL / Vulkan), 3D resolution (Match display or 1x-8x), aspect ratio (4:3, 16:9,
+  16:10, 21:9) with aiming across the whole picture, videos in widescreen (4:3, black cinema bars or zoomed), the HUD
+  at the screen edges (or kept in the 4:3 middle), anisotropic filtering, SMAA, shader cache.
+- **Display**: display mode (fullscreen / windowed), window size, gamma, contrast, brightness, vsync, crosshair
+  (both players, one of them, off with the game's own cursor in its menus, or none at all; style: standard, the
+  game's own cursor or a custom image per player; size, colours), Sinden lightgun border.
+- **Sound**: sound on / off, master volume, music volume and sound effects volume.
+- **Game**: free play, a difficulty preset (Very easy to Impossible, or Custom: the test menu's enemies and life
+  settings), attract mode sound, language (English / Japanese); they apply while playing and leave the test menu's
+  own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier).
+- **Cheats**: infinite ammo (the earned firing modes' rounds too), infinite life, all mission levels (Lv. 1-16),
+  all weapons, all costumes (a card keeps only what its player really earned), turbo fire (hold the trigger, or a
+  Turbo button), fast-forward while a key is held (Tab by default).
+- **Controls**: per player, the aim device (system mouse, a gamepad stick, keyboard / buttons, one specific mouse
+  or lightgun read on its own, a Wiimote's IR pointer, a light gun in joystick mode) and the inputs for trigger,
+  reload, change (shot selector), action, start, coin and aim up / down / left / right; test / service; gamepad
+  stick mode (relative or absolute), gyro aim (DualSense, DualShock 4, Switch Pro / Joy-Con, Steam Deck) with a
+  Recenter button, aim speed, stick dead zone and response, mouse sensitivity; rumble; DualSense adaptive triggers
+  (each weapon feels different, only while you can shoot); off-screen reload; press Start to join; aim calibration
+  screen at game start (off by default; the result is saved); recoil / lamp outputs for MAMEHooker, QMamehook and
+  similar tools (as MAME sends them, game name `ghostsqu`; see [docs/OPTIONS.md](docs/OPTIONS.md)). On Linux,
+  separate mice, lightguns and Wiimotes are read from `/dev/input` (be in the `input` group); on Windows mice and
+  lightguns through Raw Input and Wiimotes over HID.
+- **Game files**: install as above.
+- **Updates**: when the launcher starts it checks GitHub for a newer version (on by default). If there is one, its
+  changes are shown and you choose whether to update: only the program file is downloaded (its SHA-256 checked
+  against the release) and replaced, then it restarts -- the installed game, settings, cards and saves stay.
 
-**Esc** (or the gamepad's guide button) opens the pause menu. TEST (F2) during play restarts into the
-game's test menu, as on the cabinet; its settings are kept like the cabinet's battery-backed memory.
+Default controls (player 1): mouse aims, left button fires, right button reloads, Space is Change (the shot
+selector), middle button or `E` is Action, `1` starts, `5` inserts a coin (player 2: `2` and `6`); F2 / F3 test /
+service; F11 or Alt+Enter toggles fullscreen.
+Gamepads: right trigger fires, left trigger reloads, A Change, X Action, Start, Back coin.
+**Esc** (or the gamepad's guide button) opens the pause menu: the game stands still; Resume, Options in pages like
+the launcher's tabs (Graphics, Display, Sound, Controls -- changed live and saved), Exit to launcher and Exit to
+desktop. Controls -> Cabinet -> Exit game sets a key / button that closes the game at once (none by default; handy
+with frontends).
+TEST (F2) during play restarts into the game's test menu, as on the cabinet (SERVICE moves, TEST selects). Its
+settings (difficulty, life, gun adjustment, bookkeeping) are kept like the cabinet's battery-backed memory, in
+`work/hdd` of the install folder.
 
 ## Building from source
 
