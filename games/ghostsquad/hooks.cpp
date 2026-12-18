@@ -193,7 +193,7 @@ void game_outputs() {
         // DualSense adaptive triggers (io/input.cpp's effect per weapon type), per weapon (id = (parameters - 0x244000) /
         // 0x64; the game's classes at +0x60: 0 machine pistols, 1 assault rifles, 2 machine guns, 3 handguns, 4 sniper
         // rifles, 5 shotguns, 6 grenade launcher). The XM-2119 and others with a shot selector: semi-automatic (firing
-        // mode 1) clicks like a handgun. None where players can't shoot (menus, loading).
+        // mode 1) clicks like a handgun. None where players can't shoot (menus, loading, HOLD YOUR FIRE scenes).
         {
             static constexpr int kTrigById[26] = {
                 -1,
@@ -217,7 +217,12 @@ void game_outputs() {
             const int id = prm >= 0x244000 && (prm - 0x244000) % 0x64 == 0 ? int((prm - 0x244000) / 0x64) : -1;
             int type = id >= 0 && id < 26 ? kTrigById[id] : -1;
             if (type >= 0 && (type == 3 || type == 12 || type == 2 || type == 13) && rd<int32_t>(w + 0x20) == 1) type = 7;
-            if (!gameplay_active() || !player_in_game(p)) type = -1;
+            // (the cutscenes before and during a mission -- HOLD YOUR FIRE -- show the game's own cursor, crossed out)
+            // (and only once that has lasted half a second: a scene's first frames come before its cursor)
+            static int can_shoot[kMaxPlayers] = {};
+            if (!gameplay_active() || !player_in_game(p) || gpu::pgraph::glb::game_cursor_shown(p)) can_shoot[p] = 0;
+            else if (can_shoot[p] < 30) ++can_shoot[p];
+            if (can_shoot[p] < 30) type = -1;
             io::input::trigger_weapon(p, type, mag == 0);
             static int last_type[kMaxPlayers] = {-2, -2};
             if (trace && type != last_type[p]) std::fprintf(stderr, "[outputs] P%d trigger type %d (weapon %d)\n", p + 1, type, id);
