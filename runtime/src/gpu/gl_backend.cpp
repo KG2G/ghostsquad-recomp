@@ -1027,6 +1027,16 @@ void main() {
             }
             continue;
         }
+        if (i >= 2 && mode == 9) {  // DOT_ST: read at (the previous stage's dot product, this stage's) -- a distortion
+            // (Ghost Squad's cargo bay / sniper scenes: the picture bent through a 64x64 offset texture)
+            s += "    dots[" + I + "] = dot(T[" + I + "].xyz, " + dotmap(RIN) + ");\n";
+            if (has_tex)
+                s += "    " + RI + " = texture(uTex" + I + ", wuv(vec2(dots[" + std::to_string(i - 1) + "], dots[" + I +
+                     "]) * uTexScale[" + I + "].xy, " + I + "));\n";
+            else
+                s += "    " + RI + " = vec4(0.0);\n";
+            continue;
+        }
         if (mode == 4) s += "    R[" + std::to_string(8 + i) + "] = clamp(T[" + I + "], 0.0, 1.0);\n";
         else if (mode && has_tex && (key.words[size_t(i)] & 0x200))  // cube map: direction lookup
             s += "    R[" + std::to_string(8 + i) + "] = texture(uCube" + I + ", T[" + I + "].xyz);\n";
