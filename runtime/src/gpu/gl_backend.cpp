@@ -212,7 +212,8 @@ dev::Tex staging(int w, int h) {
 // The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
 // columns l..r; k = its edge columns painted over too (2k at the right: its last columns are darker). The left:
 // column l+k drawn out, the panel's scanlines smoothed away going out (over a native row pair: its lines stay) --
-// the ENTRY bar's glow starts ~2 native columns in, no strip to mirror. The right: a strip of h columns inside the
+// the ENTRY bar's glow starts ~2 native columns in, no strip to mirror; the metal band below the panel: the edge's
+// colour with the grain of the metal right of the ENTRY bar. The right: a strip of h columns inside the
 // picture's edge copied (mirrored at the join), its brightness carrying on the picture's darkening towards its edge
 // (a plain copy or mirror brightens again past the edge). (Drawn out, each row's colour looked stretched; matched row
 // by row, the rows' stripes ran across.) (The darkening of the bars' outer half: the soft pass after.)
@@ -228,7 +229,7 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "}\n";
     static constexpr const char* kFs =
         "#version 450\n"
-        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh w (window) v (scanline smoothing); l r k h\n"
+        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; vec4 uBand; };  // gw gh w (window) v (scale); l r k h; band row\n"
         "layout(binding = 4) uniform sampler2D src;\n"
         "layout(location = 0) in vec2 vTex;\n"
         "layout(location = 0) out vec4 oColor;\n"
@@ -262,7 +263,17 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "        vec4 c = texelFetch(src, ivec2(l + k, p.y), 0), sm = vec4(0.0);\n"
         "        int v = int(uSize.w);  // (the scanlines' period: a native row pair)\n"
         "        for (int i = -v; i <= v; ++i) sm += texelFetch(src, ivec2(l + k, clamp(p.y + i, 0, gh - 1)), 0);\n"
-        "        oColor = mix(c, sm / float(2 * v + 1), smoothstep(0.0, float(h) * 0.6, float(l + k - 1 - p.x)));\n"
+        "        int d = l + k - 1 - p.x;\n"
+        "        oColor = mix(c, sm / float(2 * v + 1), smoothstep(0.0, float(h) * 0.6, float(d)));\n"
+        "        if (p.y >= int(uBand.x)) {  // (the metal band below the panel: its grain from right of the ENTRY bar)\n"
+        "            vec3 ec = vec3(0.0);\n"
+        "            for (int i = -w; i <= w; ++i) ec += texelFetch(src, ivec2(l + k, clamp(p.y + i, int(uBand.x), gh - 1)), 0).rgb;\n"
+        "            ec /= float(2 * w + 1);\n"
+        "            int a = l + 80 * v, b = a + 50 * v - 1, gc = a + d % (50 * v);\n"
+        "            float mean = around(gc, p.y, a, b), g = dot(texelFetch(src, ivec2(gc, p.y), 0).rgb, lw);\n"
+        "            vec4 t = vec4(ec * (mean > 0.004 ? min(g / mean, 2.0) : 1.0), 1.0);\n"
+        "            oColor = mix(c, t, smoothstep(0.0, float(8 * v), float(d)));\n"
+        "        }\n"
         "        return;\n"
         "    }\n"
         "    int e = r - 2 * k;  // (the picture's last ~5 native columns are darker: a mirror of them, a dark stripe)\n"
@@ -279,10 +290,11 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
     const dev::Tex src = staging(gw, gh);
     g_dev->blit(g_cur_color_tex, 0, 0, gw, gh, src, 0, 0, gw, gh, false);
     dev::Slice ubo;
-    float* u = reinterpret_cast<float*>(g_dev->stream(32, g_dev->ubo_align(), ubo));
+    float* u = reinterpret_cast<float*>(g_dev->stream(48, g_dev->ubo_align(), ubo));
     if (!u) return;
     u[0] = float(gw), u[1] = float(gh), u[2] = float(4 * g_scale), u[3] = float(g_scale);
     u[4] = float(l), u[5] = float(r), u[6] = float(k), u[7] = float(h);
+    u[8] = float(398 * g_scale), u[9] = u[10] = u[11] = 0.0f;  // (the metal band below the panel: native row 398 on)
     dev::DrawCall dc;
     dc.prog = g_card_bar_prog;
     dc.ubo0 = ubo;
