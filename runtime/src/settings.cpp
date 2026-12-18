@@ -458,6 +458,15 @@ void load() {
     if (raw.count("life") && std::atoi(raw["life"].c_str()) > 7) g_values["life"] = "7";
     for (const auto& o : kOldPresets)
         if (raw.count("difficulty_preset") && raw["difficulty_preset"] == o.name) {
+            // (a file of this build with the preset of the same name, as it is now: nothing to carry over)
+            if (const Preset* now = find_preset(o.name)) {
+                bool current = true;
+                for (int i = 0; i < kPresetN; ++i) {
+                    const std::string k = kPresetKeys[i], v = k == "life" && raw.count(k) ? raw[k] : g_values[k];
+                    current &= !seen.count(k) || v == now->values[i];
+                }
+                if (current) continue;
+            }
             bool same = true;
             for (int i = 0; i < kPresetN; ++i) {
                 const std::string k = kPresetKeys[i], v = k == "life" && raw.count(k) ? raw[k] : g_values[k];
