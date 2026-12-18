@@ -209,6 +209,60 @@ dev::Tex staging(int w, int h) {
     return t;
 }
 
+// The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
+// columns l..r; k = its edge columns painted over too, h = the inner half of a bar. The left: column l+k drawn out
+// to the edge. The right: from e = r-k out, a mirror of the picture's last columns (seamless at e: the picture
+// darkens towards its edge) cross-fading into a copy of its strip [e-h, e) over h columns, its last value beyond.
+// (The darkening of the bars' outer half: the soft pass after.)
+dev::Program g_card_bar_prog;
+void card_bars(int gw, int gh, int l, int r, int k, int h) {
+    static constexpr const char* kVs =
+        "#version 450\n"
+        "layout(location = 0) out vec2 vTex;\n"
+        "void main() {\n"
+        "    vec2 p = vec2((VERTEX_ID << 1) & 2, VERTEX_ID & 2);\n"
+        "    vTex = p;\n"
+        "    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+        "}\n";
+    static constexpr const char* kFs =
+        "#version 450\n"
+        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh; l r k h\n"
+        "layout(binding = 4) uniform sampler2D src;\n"
+        "layout(location = 0) in vec2 vTex;\n"
+        "layout(location = 0) out vec4 oColor;\n"
+        "void main() {\n"
+        "    ivec2 p = ivec2(vTex * uSize.xy);\n"
+        "    int l = int(uBar.x), r = int(uBar.y), k = int(uBar.z), h = int(uBar.w);\n"
+        "    if (p.x < l + k) { oColor = texelFetch(src, ivec2(l + k, p.y), 0); return; }\n"
+        "    int e = r - k, d = min(p.x - e, h - 1);\n"
+        "    if (d < 0) { oColor = texelFetch(src, p, 0); return; }\n"
+        "    vec4 m = texelFetch(src, ivec2(e - 1 - d, p.y), 0);\n"
+        "    vec4 c = texelFetch(src, ivec2(e - h + d, p.y), 0);\n"
+        "    oColor = mix(m, c, smoothstep(0.0, float(h - 1), float(d)));\n"
+        "}\n";
+    if (h < 2 || l + k >= r - k) return;
+    if (!g_card_bar_prog) g_card_bar_prog = g_dev->program(kVs, kFs);
+    const dev::Tex src = staging(gw, gh);
+    g_dev->blit(g_cur_color_tex, 0, 0, gw, gh, src, 0, 0, gw, gh, false);
+    dev::Slice ubo;
+    float* u = reinterpret_cast<float*>(g_dev->stream(32, g_dev->ubo_align(), ubo));
+    if (!u) return;
+    u[0] = float(gw), u[1] = float(gh), u[2] = 0.0f, u[3] = 0.0f;
+    u[4] = float(l), u[5] = float(r), u[6] = float(k), u[7] = float(h);
+    dev::DrawCall dc;
+    dc.prog = g_card_bar_prog;
+    dc.ubo0 = ubo;
+    dc.tex[0] = src;
+    dc.samp[0].min = dc.samp[0].mag = dev::kNearest;
+    dc.samp[0].mip = dev::kMipNone;
+    dc.first = 0, dc.count = 3;
+    dc.rs.scissor = true;
+    dc.rs.sx = 0, dc.rs.sy = 0, dc.rs.sw = l + k, dc.rs.sh = gh;  // the left bar
+    g_dev->draw(dc);
+    dc.rs.sx = r - k, dc.rs.sw = gw - (r - k);  // the right
+    g_dev->draw(dc);
+}
+
 void upload_color(ColorSurface& cs) {
     ProfScope prof(g_prof_surf_up);
     const Surface& s = cs.desc;
@@ -3060,35 +3114,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
         // (the card entry screen: the left's edge colour drawn out across the bar -- from just inside the picture's dark
-        // edge line, short of the ENTRY bar's green glow; the right's texture copied; both fading to black over the
-        // bars' outer half)
-        edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 3);
-        {
-            const int sc = g_scale, gh = g_cur_gh, half = side_w / 2;
-            // The left: where the drawn-out blue meets the picture (its dark edge line, the ENTRY bar's glow) softened --
-            // that stretch of columns blurred sideways (shrunk to a quarter, stretched back).
-            const int bx = std::max(side_w - 6 * sc, 0), bw = 14 * sc, sw = std::max(bw / 4, 1);
-            const dev::Tex small = staging(sw, gh), back = staging(bw, gh);
-            g_dev->blit(g_cur_color_tex, bx, 0, bx + bw, gh, small, 0, 0, sw, gh, true);
-            g_dev->blit(small, 0, 0, sw, gh, back, 0, 0, bw, gh, true);
-            g_dev->blit(back, 0, 0, bw, gh, g_cur_color_tex, bx, 0, bx + bw, gh, false);
-            // The right: the picture's strip just inside its edge (past its dark edge line) copied out across the bar's
-            // inner half, its last column drawn on over the outer half (darkened there, below).
-            const int e = side_w + g_cur_native_w * sc - 3 * sc;
-            const dev::Tex strip = staging(half, gh);
-            g_dev->blit(g_cur_color_tex, e - half, 0, e, gh, strip, 0, 0, half, gh, false);
-            g_dev->blit(strip, 0, 0, half, gh, g_cur_color_tex, e, 0, e + half, gh, false);
-            {  // (the join softened as at the left: the picture darkens towards its edge, the copy starts lighter)
-                const int jx = e - 10 * sc, jw = 20 * sc, jsw = std::max(jw / 5, 1);
-                const dev::Tex js = staging(jsw, gh), jb = staging(jw, gh);
-                g_dev->blit(g_cur_color_tex, jx, 0, jx + jw, gh, js, 0, 0, jsw, gh, true);
-                g_dev->blit(js, 0, 0, jsw, gh, jb, 0, 0, jw, gh, true);
-                g_dev->blit(jb, 0, 0, jw, gh, g_cur_color_tex, jx, 0, jx + jw, gh, false);
-            }
-            const dev::Tex col = staging(sc, gh);
-            g_dev->blit(g_cur_color_tex, e + half - sc, 0, e + half, gh, col, 0, 0, sc, gh, false);
-            g_dev->blit(col, 0, 0, sc, gh, g_cur_color_tex, e + half, 0, g_cur_gw, gh, true);
-        }
+        // edge line, short of the ENTRY bar's green glow; the right's texture cross-faded in (card_bars); both fading
+        // to black over the bars' outer half)
+        card_bars(g_cur_gw, g_cur_gh, side_w, side_w + g_cur_native_w * g_scale, 3 * g_scale, side_w / 2);
         clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
         // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
         // texture its alpha is 0, and the right one was discarded)
