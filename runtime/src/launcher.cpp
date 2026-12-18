@@ -357,10 +357,8 @@ void controls_page(float label_w) {
                             saved ? "forgets the calibration saved from the calibration screen: aiming goes back to "
                                     "default (the test menu's GUN ADJUSTMENT)."
                                   : "no calibration saved: aiming is default (the test menu's GUN ADJUSTMENT).");
-                if (saved) {
-                    ImGui::SameLine();
-                    ImGui::TextDisabled("calibrated");
-                }
+                ImGui::SameLine();
+                ImGui::TextDisabled(saved ? "calibrated" : "not calibrated");  // (the button greyed: nothing to reset)
                 ImGui::PopID();
                 if (p == 0) ImGui::SameLine(0.0f, 2.0f * ImGui::GetStyle().ItemSpacing.x);
             }
