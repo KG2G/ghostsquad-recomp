@@ -1362,8 +1362,9 @@ void fx_galloping(uint8_t* d, int start, int end, int first_foot, int second_foo
     d[0] = 0x23, d[1] = uint8_t(zones), d[2] = uint8_t(zones >> 8);
     d[3] = uint8_t(((second_foot & 7) << 3) | (first_foot & 7)), d[4] = uint8_t(hz);
 }
-// Weapon types (hooks.cpp): 7 handgun (6: the 99-round one), 2 G36C, 3 MP7, 4 M4 shotgun, 5 M629 magnum,
-// 9 SAM-92A missile launcher, 10 LMG249.
+// Weapon types (as Virtua Cop 3's; the game's hooks.cpp maps its weapons onto them -- Ghost Squad: 7 handgun,
+// 2 machine gun, 10 chaingun, 4 shotgun): 7 handgun (6: the 99-round one), 2 G36C, 3 MP7, 4 M4 shotgun, 5 M629
+// magnum, 9 SAM-92A missile launcher, 10 LMG249.
 void weapon_effect(uint8_t* d, int type, bool empty) {
     if (type < 0) return fx_off(d);
     if (empty) return fx_feedback(d, 2, 2);  // out of ammo: a soft, dead pull

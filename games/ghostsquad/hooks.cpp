@@ -173,6 +173,17 @@ void game_outputs() {
         // handguns / shotguns, 3 bursts; 4 = automatic, fires while held).
         const int per_pull = w ? rd<int32_t>(rd<uint32_t>(w) + 0x54) : 0;
         io::set_single_shot_weapon(p, per_pull >= 1 && per_pull <= 3);
+        // DualSense adaptive triggers (io/input.cpp's effect per weapon type): the weapon's class (parameters +0x60,
+        // the game's four kinds: 0 HANDGUN -- the starting gun, whatever its shot selector -- 1 MACHINEGUN, 2 CHAINGUN
+        // incl. the 100-round machine gun, 3 SHOTGUN) as input.cpp's handgun / rifle / LMG / shotgun.
+        {
+            static constexpr int kTrigType[4] = {7, 2, 10, 4};
+            const int cls = w ? rd<int32_t>(rd<uint32_t>(w) + 0x60) : -1;
+            io::input::trigger_weapon(p, cls >= 0 && cls < 4 ? kTrigType[cls] : -1, mag == 0);
+            static int last_cls[kMaxPlayers] = {-2, -2};
+            if (trace && cls != last_cls[p]) std::fprintf(stderr, "[outputs] P%d weapon class %d\n", p + 1, cls);
+            last_cls[p] = cls;
+        }
         if (trace && shot) std::fprintf(stderr, "[outputs] P%d shot (%d left)\n", p + 1, mag);
         if (trace && hit) std::fprintf(stderr, "[outputs] P%d hit (life %d)\n", p + 1, life);
     }

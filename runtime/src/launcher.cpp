@@ -451,7 +451,7 @@ void controls_page(float label_w) {
             return slot >= 1 && slot <= int(g_pads.size()) && SDL_GetGamepadType(g_pads[size_t(slot - 1)]) != SDL_GAMEPAD_TYPE_PS5;
         }();
         for (const char* what : {"mouse_sensitivity", "pad_mode", "pad_sensitivity", "pad_deadzone", "pad_curve", "gyro", "gyro_sensitivity",
-                                 "rumble"}) {  // (adaptive triggers: VC3's weapon table, not set up for Ghost Squad yet)
+                                 "rumble", "adaptive_triggers"}) {
             const bool feel = !std::strcmp(what, "rumble") || !std::strcmp(what, "adaptive_triggers");  // (the gamepad: always)
             if (!std::strcmp(what, "adaptive_triggers") && no_dualsense) continue;
             if (feel && std::atoi(pad.c_str()) == 0) continue;  // (no gamepad)
