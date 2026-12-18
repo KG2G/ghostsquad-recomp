@@ -5,7 +5,7 @@
 //
 // KEEP COMPATIBLE: players' progress lives on these cards. Never change between versions: the folder (work/cards in the
 // data folder), the file format (the card's 648 bytes as the reader sees them, nothing added), the .bin names, the
-// serial made from the card's number (serial()), or how a setting names a card. Backups: work/cards/backup (cards.cpp).
+// serial made from the card's number (serial()), or how a setting names a card.
 #pragma once
 #include <cstdint>
 #include <string>
