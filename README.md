@@ -138,7 +138,6 @@ step 2 done).
 
 ## Credits
 
-* **[hotd3-recomp](https://github.com/Kerubu/hotd3-recomp)**: the inspiration behind many features; netplay and the deterministic mode it runs on are adapted from its code
 * **Claude (Anthropic)**: the recompiler, the runtime and most of the code
 * **Sega**: the original game. Please support official releases.
 * **Libraries**: SDL3, libepoxy, shaderc, Zydis, Dear ImGui, miniz, libchdr, volk, stb_image and SMAA
