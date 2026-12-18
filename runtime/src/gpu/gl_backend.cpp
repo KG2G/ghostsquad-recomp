@@ -828,6 +828,8 @@ const char* const kDrawBlock = R"(layout(std140, binding = 0) uniform Draw {
     float uWideShift;       // 1: HUD pieces move out (per-vertex side in hudSide[])
     int uHudBase;           // hudSide index = vertex index - uHudBase
     float uPointScale;      // render scale for point sizes a vertex program writes (oPts)
+    float uPad;
+    vec4 uNativeSnap;       // .x > 1: stage 0 sampled at the native pixel's centre (.x render scale, .y 4:3 left edge)
 };
 )";
 const char* const kVsCommon = R"(layout(std430, binding = 3) readonly buffer HudSides { float hudSide[]; };
@@ -966,6 +968,12 @@ layout(binding = 11) uniform samplerCube uCube3;
 // Widescreen: a widened render target sampled by anything but full-screen 2D is read
 // from its middle 4:3 part (uTexWide: that part's share of the width, 1 = normal).
 vec2 wuv(vec2 uv, int i) {
+    if (i == 0 && uNativeSnap.x > 1.0) {
+        // (gl_FragCoord y: whole native rows from 0 either way up)
+        vec2 o = vec2(uNativeSnap.y, 0.0), fc = gl_FragCoord.xy - o;
+        vec2 dc = (floor(fc / uNativeSnap.x) + 0.5) * uNativeSnap.x - fc;
+        uv += dFdx(uv) * dc.x + dFdy(uv) * dc.y;
+    }
     float k = uTexWide[i];
     if (k < 1.0 && vFull < 0.5) uv.x = 0.5 + (uv.x - 0.5) * k;
     return uv;
@@ -1124,8 +1132,9 @@ struct DrawUbo {
     int32_t hud_base;
     float point_scale;
     float pad;
+    float native_snap[4];  // .x render scale, .y the 4:3 part's left edge (framebuffer x); .x 0: off
 };
-static_assert(sizeof(DrawUbo) == 528, "std140 layout of Draw");
+static_assert(sizeof(DrawUbo) == 544, "std140 layout of Draw");
 DrawUbo g_draw_ubo;  // filled by setup_draw; hud_base completed by the draw
 
 struct GpuVertex {
@@ -2099,6 +2108,21 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool full_read = (stretch && (g_cur_wide < 1.0f || copies_wide)) || screen_effect || feedback_sprites;
     u.wide = full_read ? -1.0f : g_cur_wide;
     if (d.surf.width == 640 && d.surf.height == 480) note_game_cursor(d);
+    // GSQUAD_SKIP_TEX=hex[,hex] (testing): draws whose first texture has that hash (h0 in draws.txt) or guest address
+    // are left out.
+    if (static const char* sk = std::getenv("GSQUAD_SKIP_TEX"); sk) {
+        static const std::vector<u64> list = [] {
+            std::vector<u64> v;
+            for (const char* p = sk; *p;) {
+                char* e = nullptr;
+                v.push_back(std::strtoull(p, &e, 16));
+                p = e && *e == ',' ? e + 1 : "";
+            }
+            return v;
+        }();
+        for (u64 h : list)
+            if (h == g_draw_tex0_hash || (d.tex_used > 0 && d.tex[0].enabled && h == d.tex[0].base)) g_skip_draw = true;
+    }
     const bool hud = g_cur_wide < 1.0f && !stretch && d.surf.width == 640 && d.surf.height == 480 && hud_enabled(d);
     // HOLD YOUR FIRE (score font, status line) moved out to the edge stays hidden until the cutscene's black bar is
     // behind it: as the bars leave (OPERATION ...) it lingers a moment, over the HUD panels already at the edges.
@@ -2179,6 +2203,13 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     u.fog_enable = d.fog ? 1.0f : 0.0f;
     u.point_size = d.point_size * float(d.surf.scale_x) * float(g_scale);
     u.point_scale = float(d.surf.scale_x) * float(g_scale);
+    // A flat 2D picture sampled nearest-texel (min filter 1): above 1x it's sampled at each native pixel's centre, so
+    // it shows the same texels as at 1x -- drawn at not quite 1:1, 1x skips some texel columns (the card screen's
+    // background has a bright line in one), which other scales would show.
+    if (g_scale > 1 && (d.flat2d || d.qflat) && d.tex_used > 0 && d.tex[0].enabled && !d.tex[0].cube && d.tex[0].min_filter == 1 && u.wide >= 0.0f) {
+        u.native_snap[0] = float(g_scale) * float(d.surf.scale_x);
+        u.native_snap[1] = g_cur_wide < 1.0f ? float(g_cur_gw - g_cur_native_w * g_scale) / 2.0f : 0.0f;
+    }
     std::memcpy(u.bump_mat, &d.bump_mat[0][0], sizeof u.bump_mat);
     std::memcpy(u.bump_scale, d.bump_scale, sizeof u.bump_scale);
     std::memcpy(u.bump_offset, d.bump_offset, sizeof u.bump_offset);
