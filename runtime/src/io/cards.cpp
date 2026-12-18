@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <ctime>
+#include <set>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -84,6 +86,44 @@ bool save_file(const fs::path& path, const std::vector<uint8_t>& d) {
     return !ec;
 }
 
+// Backups (the cards folder's "backup" folder): each card as it was before a session first changes it, and a deleted
+// card. The newest kBackups per card are kept. A card from a backup: copy it back into the cards folder (any name
+// ending in .bin) -- the launcher lists it again.
+constexpr size_t kBackups = 10;
+fs::path backup_dir() { return fs::path(folder()) / "backup"; }
+void backup(const std::string& file, const std::vector<uint8_t>& d, const char* why) {
+    if (d.size() != kCardSize) return;
+    const std::string stem = fs::path(file).stem().string();
+    char ts[32];
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    gmtime_s(&tm, &t);
+#else
+    gmtime_r(&t, &tm);
+#endif
+    std::strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", &tm);
+    const fs::path to = backup_dir() / (stem + "." + ts + (why && *why ? std::string(".") + why : "") + ".bin");
+    if (!save_file(to, d)) return;
+    std::fprintf(stderr, "[cards] backup of %s%s%s\n", stem.c_str(), why && *why ? ": " : "", why ? why : "");
+    // (keep the newest: names sort by time)
+    std::vector<fs::path> old;
+    std::error_code ec;
+    for (fs::directory_iterator it(backup_dir(), ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string n = it->path().filename().string();
+        if (n.size() > stem.size() + 1 && !n.compare(0, stem.size() + 1, stem + ".") && it->path().extension() == ".bin")
+            old.push_back(it->path());
+    }
+    std::sort(old.begin(), old.end());
+    for (size_t i = 0; i + kBackups < old.size(); ++i) fs::remove(old[i], ec);
+}
+// Once per card per session, before the session's first change to it.
+void backup_once(const std::string& file, const std::vector<uint8_t>& d) {
+    static std::set<std::string> done;
+    if (file.empty() || !done.insert(file).second) return;
+    backup(file, d, "");
+}
+
 // The player's name saved on the card ("" none yet): the save record (at 0x40, "SBHU") +0x30, up to 16 characters.
 std::string name_of(const std::vector<uint8_t>& d) {
     if (d.size() < 0x80 || std::memcmp(&d[0x40], "SBHU", 4)) return "";
@@ -121,7 +161,7 @@ void ensure_loaded(int p) {
         s.data = load_file(fs::path(folder()) / s.choice);
         if (s.data.size() == kCardSize) {
             s.file = s.choice;
-            if (top_up(s.data)) save_file(fs::path(folder()) / s.file, s.data);
+            if (top_up(s.data)) backup_once(s.file, load_file(fs::path(folder()) / s.file)), save_file(fs::path(folder()) / s.file, s.data);
         }
         else {
             std::fprintf(stderr, "[cards] player %d: card %s not found\n", p + 1, s.choice.c_str());
@@ -155,6 +195,9 @@ bool remove(const std::string& file) {
     // (only a plain file name in the cards folder)
     if (file.empty() || file == "new" || file.find_first_of("/\\") != std::string::npos || file == "." || file == "..")
         return false;
+    // (a copy stays in the backup folder)
+    const auto d = load_file(fs::path(folder()) / file);
+    if (d.size() == kCardSize) backup(file, d, "deleted");
     std::error_code ec;
     return fs::remove(fs::path(folder()) / file, ec) && !ec;
 }
@@ -201,7 +244,7 @@ void select(int p, const std::string& value) {
         s.data = load_file(fs::path(folder()) / value);
         if (s.data.size() == kCardSize) {
             s.file = value;
-            if (top_up(s.data)) save_file(fs::path(folder()) / s.file, s.data);
+            if (top_up(s.data)) backup_once(s.file, load_file(fs::path(folder()) / s.file)), save_file(fs::path(folder()) / s.file, s.data);
         }
         else s.data.clear();
     }
@@ -253,6 +296,8 @@ bool write(int p, size_t block, size_t count, const uint8_t* data) {
     std::lock_guard lk(g_m);
     Slot& s = g_slot[p & 1];
     if (s.data.size() != kCardSize || block + count > kBlocks) return false;
+    if (!std::memcmp(&s.data[block * kBlockSize], data, count * kBlockSize)) return true;  // (unchanged)
+    backup_once(s.file, s.data);
     std::memcpy(&s.data[block * kBlockSize], data, count * kBlockSize);
     return s.file.empty() || save_file(fs::path(folder()) / s.file, s.data);
 }

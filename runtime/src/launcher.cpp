@@ -719,10 +719,23 @@ bool g_location_failed = false;  // the chosen install folder couldn't be writte
 
 // Make `dir` the data folder ("" = default): settings.ini, the game folder and the log go there.
 void apply_location(const std::string& dir) {
+    std::error_code ec;
+    const std::filesystem::path from = std::filesystem::current_path(ec);  // (the data folder until now)
     g_location_failed = !settings::relocate(dir);
     install::use_location(install::location());
     g_art.stale = true;
     if (g_location_failed) return;
+    // The players' cards and the game's saves (rankings, settings) come along: copied, nothing overwritten (the old
+    // folder keeps its copy).
+    const std::filesystem::path to = std::filesystem::current_path(ec);
+    if (!ec && !from.empty() && !std::filesystem::equivalent(from, to, ec))
+        for (const char* sub : {"work/cards", "work/hdd"})
+            if (std::filesystem::exists(from / sub, ec)) {
+                std::filesystem::create_directories(to / sub, ec);
+                std::filesystem::copy(from / sub, to / sub,
+                                      std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing, ec);
+                if (ec) std::fprintf(stderr, "[launcher] copying %s to the new folder: %s\n", sub, ec.message().c_str());
+            }
     log::move_to(install::location());
     settings::tidy_default_folder();
 }
