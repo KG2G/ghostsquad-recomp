@@ -33,7 +33,7 @@ double widescreen_factor();
 // Whether the game drew its own aiming cursor at player p's aim point in the last few frames (a square 2D sprite,
 // 20-90 pixels, centred there): crosshair "game" then hides ours.
 bool game_cursor_shown(int p);
-void show_game_cursor(int players);  // crosshair style "game": the game's own cursor drawn for these players (bit p; others left out)
+void show_game_cursor(int always, int menus);  // the game's own cursor: players (bit p) it's drawn for everywhere / outside gameplay only (others left out)
 void watch_game_cursor(bool on);  // (small draws' boxes are worked out only then)
 bool watching_game_cursor();
 // Widescreen: whether texture `t` is read from a widened render target (pgraph then
