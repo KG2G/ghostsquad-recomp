@@ -37,7 +37,7 @@ const std::vector<Option> kOptions = {
     {"movie_wide", "VC3_MOVIE_WIDE", "Graphics", "Videos in widescreen",
      "The attract mode video: kept 4:3 with black side bars, zoomed to fill the width with black bars at the top and "
      "bottom (a cinema look), or zoomed to fill the screen (a little of the top and bottom cut).",
-     {{"black", "4:3"}, {"bars", "Black bars"}, {"zoom", "Zoom to fill"}}, "black"},
+     {{"black", "4:3"}, {"bars", "Black bars"}, {"zoom", "Zoom to fill"}}, "bars"},
     {"wide_hud", "VC3_WIDE_HUD", "Graphics", "HUD in widescreen",
      "Move each player's life, ammo and weapon panels out to the screen edges in widescreen.",
      {{"1", "At the edges"}, {"0", "In the 4:3 area"}}, "1"},
