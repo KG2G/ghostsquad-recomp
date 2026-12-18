@@ -134,7 +134,7 @@ const std::vector<Option> kOptions = {
      "When the program starts, look on GitHub for a newer version. If there is one, its changes are shown "
      "and you choose whether to update (only the program is replaced: the installed game, settings and "
      "saves stay as they are).",
-     {{"1", "On"}, {"0", "Off"}}, "0"},  // (off until Ghost Squad has releases)
+     {{"1", "On"}, {"0", "Off"}}, "0"},  // (off while the GitHub repo is private: GitHub hides its releases. Default "1" once public.)
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
     {"freeplay", "GSQUAD_FREEPLAY", "Game", "Free play",
      "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
