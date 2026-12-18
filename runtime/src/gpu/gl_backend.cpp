@@ -2502,7 +2502,8 @@ float grid_lines(const std::vector<u32>& px, int tw, int th, int lo, int hi, std
 // Widescreen: the bound target's columns just inside the 4:3 part's left (sides bit 0) / right (bit 1) edge drawn out
 // across the side bar, over guest rows y0..y1 (from_left: both bars from the left edge's columns; blur: softened
 // vertically; mirror: the picture's outer strip mirrored instead).
-void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blur = false, bool mirror = false) {
+// (mirror_off: guest pixels the mirrored strip starts in from the edge, past something drawn there)
+void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blur = false, bool mirror = false, int mirror_off = 0) {
     const int side_w = (g_cur_gw - g_cur_native_w * g_scale) / 2;
     const int r0 = std::clamp(int(std::floor(y0)), 0, g_cur_gh / g_scale) * g_scale;
     const int r1 = std::clamp(int(std::ceil(y1)), 0, g_cur_gh / g_scale) * g_scale;
@@ -2516,7 +2517,7 @@ void edge_extend(int sides, float y0, float y1, bool from_left = false, bool blu
         const int dx = side ? side_w + g_cur_native_w * s : 0;
         if (mirror) {  // the picture's outer side-bar-wide strip, mirrored about the edge
             const int w = side_w;
-            const int mx = side ? side_w + g_cur_native_w * s - w : side_w;
+            const int mx = side ? side_w + g_cur_native_w * s - w - mirror_off * s : side_w + mirror_off * s;
             const dev::Tex mt = staging(w, r1 - r0);
             g_dev->blit(g_cur_color_tex, mx, r0, mx + w, r1, mt, 0, 0, w, r1 - r0, false);
             g_dev->blit(mt, 0, 0, w, r1 - r0, g_cur_color_tex, dx + side_w, r0, dx, r1, false);
@@ -2964,7 +2965,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             edge_copy(0), edge_copy(1);  // (just covering the bars)
             soft_px = float(side_w), soft_mode = 4.0f;
         } else if (wide_map) {
-            edge_copy(0), edge_copy(1);
+            edge_copy(0);  // (the right: the mirror reaching the screen's edge, not darkened)
             soft_px = 40.0f * float(g_scale), soft_mode = 4.0f;
         }
     }
@@ -3026,7 +3027,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
     }
     submit_draw();
-    if (!soft_tris.empty() && !g_skip_draw && soft_mode > 3.5f) edge_extend(soft_sides, d.by0, d.by1, false, false, wide_map);
+    if (!soft_tris.empty() && !g_skip_draw && soft_mode > 3.5f) {
+        if (g_card_epoch == g_epoch && g_draw_tex0_hash == kGsCardBackground) {
+            // The card screen: the right edge mirrored (seamless, then darkened); the left edge columns drawn out (the
+            // blue panel's extension covers them later), under the panel the steel past the ENTRY bar mirrored.
+            edge_extend(1, d.by0, d.by1);
+            edge_extend(2, d.by0, d.by1, false, false, true);
+            edge_extend(1, 410.0f, d.by1, false, false, true, 62);
+        } else {
+            edge_extend(soft_sides, d.by0, d.by1, false, false, wide_map);
+        }
+    }
     if (!soft_tris.empty() && !g_skip_draw) {  // (see soft_tris above)
         dev::Slice ss;
         GpuVertex* sv = reinterpret_cast<GpuVertex*>(g_dev->stream(soft_tris.size() * sizeof(GpuVertex), 16, ss));
