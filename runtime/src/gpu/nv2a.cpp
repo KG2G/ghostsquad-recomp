@@ -2074,7 +2074,9 @@ void set_crosshair_color(int player, const std::string& rrggbb) {
     if (end && !*end) g_crosshair_rgb[player] = uint32_t(v);
 }
 // "on" (both players), "p1", "p2" (that player only), "off"
+std::atomic<bool> g_no_cursor{false};  // "none": not even the game's cursor in its menus
 int crosshair_mask(const char* v) {
+    g_no_cursor = v && !std::strcmp(v, "none");
     return !v || !std::strcmp(v, "on") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
 }
 void set_crosshair(const char* which, float size) {
@@ -2240,12 +2242,12 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
         for (int p = 0; p < 2; ++p)
             if (const char* c = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_COLOR_P1" : "GSQUAD_CROSSHAIR_COLOR_P2")) set_crosshair_color(p, c);
     }
-    // The game's own cursor: style "Game cursor" -- for these players everywhere, none of ours; Standard/Custom -- left
+    // The game's own cursor: style "Game cursor" -- for these players everywhere (its picture drawn by us in gameplay); Standard/Custom -- left
     // out for these players (ours instead, menus and gameplay). Players without a crosshair: the game's in its menus only.
     const bool game_style = crosshair::game_style();
     const int on = std::max(0, g_crosshair_on.load());
-    pgraph::glb::show_game_cursor(game_style ? on : 0, ~on & 3);
-    if (!g_crosshair_on || game_style || pause::active()) return out;  // (none over the pause menu)
+    pgraph::glb::show_game_cursor(game_style ? on : 0, g_no_cursor ? 0 : ~on & 3);
+    if (!g_crosshair_on || pause::active()) return out;  // (none over the pause menu)
     const float gw = std::min(pw, ph * 4.0f / 3.0f), gx0 = x + (pw - gw) / 2;
     const float size = g_crosshair_size.load();
     // 100%: 5% of the window height across (the screen's height when fullscreen).
@@ -2255,10 +2257,12 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
     for (int p = 0; p < 2; ++p) {
         float ax, ay;
         if (!(g_crosshair_on & (1 << p)) || !io::input::crosshair(p, ax, ay) || !vc3::player_in_game(p)) continue;
+        // Style "Game cursor": the game's own in its menus and scenes; ours (its picture) only in gameplay where it has none.
+        if (game_style && (!vc3::gameplay_active() || pgraph::glb::game_cursor_shown(p))) continue;
         const int cx = int(gx0 + ax * gw / 640.0f), cy = int(y + ay * ph / 480.0f);
         // A custom image (GSQUAD_CROSSHAIR_IMAGE_P1/_P2), centred on the aim, fitted into the built-in
         // crosshair's size (5% of the window height at 100%).
-        if (const auto* img = crosshair::get(p, std::max(8, int(s * 0.05f + 0.5f)))) {
+        if (const auto* img = crosshair::get(p, std::max(8, int(s * (game_style ? 0.1f : 0.05f) + 0.5f)))) {
             images.push_back({cx - img->w / 2, cy - img->h / 2, img->w, img->h, img->px.data(), p, img->version});
             continue;
         }

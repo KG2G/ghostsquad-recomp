@@ -87,12 +87,14 @@ const std::vector<Option> kOptions = {
      "A crosshair at each player's aim point (colors below), shown while that player is "
      "playing (either side can play alone). One player only: e.g. "
      "a light gun player without one and a gamepad player with one. Shown in the menus and in gameplay. A player "
-     "without one gets the game's own cursor in its menus only.",
-     {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"off", "Off"}}, "on"},
+     "without one gets the game's own cursor in its menus only.\nOff (game cursor in menus): no crosshair; the game's "
+     "own cursor in its menus.\nNone: no cursor at all, not even in the menus.",
+     {{"on", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}, {"off", "Off (game cursor in menus)"},
+      {"none", "None"}}, "on"},
     {"crosshair_style", "GSQUAD_CROSSHAIR_STYLE", "Display", "Crosshair style",
      "Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.\n"
-     "Game cursor: the game's own cursor, in its menus and in gameplay. With the other styles the game's cursor is "
-     "left out.",
+     "Game cursor: the game's own cursor in its menus and scenes, and its picture in gameplay (where the game "
+     "shows none). With the other styles the game's cursor is left out.",
      {{"standard", "Standard"}, {"custom", "Custom"}, {"game", "Game cursor"}}, "standard"},
     {"crosshair_color_p1", "GSQUAD_CROSSHAIR_COLOR_P1", "Display", "P1 crosshair color",
      "Player 1's crosshair. A custom crosshair image is shown in its own colors.",
@@ -553,12 +555,11 @@ bool crosshair_row_hidden(const char* key) {
     if (!std::strcmp(key, "movie_wide") || !std::strcmp(key, "wide_hud"))
         return get("widescreen") == "0";  // (no side bars in 4:3: nothing to choose)
     if (std::strncmp(key, "crosshair_", 10)) return false;
-    if (get("crosshair") == "off") return true;
+    if (get("crosshair") == "off" || get("crosshair") == "none") return true;
     if (!std::strncmp(key, "crosshair_color_", 16)) {
         const std::string on = get("crosshair");  // (a player without one: no colour row)
         if ((on == "p1" && key[17] == '2') || (on == "p2" && key[17] == '1')) return true;
     }
-    if (!std::strcmp(key, "crosshair_size")) return get("crosshair_style") == "game";  // (the game's own size)
     return !std::strncmp(key, "crosshair_color_", 16) && get("crosshair_style") != "standard";
 }
 
