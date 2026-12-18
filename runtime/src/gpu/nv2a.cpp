@@ -2075,8 +2075,9 @@ void set_crosshair_color(int player, const std::string& rrggbb) {
 }
 // "on" (both players), "p1", "p2" (that player only), "off"
 int crosshair_mask(const char* v) {
-    // ("game", an earlier choice: both players, as every choice now shows none where the game has its own cursor)
-    return !v || !std::strcmp(v, "on") || !std::strcmp(v, "game") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
+    // "game": none of ours -- the game's own cursor instead (left out with every other choice)
+    pgraph::glb::show_game_cursor(v && !std::strcmp(v, "game"));
+    return !v || !std::strcmp(v, "on") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
 }
 void set_crosshair(const char* which, float size) {
     g_crosshair_on = crosshair_mask(which);
@@ -2251,16 +2252,8 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
     for (int p = 0; p < 2; ++p) {
         float ax, ay;
         if (!(g_crosshair_on & (1 << p)) || !io::input::crosshair(p, ax, ay) || !vc3::player_in_game(p)) continue;
-        // Gameplay only (not the menus, entry or loading screens), and not where the game draws its own cursor (the
-        // cutscenes' "hold your fire" mark).
+        // Gameplay only (not the menus, entry or loading screens; the game's own cursor is left out there too).
         if (!vc3::gameplay_active()) continue;
-        const bool hide = pgraph::glb::game_cursor_shown(p);
-        if (static const bool tr = std::getenv("GSQUAD_TRACE_CURSOR") != nullptr; tr) {
-            static int last[2] = {-1, -1};
-            if (last[p] != int(hide)) std::fprintf(stderr, "[cursor] P%d crosshair %s\n", p + 1, hide ? "hidden" : "shown");
-            last[p] = int(hide);
-        }
-        if (hide) continue;
         const int cx = int(gx0 + ax * gw / 640.0f), cy = int(y + ay * ph / 480.0f);
         // A custom image (GSQUAD_CROSSHAIR_IMAGE_P1/_P2), centred on the aim, fitted into the built-in
         // crosshair's size (5% of the window height at 100%).
