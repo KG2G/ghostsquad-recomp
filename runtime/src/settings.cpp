@@ -173,6 +173,14 @@ const std::vector<Option> kOptions = {
      "Mission select offers every level of every mission (Lv. 1 to 16; change it with the action button), not "
      "just the ones played up to. A card keeps what its player really reached.",
      {{"0", "Off"}, {"1", "On"}}, "0"},
+    {"cheat_weapons", "GSQUAD_CHEAT_WEAPONS", "Cheats", "All weapons",
+     "The weapon choice before a mission offers all 25 weapons, not just the ones earned. A card keeps what its "
+     "player really earned.",
+     {{"0", "Off"}, {"1", "On"}}, "0"},
+    {"cheat_costumes", "GSQUAD_CHEAT_COSTUMES", "Cheats", "All costumes",
+     "The costume choice before a mission offers every costume, not just the ones earned. A card keeps what its "
+     "player really earned.",
+     {{"0", "Off"}, {"1", "On"}}, "0"},
     {"cheat_turbo", "GSQUAD_CHEAT_TURBO", "Cheats", "Turbo fire",
      "Rapid fire with the weapons that fire once (or one burst) per pull: handguns, shotguns, burst rifles; the "
      "automatic weapons fire as usual. Hold the trigger: holding the trigger keeps firing. Turbo button: the trigger "
