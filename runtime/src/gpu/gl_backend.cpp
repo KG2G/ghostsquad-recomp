@@ -211,11 +211,11 @@ dev::Tex staging(int w, int h) {
 
 // The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
 // columns l..r; k = its edge columns painted over too (the right's last one is dark). The left: column l+k drawn
-// out to the edge. The right: from e = r-k out, a mirror of the picture's last columns (its grain; drawn out, a
-// row's colour looks stretched), its brightness kept at the edge's -- the picture darkens towards its edge, a plain
-// mirror or copy brightens again past it (each pixel scaled by the edge's mean over 2w+1 columns / the mirror's
-// around it).
-// (The darkening of the bars' outer half: the soft pass after.)
+// out, its rows' stripes (the panel's scanlines) smoothed away going out -- the ENTRY bar's glow starts ~2 native
+// columns in, no strip to mirror. The right: a strip of h columns inside the picture's edge mirrored, its brightness
+// kept at the edge's -- the picture darkens towards its right edge, a plain mirror
+// brightens again past it. (Drawn out, each row's colour looked stretched; matched row by row, the rows' stripes ran
+// across.) (The darkening of the bars' outer half: the soft pass after.)
 dev::Program g_card_bar_prog;
 void card_bars(int gw, int gh, int l, int r, int k, int h) {
     static constexpr const char* kVs =
@@ -228,25 +228,45 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
         "}\n";
     static constexpr const char* kFs =
         "#version 450\n"
-        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh w; l r k h\n"
+        "layout(std140, binding = 0) uniform BarBlock { vec4 uSize; vec4 uBar; };  // gw gh w (window); l r k h\n"
         "layout(binding = 4) uniform sampler2D src;\n"
         "layout(location = 0) in vec2 vTex;\n"
         "layout(location = 0) out vec4 oColor;\n"
+        "const vec3 lw = vec3(0.299, 0.587, 0.114);\n"
+        "int gh, w;\n"
+        "// The mean brightness around column c, row y: columns c-w..c+w kept within the strip a..b, rows y-2w..y+2w.\n"
+        "float around(int c, int y, int a, int b) {\n"
+        "    float s = 0.0, n = 0.0;\n"
+        "    for (int j = -w; j <= w; j += 3)\n"
+        "        for (int i = -2 * w; i <= 2 * w; i += 4) {\n"
+        "            s += dot(texelFetch(src, ivec2(clamp(c + j, min(a, b), max(a, b)), clamp(y + i, 0, gh - 1)), 0).rgb, lw);\n"
+        "            n += 1.0;\n"
+        "        }\n"
+        "    return s / n;\n"
+        "}\n"
+        "// Step d out from the picture's edge column e0 (inwards: dir): the strip of n columns from e0 inwards mirrored\n"
+        "// back and forth, each pixel's brightness scaled so the strip's mean matches the edge's.\n"
+        "vec4 bar(int e0, int dir, int n, int d, int y) {\n"
+        "    int q = d % (2 * n);\n"
+        "    if (q >= n) q = 2 * n - 1 - q;\n"
+        "    int c = e0 + dir * q, b = e0 + dir * (n - 1);\n"
+        "    float edge = around(e0, y, e0, b), mean = around(c, y, e0, b);\n"
+        "    vec4 m = texelFetch(src, ivec2(c, y), 0);\n"
+        "    return vec4(m.rgb * (mean > 0.004 ? min(edge / mean, 2.0) : 0.0), m.a);\n"
+        "}\n"
         "void main() {\n"
         "    ivec2 p = ivec2(vTex * uSize.xy);\n"
+        "    gh = int(uSize.y), w = int(uSize.z);\n"
         "    int l = int(uBar.x), r = int(uBar.y), k = int(uBar.z), h = int(uBar.w);\n"
-        "    if (p.x < l + k) { oColor = texelFetch(src, ivec2(l + k, p.y), 0); return; }\n"
-        "    int e = r - k, d = min(p.x - e, h - 1);\n"
-        "    if (d < 0) { oColor = texelFetch(src, p, 0); return; }\n"
-        "    const vec3 lw = vec3(0.299, 0.587, 0.114);\n"
-        "    int w = int(uSize.z);\n"
-        "    float edge = 0.0, mean = 0.0;\n"
-        "    for (int j = 0; j <= 2 * w; ++j) {\n"
-        "        edge += dot(texelFetch(src, ivec2(e - 1 - j, p.y), 0).rgb, lw);\n"
-        "        mean += dot(texelFetch(src, ivec2(e - 1 - clamp(d - w + j, 0, h - 1), p.y), 0).rgb, lw);\n"
+        "    if (p.x < l + k) {  // (the left: no strip to mirror -- the ENTRY bar's glow starts ~2 columns in)\n"
+        "        vec4 c = texelFetch(src, ivec2(l + k, p.y), 0), sm = vec4(0.0);\n"
+        "        for (int i = -2 * w; i <= 2 * w; ++i) sm += texelFetch(src, ivec2(l + k, clamp(p.y + i, 0, gh - 1)), 0);\n"
+        "        oColor = mix(c, sm / float(4 * w + 1), smoothstep(0.0, float(h) * 0.6, float(l + k - 1 - p.x)));\n"
+        "        return;\n"
         "    }\n"
-        "    vec4 m = texelFetch(src, ivec2(e - 1 - d, p.y), 0);\n"
-        "    oColor = vec4(m.rgb * (mean > 0.004 ? min(edge / mean, 2.0) : 0.0), m.a);\n"
+        "    int e = r - k;\n"
+        "    if (p.x < e) { oColor = texelFetch(src, p, 0); return; }\n"
+        "    oColor = bar(e - 1, -1, h, p.x - e, p.y);\n"
         "}\n";
     if (h < 2 || l + k >= r - k) return;
     if (!g_card_bar_prog) g_card_bar_prog = g_dev->program(kVs, kFs);
