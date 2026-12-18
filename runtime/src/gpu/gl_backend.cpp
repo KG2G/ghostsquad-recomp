@@ -3083,7 +3083,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_draw_vertices = tris.size();
     }
     g_uv_clamp_on = 0;
-    if (d.flat2d && tris.size() == 6 && d.tex_used > 0 && d.tex[0].enabled && !d.tex[0].cube) {
+    if ((d.flat2d || d.qflat) && tris.size() == 6 && d.tex_used > 0 && d.tex[0].enabled && !d.tex[0].cube) {
         float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, u0 = 1e30f, u1 = -1e30f, v0 = 1e30f, v1 = -1e30f;
         for (const Vertex& v : tris) {
             x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); y0 = std::min(y0, v.y); y1 = std::max(y1, v.y);
