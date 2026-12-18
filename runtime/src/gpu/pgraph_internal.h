@@ -114,6 +114,10 @@ struct DrawState {
         overlay2d = flat && !full;
     }
     float bx0 = 0, bx1 = 0, by0 = 0, by1 = 0;
+    // A small draw's screen box, whatever the aspect (crosshair "game": the game's own cursor, glb::game_cursor_shown).
+    bool qflat = false;
+    float qx0 = 0, qx1 = 0, qy0 = 0, qy1 = 0;
+    void set_box(bool flat, float x0, float x1, float y0, float y1) { qflat = flat, qx0 = x0, qx1 = x1, qy0 = y0, qy1 = y1; }
     void classify_wide(bool flat, float x0, float x1, float y0, float y1) {
         flat2d = flat;
         bx0 = x0; bx1 = x1; by0 = y0; by1 = y1;  // (bounds kept for non-flat draws too)

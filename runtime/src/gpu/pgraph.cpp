@@ -1705,7 +1705,8 @@ bool try_draw_ff_gpu() {
     size_t hud_vertices = 0;
     // (Bigger draws too if they read a widened target: screen distortion effects.)
     d.big_mesh = hi - lo >= 64;
-    if (glb::widescreen() && (hi - lo < 64 || (hi - lo < 4096 && d.tex_used && d.tex[0].enabled && glb::samples_wide_target(d.tex[0])))) {
+    if ((glb::widescreen() || (glb::watching_game_cursor() && hi - lo < 64)) &&
+        (hi - lo < 64 || (hi - lo < 4096 && d.tex_used && d.tex[0].enabled && glb::samples_wide_target(d.tex[0])))) {
         float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
         bool flat = true;
         static std::vector<Vertex> vs;
@@ -1722,7 +1723,8 @@ bool try_draw_ff_gpu() {
             y0 = std::min(y0, vx.y); y1 = std::max(y1, vx.y);
             if (big && !flat) break;
         }
-        d.classify_wide(flat, x0, x1, y0, y1);
+        if (glb::widescreen()) d.classify_wide(flat, x0, x1, y0, y1);
+        if (hi - lo < 64) d.set_box(flat, x0, x1, y0, y1);
         // HUD pieces: triangle bounds for the backend's per-element decision.
         if (flat && gl_prim == 0x0004 && d.surf.width == 640 && d.surf.height == 480) {  // HUD: screen-size targets
             for (u32 i = lo; i <= hi; ++i) vs.push_back(fetch_array_vertex(i));  // (texture coordinates too)

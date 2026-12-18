@@ -18,6 +18,8 @@ struct Info {
     std::string label;  // shown in the launcher / pause menu (the player's name on it, or its number)
 };
 std::vector<Info> list();  // the cards in the folder, oldest first
+// Deletes a card's file (a file name from list()); false when it couldn't be.
+bool remove(const std::string& file);
 // The label for a setting value ("" / "new" / a file name).
 std::string label(const std::string& value);
 

@@ -64,6 +64,14 @@ uint32_t player_weapon(int p) {
 }  // namespace
 
 bool player_in_game(int p) { return p >= 0 && p < kMaxPlayers && (player_state(p) == 2 || player_state(p) == 8); }
+// The gun blocks (0x4584D8 + gun * 0x1A0): +0x14 / +0x18 the aim from the picture's centre (y up).
+bool game_aim(int p, float& x, float& y) {
+    if (p < 0 || p >= kMaxPlayers) return false;
+    const uint32_t blk = 0x4584D8 + uint32_t(p) * 0x1A0;
+    x = 320.0f + float(rd<int32_t>(blk + 0x14));
+    y = 240.0f - float(rd<int32_t>(blk + 0x18));
+    return true;
+}
 
 namespace {
 std::vector<uint32_t> hex_list(const char* env) {
@@ -122,6 +130,7 @@ struct OutPlayer {
     int mag = -1;
     int recoil = 0, damaged = 0;  // vblanks left on
     bool recoil_again = false, hit = false;
+    bool fired = false;  // a shot from a slot not in hand whose rounds infinite ammo put back (restore_fired)
 };
 OutPlayer g_out[kMaxPlayers];
 int pulse_vblanks(const char* env, int def_ms) {
@@ -141,7 +150,8 @@ void game_outputs() {
         const uint32_t w = playing ? player_weapon(p) : 0, obj = playing ? player_object(p) : 0;
         const int mag = w ? std::max(rd<int32_t>(w + 0x0C), 0) : 0;
         const int life = obj ? std::max(rd<int32_t>(obj + 0xB8), 0) : 0;
-        const bool shot = w && w == s.weapon && s.mag >= 0 && mag < s.mag && s.mag - mag <= 3;
+        const bool shot = (w && w == s.weapon && s.mag >= 0 && mag < s.mag && s.mag - mag <= 3) || s.fired;
+        s.fired = false;
         const bool hit = s.hit;
         s.hit = false;
         s.weapon = w;
@@ -199,9 +209,11 @@ void remember_outputs() {
 
 // Infinite ammo (setting cheat_ammo): the magazine of the weapon in hand stays full. (Infinite life: the hook on
 // fn_0009c9a0.)
+void restore_fired();
 void cheats() {
     static const bool ammo = cheat_setting("GSQUAD_CHEAT_AMMO") != 0;
     if (!ammo) return;
+    restore_fired();
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) != 2) continue;
         const uint32_t w = player_weapon(p);
@@ -209,6 +221,43 @@ void cheats() {
         const int size = rd<int32_t>(rd<uint32_t>(w) + 4);
         if (size > 0 && size < 1000 && rd<int32_t>(w + 0x0C) < size) wr<int32_t>(w + 0x0C, size);
     }
+}
+
+// fn_0001b850 (eax = a shot): takes the shot's rounds from its weapon slot (shot +0x20) -- 1, 20 for a 999-round
+// weapon, none for 1000 -- when it counts (shot +8; the mode's handler can change it first). Infinite ammo: the slot
+// and its count before are noted, and each vblank (cheats) a slot that went down is put back -- every weapon slot of the
+// players (task 3's data + p * 0x31C + 0x18 .. + 0x31C): the firing modes and extra weapons too, in hand or not.
+struct FiredSlot {
+    uint32_t slot;
+    int mag, player;
+};
+FiredSlot g_fired[16];
+int g_fired_n = 0;
+void shot_fired(Cpu& c) {
+    static const bool ammo = cheat_setting("GSQUAD_CHEAT_AMMO") != 0;
+    if (!ammo || !ram_addr(c.eax)) return;
+    const uint32_t slot = rd<uint32_t>(c.eax + 0x20), d = task_data(3);
+    if (!ram_addr(slot) || !ram_addr(d)) return;
+    int player = -1;
+    for (int p = 0; p < kMaxPlayers; ++p) {
+        const uint32_t b = d + uint32_t(p) * 0x31C + 0x18;
+        if (slot >= b + 0x24 && slot < b + 0x31C) player = p;
+    }
+    if (player < 0) return;
+    for (int i = 0; i < g_fired_n; ++i)
+        if (g_fired[i].slot == slot) return;  // (the count before this vblank's first shot is kept)
+    if (g_fired_n < int(std::size(g_fired))) g_fired[g_fired_n++] = {slot, rd<int32_t>(slot + 0x0C), player};
+}
+void restore_fired() {
+    for (int i = 0; i < g_fired_n; ++i) {
+        const FiredSlot& f = g_fired[i];
+        if (rd<int32_t>(f.slot + 0x0C) < f.mag) {
+            wr<int32_t>(f.slot + 0x0C, f.mag);
+            // (the weapon in hand: game_outputs saw its magazine go down already)
+            if (f.slot != player_weapon(f.player)) g_out[f.player].fired = true;
+        }
+    }
+    g_fired_n = 0;
 }
 
 // fn_0009c9a0(p, damage): player p is hit. Infinite life (setting cheat_lives): no damage.
@@ -504,6 +553,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
+        case 0x0001b850: shot_fired(c); return false;
         case 0x0002bec0: card_forget(c); return false;
         case 0x00082210: return wide_aim(c);
         case 0x0007f110: return mission_max_level(c);

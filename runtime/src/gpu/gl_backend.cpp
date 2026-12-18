@@ -13,6 +13,7 @@ namespace vc3::gpu { extern std::atomic<bool> g_fast_stop; }
 #ifdef GSQUAD_HAVE_VULKAN
 #include "gpu/vk_present.h"
 #endif
+#include "io/input.h"
 #include "io/jvs.h"
 #include "io/ohci.h"
 
@@ -1629,6 +1630,31 @@ bool gs_hud(const DrawState& d) {
 }
 bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
 
+// The game's own aiming cursor (its menus, the entry and loading screens): a flat 2D square sprite from its textures, 20-90 pixels across,
+// centred on where the game aims a player's gun (vc3::game_aim, 640 x 480 picture coordinates). The frame it was
+// last drawn in, per player (game_cursor_shown). GSQUAD_TRACE_CURSOR=1: each such draw's texture and box, once per
+// texture.
+std::atomic<u64> g_game_cursor_epoch[2] = {~0ull, ~0ull};
+std::atomic<bool> g_cursor_watch{false};
+void note_game_cursor(const DrawState& d) {
+    if (!g_cursor_watch.load(std::memory_order_relaxed) || !d.qflat) return;
+    // (its texture: the cursor atlas -- other sprites at the aim point, e.g. muzzle flashes, aren't cursors)
+    if (g_draw_tex0_hash != 0x1cbcbf5d827349ebull) return;
+    const float w = d.qx1 - d.qx0, h = d.qy1 - d.qy0;
+    if (w < 20.0f || w > 90.0f || h < 20.0f || h > 90.0f || std::fabs(w - h) > 12.0f) return;
+    const float cx = (d.qx0 + d.qx1) * 0.5f, cy = (d.qy0 + d.qy1) * 0.5f;
+    for (int p = 0; p < 2; ++p) {
+        float ax, ay;
+        if (!vc3::game_aim(p, ax, ay) || std::fabs(cx - ax) > 12.0f || std::fabs(cy - ay) > 12.0f) continue;
+        g_game_cursor_epoch[p] = g_epoch;
+        static const bool tr = std::getenv("GSQUAD_TRACE_CURSOR") != nullptr;
+        static std::set<u64> seen;
+        if (tr && seen.insert(g_draw_tex0_hash).second)
+            std::fprintf(stderr, "[cursor] P%d epoch %llu tex %016llx box %.0f,%.0f-%.0f,%.0f\n", p + 1, (unsigned long long)g_epoch,
+                         (unsigned long long)g_draw_tex0_hash, d.qx0, d.qy0, d.qx1, d.qy1);
+    }
+}
+
 bool hud_enabled(const DrawState& d) {
     if (g_gs_rules) {
         if (!d.flat2d || g_draw_vertices == 0) return false;
@@ -2057,6 +2083,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     }
     const bool full_read = (stretch && (g_cur_wide < 1.0f || copies_wide)) || screen_effect || feedback_sprites;
     u.wide = full_read ? -1.0f : g_cur_wide;
+    if (d.surf.width == 640 && d.surf.height == 480) note_game_cursor(d);
     const bool hud = g_cur_wide < 1.0f && !stretch && d.surf.width == 640 && d.surf.height == 480 && hud_enabled(d);
     // HOLD YOUR FIRE (score font, status line) moved out to the edge stays hidden until the cutscene's black bar is
     // behind it: as the bars leave (OPERATION ...) it lingers a moment, over the HUD panels already at the edges.
@@ -2939,7 +2966,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // Small draws (any target), and draws reading a widened target (screen effects).
     const bool small = tris.size() <= 384;
     if ((g_wide_k < 1.0 && (small || (d.tex_used && d.tex[0].enabled && samples_wide_target(d.tex[0])))) ||
-        (smaa::enabled() && small)) {
+        ((smaa::enabled() || g_cursor_watch.load(std::memory_order_relaxed)) && small)) {
         float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
         bool flat = true;
         for (const Vertex& v : tris) {
@@ -2949,6 +2976,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         }
         if (g_wide_k < 1.0) d.classify_wide(flat, x0, x1, y0, y1);
         if (small) d.set_overlay2d(flat, x0, x1, y0, y1);
+        if (small) d.set_box(flat, x0, x1, y0, y1);
     }
     if (d.samples_own_target()) d.own_target_bounds(tris.data(), tris.size());
     g_draw_tris.clear();
@@ -4123,6 +4151,12 @@ void configure() {
 }
 bool shared() { return g_shared; }
 bool widescreen() { return g_wide_k < 1.0; }
+void watch_game_cursor(bool on) { g_cursor_watch = on; }
+bool watching_game_cursor() { return g_cursor_watch.load(std::memory_order_relaxed); }
+bool game_cursor_shown(int p) {
+    const u64 e = g_game_cursor_epoch[p & 1].load(), now = g_epoch;
+    return e != ~0ull && e + 10 >= now;  // (a blinking cursor: ours stays hidden through its off frames)
+}
 double widescreen_factor() { return g_wide_k; }
 // The texture is a surface the GPU rendered (an offscreen render target), not a picture.
 // 3D (non-flat) draws into each colour target: last frame one happened.
