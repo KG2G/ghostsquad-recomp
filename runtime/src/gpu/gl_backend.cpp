@@ -3059,14 +3059,12 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     constexpr float kEdgeFade = 32.0f, kCardBarEdge = 14.0f;
     float clip_in = 0.0f;
     if (soft_mode > 3.5f && card_last && !g_skip_draw) {
-        // (the card entry screen: black bars. At the left the strip outside the ENTRY bar fades into black from the bar's
-        // black outline (14 pixels in); at the right the picture's edge fades into black over kEdgeFade pixels. Two
-        // passes, below: the quads' first half is the left's, the second the right's.)
-        for (size_t i = 0; i < soft_tris.size(); ++i) {
-            Vertex& v = soft_tris[i];
-            if (i < soft_tris.size() / 2) { if (std::fabs(v.x) < 0.5f) v.x = kCardBarEdge; }
-            else if (std::fabs(v.x - float(d.surf.width)) < 0.5f) v.x = float(d.surf.width) - kEdgeFade;
-        }
+        // (the card entry screen: the picture's edge colours drawn out across the bars -- the left from just inside its dark
+        // edge line, short of the ENTRY bar's green glow; the right softened up and down, past the texts there -- fading
+        // to black over the bars' outer half)
+        edge_extend(1, 0.0f, float(d.surf.height), false, false, false, 0, 3);
+        edge_extend(2, 0.0f, float(d.surf.height), false, true, false, 0, 3);
+        clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
         // (the quads sample the ENTRY bar's opaque middle: this draw's alpha test runs on them too -- past the bar's
         // texture its alpha is 0, and the right one was discarded)
         float umid = 0.0f;
@@ -3096,7 +3094,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
         g_dc.vbuf[0] = ss;
         g_dc.count = u32(soft_tris.size());
-        if (card_last && soft_mode > 3.5f) {  // (the card screen: each side its own fade)
+        if (false) {  // (each side its own fade: unused now)
             const float s = float(g_scale), right = float(side_w + g_cur_native_w * g_scale);
             g_dc.count = u32(soft_tris.size() / 2);
             g_draw_ubo.clip_x[0] = float(side_w) + kCardBarEdge * s, g_draw_ubo.clip_x[1] = 1e9f;
