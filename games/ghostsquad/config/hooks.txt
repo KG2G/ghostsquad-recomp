@@ -6,3 +6,4 @@
 0x0009c9a0  # a player is hit (p, damage): outputs, infinite life
 0x0004e5d0  # the culling frustum (fov, aspect, near, far): widened in widescreen
 0x0002bec0
+0x00082210  # a gun's aim from its reading: the widescreen side areas (wide_aim)

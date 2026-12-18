@@ -323,11 +323,34 @@ void card_forget(Cpu& c) {
     if (rd<uint32_t>(cm + 8 + uint32_t(p) * 0x12A0 + 0x14) == 1) io::cards::take_out(p);
 }
 
+// fn_00082210 (block in esi; the gun blocks: 0x4584D8 + p * 0x1A0): a gun's aim from its reading --
+// x = (int)((+0x24 - (s16)+0x70) * (left +0x74 / right +0x78)), y likewise (+0x28, +0x72, +0x80 / +0x7C), centred
+// game pixels (+0x14, +0x18; y up). The analog reading stays within the 4:3 screen: when the real aim point is in a
+// widescreen side area (io::aim_extent), the aim is computed here with that place's x (the reading untouched: past
+// its range the game takes the gun as pointed off the screen) -- the cursor, and the shot, go there. True: done.
+bool wide_aim(Cpu& c) {
+    constexpr uint32_t kGunBlock = 0x4584D8, kStride = 0x1A0;
+    const uint32_t blk = c.esi;
+    if (blk < kGunBlock || blk >= kGunBlock + 2 * kStride || (blk - kGunBlock) % kStride) return false;
+    if (io::aim_extent() <= 0.0f) return false;
+    const int p = int((blk - kGunBlock) / kStride);
+    float ax, ay;
+    io::aim_point(p, ax, ay);
+    if (ax >= 0.0f && ax < 640.0f) return false;  // on the 4:3 screen: the game's own result
+    const int ry = rd<int32_t>(blk + 0x28), cy = int(rd<int16_t>(blk + 0x72));
+    const float sy = ry < cy ? rd<float>(blk + 0x80) : rd<float>(blk + 0x7C);
+    wr<int32_t>(blk + 0x14, int(std::lround(ax)) - 320);
+    wr<int32_t>(blk + 0x18, int(double(ry - cy) * double(sy)));  // (truncated, as the game's)
+    c.esp += 4;  // (returned)
+    return true;
+}
+
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0002bec0: card_forget(c); return false;
+        case 0x00082210: return wide_aim(c);
         case 0x0004e5d0: {
             // fn_0004E5D0(fov, aspect, near, far) builds the frustum planes the game culls objects against (called
             // after the projection is set, with aspect 4:3). In widescreen, widen the culling aspect to the displayed
