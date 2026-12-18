@@ -3047,9 +3047,14 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     submit_draw();
     std::memcpy(g_draw_ubo.clip_x, saved_clip_x, sizeof saved_clip_x);
     // Mode 4: black bars, the picture's outer kEdgeFade pixels fading into them (the quads reach into the 4:3 part).
+    // The card entry screen: see below.
     constexpr float kEdgeFade = 32.0f;
     float clip_in = 0.0f;
-    if (soft_mode > 3.5f) {
+    if (soft_mode > 3.5f && card_last && !g_skip_draw) {
+        // (the card entry screen: its edge colours drawn out across the bars, fading to black over their outer half)
+        edge_extend(3, 0.0f, float(d.surf.height));
+        clip_in = -float(side_w / 2), soft_px = float(std::max(side_w - side_w / 2, 1));
+    } else if (soft_mode > 3.5f) {
         clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
         for (Vertex& v : soft_tris) {
             if (std::fabs(v.x) < 0.5f) v.x = kEdgeFade;
