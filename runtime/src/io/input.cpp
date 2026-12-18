@@ -1365,21 +1365,23 @@ void fx_galloping(uint8_t* d, int start, int end, int first_foot, int second_foo
 // Weapon types (as Virtua Cop 3's; the game's hooks.cpp maps its weapons onto them -- Ghost Squad: 7 handgun,
 // 2 machine gun, 10 chaingun, 4 shotgun; also 11 sniper, 12 machine pistol, 13 battle rifle): 7 handgun (6: the 99-round one), 2 G36C, 3 MP7, 4 M4 shotgun, 5 M629
 // magnum, 9 SAM-92A missile launcher, 10 LMG249.
+// The game shoots once the trigger is past half its travel (zone 5; the press threshold 16000 in pad_down): the clicks
+// break and the rattles start there, with the shot.
 void weapon_effect(uint8_t* d, int type, bool empty) {
     if (type < 0) return fx_off(d);
     if (empty) return fx_feedback(d, 2, 2);  // out of ammo: a soft, dead pull
     switch (type) {
         case 6:
-        case 7: return fx_weapon(d, 4, 6, 4);        // handgun: a light, crisp click
-        case 5: return fx_weapon(d, 3, 7, 8);        // magnum: a long, heavy break
-        case 4: return fx_weapon(d, 2, 6, 7);        // shotgun: heavy from early on
-        case 9: return fx_weapon(d, 5, 8, 8);        // missile launcher: stiff, deep
-        case 2: return fx_vibration(d, 3, 6, 11);    // G36C: rifle rattle
-        case 3: return fx_vibration(d, 2, 4, 17);    // MP7: light, fast buzz
-        case 10: return fx_vibration(d, 3, 8, 8);    // LMG249: heavy, slow hammering
-        case 11: return fx_weapon(d, 5, 8, 6);       // sniper rifle: a long take-up, then a hard break
-        case 12: return fx_vibration(d, 2, 3, 22);   // machine pistol: very light, very fast
-        case 13: return fx_vibration(d, 3, 7, 9);    // battle rifle: heavier, slower rattle
+        case 7: return fx_weapon(d, 3, 5, 4);        // handgun: a light, crisp click
+        case 5: return fx_weapon(d, 2, 5, 8);        // magnum: a long, heavy break
+        case 4: return fx_weapon(d, 2, 5, 7);        // shotgun: heavy from early on
+        case 9: return fx_weapon(d, 3, 5, 8);        // missile launcher: stiff, deep
+        case 2: return fx_vibration(d, 5, 6, 11);    // G36C: rifle rattle
+        case 3: return fx_vibration(d, 5, 4, 17);    // MP7: light, fast buzz
+        case 10: return fx_vibration(d, 5, 8, 8);    // LMG249: heavy, slow hammering
+        case 11: return fx_weapon(d, 2, 5, 6);       // sniper rifle: a long take-up, then a hard break
+        case 12: return fx_vibration(d, 5, 3, 22);   // machine pistol: very light, very fast
+        case 13: return fx_vibration(d, 5, 7, 9);    // battle rifle: heavier, slower rattle
         default: return fx_off(d);
     }
 }
