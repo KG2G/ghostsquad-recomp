@@ -33,7 +33,7 @@
 extern char** environ;
 #endif
 
-namespace vc3::updater {
+namespace gsq::updater {
 
 std::string current_version() {
     if (const char* f = std::getenv("GSQUAD_FAKE_VERSION"); f && *f) return f;  // (testing)
@@ -380,7 +380,7 @@ fs::path target() {
 }
 
 bool writable_dir(const fs::path& dir) {
-    const fs::path probe = dir / ".vc3-write-test";
+    const fs::path probe = dir / ".gsq-write-test";
     std::error_code ec;
     {
         std::ofstream f(probe);
@@ -391,7 +391,7 @@ bool writable_dir(const fs::path& dir) {
 }
 
 void check() {
-    const fs::path tmp = fs::temp_directory_path() / ("vc3-releases-" + std::to_string(
+    const fs::path tmp = fs::temp_directory_path() / ("gsq-releases-" + std::to_string(
 #ifdef _WIN32
         GetCurrentProcessId()
 #else
@@ -592,4 +592,4 @@ void cleanup() {
     fs::remove(fs::path(t.string() + ".download"), ec);
 }
 
-}  // namespace vc3::updater
+}  // namespace gsq::updater

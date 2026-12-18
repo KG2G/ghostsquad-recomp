@@ -25,9 +25,9 @@
 #include "audio/aci.h"
 #include "kernel/ke.h"
 #include "mmio.h"
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 
-namespace vc3::audio::apu {
+namespace gsq::audio::apu {
 
 namespace {
 
@@ -769,7 +769,7 @@ void process_voice(uint16_t v, float (*mix)[kFrame]) {
 }
 
 // ---------------------------------------------------------------- reverb
-// DSOUND's effects program on the GP DSP isn't emulated. The only effect VC3 feeds
+// DSOUND's effects program on the GP DSP isn't emulated. The only effect the game feeds
 // is the I3DL2 room reverb (mixbin 10, the I3DL2 send), so that bin goes through a
 // stand-in: a Freeverb-style stereo reverb (Jezar's public-domain design: 8 damped
 // comb filters + 4 all-pass filters per channel). The game's per-voice send levels
@@ -951,7 +951,7 @@ void raise_idle_trap(int list, uint16_t v) {
     reg(FEDECMETH) = SE2FE_IDLE_VOICE;
     reg(FEDECPARAM) = v;
     ring('T', v, 0);
-    if (g_trace_traps) std::fprintf(stderr, "[apu] %.3f s: idle-voice trap for voice %u (list %d)\n", ::vc3::log::uptime(), v, list);
+    if (g_trace_traps) std::fprintf(stderr, "[apu] %.3f s: idle-voice trap for voice %u (list %d)\n", ::gsq::log::uptime(), v, list);
     reg(FECTL) = (reg(FECTL) & ~(FECTL_METHMODE | FECTL_TRAPREASON)) | FECTL_TRAPPED | FECTL_TRAP_REQUESTED;
     ++g_stat.traps;
     g_trap_raised_ns.store(now_ns(), std::memory_order_relaxed);
@@ -1398,7 +1398,7 @@ void write(void*, uint32_t addr, uint32_t v, unsigned size) {
         case SECTL:
             if (off == FECTL && (reg(FECTL) & FECTL_METHMODE) == FECTL_TRAPPED && (v & FECTL_METHMODE) != FECTL_TRAPPED) {
                 if (g_trace_traps)
-                    std::fprintf(stderr, "[apu] %.3f s: trap acknowledged (param %u, voice now %s; fectl %#x -> %#x)\n", ::vc3::log::uptime(),
+                    std::fprintf(stderr, "[apu] %.3f s: trap acknowledged (param %u, voice now %s; fectl %#x -> %#x)\n", ::gsq::log::uptime(),
                                  reg(FEDECPARAM), (vget(uint16_t(reg(FEDECPARAM)), V_STATE) & ST_ACTIVE) ? "active" : "inactive",
                                  reg(FECTL), v);
                 if (const int64_t t = g_trap_raised_ns.exchange(0, std::memory_order_relaxed)) {
@@ -1409,7 +1409,7 @@ void write(void*, uint32_t addr, uint32_t v, unsigned size) {
                 }
             }
             if (g_trace_traps && off == FECTL && (reg(FECTL) & FECTL_METHMODE) != (v & FECTL_METHMODE))
-                std::fprintf(stderr, "[apu] %.3f s: fectl mode %#x -> %#x\n", ::vc3::log::uptime(), reg(FECTL) & FECTL_METHMODE,
+                std::fprintf(stderr, "[apu] %.3f s: fectl mode %#x -> %#x\n", ::gsq::log::uptime(), reg(FECTL) & FECTL_METHMODE,
                              v & FECTL_METHMODE);
             reg(off) = v;
             update_irq();
@@ -1512,4 +1512,4 @@ void shutdown() {
     }
 }
 
-}  // namespace vc3::audio::apu
+}  // namespace gsq::audio::apu

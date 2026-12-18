@@ -1,5 +1,5 @@
 /*
- * Shared data between exp, vc3pm_exp2 and pow.
+ * Shared data between exp, gsqpm_exp2 and pow.
  *
  * Copyright (c) 2018, Arm Limited.
  * SPDX-License-Identifier: MIT
@@ -9,7 +9,7 @@
 
 #define N (1 << EXP_TABLE_BITS)
 
-const struct exp_data vc3pm_k__exp_data = {
+const struct exp_data gsqpm_k__exp_data = {
 // N/ln2
 .invln2N = 0x1.71547652b82fep0 * N,
 // -ln2/N
@@ -34,7 +34,7 @@ const struct exp_data vc3pm_k__exp_data = {
 0x1.1111167a4d017p-7,
 },
 .exp2_shift = 0x1.8p52 / N,
-// vc3pm_exp2 polynomial coefficients.
+// gsqpm_exp2 polynomial coefficients.
 .exp2_poly = {
 // abs error: 1.2195*2^-65
 // ulp error: 0.507 (0.511 without fma)

@@ -11,7 +11,7 @@
 #include <fstream>
 #include <map>
 
-namespace vc3::settings {
+namespace gsq::settings {
 namespace {
 std::map<std::string, std::string> g_values;
 
@@ -591,4 +591,4 @@ void apply() {
     }
 }
 
-}  // namespace vc3::settings
+}  // namespace gsq::settings

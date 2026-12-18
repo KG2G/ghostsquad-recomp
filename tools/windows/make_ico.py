@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Wraps a 256x256 PNG into a Windows .ico (one PNG entry; Windows scales it for the smaller sizes).
 Usage: make_ico.py icon.png out.ico -- the program icon is made at build time from the AppImage icon
-(tools/appimage/vc3-recomp.png), so the repository carries no second image file."""
+(tools/appimage/ghostsquad-recomp.png), so the repository carries no second image file."""
 import struct
 import sys
 

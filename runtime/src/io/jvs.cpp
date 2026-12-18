@@ -22,9 +22,9 @@
 #include <string>
 #include <vector>
 
-namespace vc3 { bool player_in_game(int p); }  // (hooks.cpp)
+namespace gsq { bool player_in_game(int p); }  // (hooks.cpp)
 
-namespace vc3::io {
+namespace gsq::io {
 
 static std::mutex g_m;
 static CabinetState g_state;
@@ -716,4 +716,4 @@ void aim_point(int gun, float& x, float& y) {
     y = g_aim_px[gun & 1][1].load(std::memory_order_relaxed);
 }
 
-}  // namespace vc3::io
+}  // namespace gsq::io

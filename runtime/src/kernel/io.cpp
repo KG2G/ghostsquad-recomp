@@ -1,6 +1,6 @@
 // Nt*File / Io* : the guest file system, backed by host directories.
 //
-// Object paths ("\??\D:\media\x.bin", "\Device\Harddisk0\Partition1\vc3.xbe")
+// Object paths ("\??\D:\media\x.bin", "\Device\Harddisk0\Partition1\vsg.xbe")
 // are resolved through a symbolic-link table to a device, and devices map to
 // host directories. Lookups are case-insensitive like FATX.
 #include <list>
@@ -33,7 +33,7 @@ ssize_t pwrite(int fd, const void* buf, size_t n, long long off) {
 // zeros, which for the hard-disk images is ~16 GB written (minutes on a hard drive, a black
 // screen meanwhile). Marked sparse first, unwritten parts take no space and read as zeros,
 // as on Linux.
-int ftruncate(int fd, long long size) { return vc3::platform::set_file_size(fd, size) ? 0 : -1; }
+int ftruncate(int fd, long long size) { return gsq::platform::set_file_size(fd, size) ? 0 : -1; }
 }  // namespace
 #else
 #define GSQUAD_OBIN 0
@@ -55,7 +55,7 @@ int ftruncate(int fd, long long size) { return vc3::platform::set_file_size(fd, 
 #include "objects.h"
 #include "log.h"
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 namespace fs = std::filesystem;
 
@@ -833,4 +833,4 @@ void add_symlink(const std::string& link, const std::string& target) {
 
 }  // namespace io
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

@@ -2,7 +2,7 @@
 // x87 stack, SSE/MMX lanes. Everything here must stay header-only so the
 // optimizer can fold it into the generated functions.
 #pragma once
-#include "vc3pm.h"
+#include "gsqpm.h"
 #include <emmintrin.h>
 #include <xmmintrin.h>
 
@@ -16,9 +16,9 @@
 #include <type_traits>
 #include <utility>
 
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 
-namespace vc3 {
+namespace gsq {
 
 using u8 = uint8_t;   using s8 = int8_t;
 using u16 = uint16_t; using s16 = int16_t;
@@ -227,12 +227,12 @@ inline V4 shufps(const V4& d, const V4& s, u8 imm) {
 inline float rsqrt(float x) { return 1.0f / std::sqrt(x); }
 // The x87 transcendental instructions: one portable implementation (third_party/portable_libm, musl's) so the
 // Windows and Linux builds give bit-identical results (netplay keeps both games identical).
-inline double x87_sin(double x) { return vc3pm_sin(x); }
-inline double x87_cos(double x) { return vc3pm_cos(x); }
-inline double x87_tan(double x) { return vc3pm_tan(x); }
-inline double x87_atan2(double y, double x) { return vc3pm_atan2(y, x); }
-inline double x87_log2(double x) { return vc3pm_log2(x); }
-inline double x87_exp2(double x) { return vc3pm_exp2(x); }
+inline double x87_sin(double x) { return gsqpm_sin(x); }
+inline double x87_cos(double x) { return gsqpm_cos(x); }
+inline double x87_tan(double x) { return gsqpm_tan(x); }
+inline double x87_atan2(double y, double x) { return gsqpm_atan2(y, x); }
+inline double x87_log2(double x) { return gsqpm_log2(x); }
+inline double x87_exp2(double x) { return gsqpm_exp2(x); }
 
 // Mirror the guest MXCSR onto the host thread (exceptions stay masked) so lifted
 // SSE arithmetic uses the guest's rounding mode and FTZ/DAZ settings.
@@ -393,4 +393,4 @@ void cpuid(Cpu& c);
 [[noreturn]] void guest_trap(Cpu& c, u32 addr, const char* what);
 void jump_indirect(Cpu& c, u32 target);  // tail-jump to a function (return address already on stack)
 
-}  // namespace vc3
+}  // namespace gsq

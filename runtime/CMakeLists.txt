@@ -2,21 +2,21 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(EPOXY REQUIRED IMPORTED_TARGET epoxy)
 
-# Generated code from vc3recomp. Re-run cmake after regenerating.
+# Generated code from gsqrecomp. Re-run cmake after regenerating.
 file(GLOB GSQUAD_GENERATED CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/generated/*.cpp)
 if(NOT GSQUAD_GENERATED)
-  message(STATUS "vc3: generated/ is empty — linking stub (run vc3recomp first)")
+  message(STATUS "ghostsquad: generated/ is empty — linking stub (run gsqrecomp first)")
   set(GSQUAD_GENERATED src/generated_stub.cpp)
 endif()
 
-add_library(vc3_imgui STATIC
+add_library(gsq_imgui STATIC
   ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp ${imgui_SOURCE_DIR}/imgui_tables.cpp
   ${imgui_SOURCE_DIR}/imgui_widgets.cpp
   ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
-target_include_directories(vc3_imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
-target_link_libraries(vc3_imgui PUBLIC SDL3::SDL3)
+target_include_directories(gsq_imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_link_libraries(gsq_imgui PUBLIC SDL3::SDL3)
 
-add_library(vc3_runtime STATIC
+add_library(gsq_runtime STATIC
   src/memory.cpp
   src/settings.cpp
   src/launcher.cpp
@@ -60,8 +60,8 @@ add_library(vc3_runtime STATIC
   src/platform.cpp
   src/privacy.cpp
   src/log.cpp)
-target_include_directories(vc3_runtime PUBLIC include PRIVATE src ${PROJECT_SOURCE_DIR}/games/ghostsquad)
-target_compile_definitions(vc3_runtime PRIVATE GSQUAD_VERSION="${PROJECT_VERSION}")
+target_include_directories(gsq_runtime PUBLIC include PRIVATE src ${PROJECT_SOURCE_DIR}/games/ghostsquad)
+target_compile_definitions(gsq_runtime PRIVATE GSQUAD_VERSION="${PROJECT_VERSION}")
 
 # Vulkan renderer (GSQUAD_RENDERER=vulkan): needs the Vulkan headers and shaderc (GLSL -> SPIR-V).
 find_package(Vulkan QUIET)
@@ -73,20 +73,20 @@ else()
   pkg_check_modules(SHADERC IMPORTED_TARGET shaderc)
 endif()
 if(Vulkan_FOUND AND SHADERC_FOUND)
-  target_sources(vc3_runtime PRIVATE src/gpu/vk_device.cpp src/gpu/vk_present.cpp ${volk_SOURCE_DIR}/volk.c)
-  target_include_directories(vc3_runtime PRIVATE ${volk_SOURCE_DIR})
+  target_sources(gsq_runtime PRIVATE src/gpu/vk_device.cpp src/gpu/vk_present.cpp ${volk_SOURCE_DIR}/volk.c)
+  target_include_directories(gsq_runtime PRIVATE ${volk_SOURCE_DIR})
   # Vulkan structs are written as `VkXxx info{sType}` with the rest zero: not a mistake here.
   set_source_files_properties(src/gpu/vk_device.cpp src/gpu/vk_present.cpp PROPERTIES COMPILE_OPTIONS
                               "-Wno-missing-field-initializers")
   # Vulkan functions are volk's pointers, loaded at runtime (no import from the Vulkan loader).
-  target_compile_definitions(vc3_runtime PRIVATE GSQUAD_HAVE_VULKAN=1 VK_NO_PROTOTYPES=1)
-  target_link_libraries(vc3_runtime PUBLIC Vulkan::Headers PkgConfig::SHADERC ${CMAKE_DL_LIBS})
-  message(STATUS "vc3: Vulkan renderer enabled")
+  target_compile_definitions(gsq_runtime PRIVATE GSQUAD_HAVE_VULKAN=1 VK_NO_PROTOTYPES=1)
+  target_link_libraries(gsq_runtime PUBLIC Vulkan::Headers PkgConfig::SHADERC ${CMAKE_DL_LIBS})
+  message(STATUS "ghostsquad: Vulkan renderer enabled")
 else()
-  target_sources(vc3_runtime PRIVATE src/gpu/vk_device_stub.cpp)
-  message(STATUS "vc3: Vulkan headers or shaderc not found - building without the Vulkan renderer")
+  target_sources(gsq_runtime PRIVATE src/gpu/vk_device_stub.cpp)
+  message(STATUS "ghostsquad: Vulkan headers or shaderc not found - building without the Vulkan renderer")
 endif()
-target_link_libraries(vc3_runtime PUBLIC vc3_common SDL3::SDL3 Zydis PkgConfig::EPOXY vc3_imgui miniz chdr-static vc3_portable_libm)
+target_link_libraries(gsq_runtime PUBLIC gsq_common SDL3::SDL3 Zydis PkgConfig::EPOXY gsq_imgui miniz chdr-static gsq_portable_libm)
 
 # SMAA: SMAA.hlsl embedded as a string (chunks of adjacent raw literals: MSVC limits each
 # literal's length), the lookup tables included from the checkout.
@@ -101,41 +101,41 @@ while(GSQUAD_SMAA_POS LESS GSQUAD_SMAA_LEN)
 endwhile()
 string(APPEND GSQUAD_SMAA_INC ";\n")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/smaa/smaa_hlsl.inc "${GSQUAD_SMAA_INC}")
-target_sources(vc3_runtime PRIVATE src/gpu/smaa.cpp src/gpu/grade.cpp src/gpu/crosshair_image.cpp src/pause.cpp src/pause_menu.cpp)
-target_include_directories(vc3_runtime PRIVATE ${stb_SOURCE_DIR})
-target_include_directories(vc3_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/smaa ${smaa_SOURCE_DIR}/Textures)
-target_compile_options(vc3_runtime PRIVATE -Wall -Wextra)
+target_sources(gsq_runtime PRIVATE src/gpu/smaa.cpp src/gpu/grade.cpp src/gpu/crosshair_image.cpp src/pause.cpp src/pause_menu.cpp)
+target_include_directories(gsq_runtime PRIVATE ${stb_SOURCE_DIR})
+target_include_directories(gsq_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/smaa ${smaa_SOURCE_DIR}/Textures)
+target_compile_options(gsq_runtime PRIVATE -Wall -Wextra)
 
 # Generated code is huge and machine-written: build it separately, without warnings.
-add_library(vc3_generated OBJECT ${GSQUAD_GENERATED})
-target_include_directories(vc3_generated PRIVATE include ${PROJECT_SOURCE_DIR}/generated ${PROJECT_SOURCE_DIR}/third_party/portable_libm)
-target_compile_options(vc3_generated PRIVATE -w)
+add_library(gsq_generated OBJECT ${GSQUAD_GENERATED})
+target_include_directories(gsq_generated PRIVATE include ${PROJECT_SOURCE_DIR}/generated ${PROJECT_SOURCE_DIR}/third_party/portable_libm)
+target_compile_options(gsq_generated PRIVATE -w)
 
-add_executable(vc3 src/main.cpp $<TARGET_OBJECTS:vc3_generated>)
-target_include_directories(vc3 PRIVATE src)
+add_executable(ghostsquad src/main.cpp $<TARGET_OBJECTS:gsq_generated>)
+target_include_directories(ghostsquad PRIVATE src)
 # Kernel exports self-register via static objects; keep them all.
-target_link_libraries(vc3 PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,vc3_runtime>)
-target_compile_options(vc3 PRIVATE -Wall -Wextra)
+target_link_libraries(ghostsquad PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,gsq_runtime>)
+target_compile_options(ghostsquad PRIVATE -Wall -Wextra)
 if(WIN32)
   # The program's icon (Explorer, the taskbar): the AppImage icon, made into an .ico at build time.
   enable_language(RC)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  set(GSQUAD_ICO ${CMAKE_CURRENT_BINARY_DIR}/vc3.ico)
-  set(GSQUAD_PNG ${PROJECT_SOURCE_DIR}/tools/appimage/vc3-recomp.png)
+  set(GSQUAD_ICO ${CMAKE_CURRENT_BINARY_DIR}/ghostsquad.ico)
+  set(GSQUAD_PNG ${PROJECT_SOURCE_DIR}/tools/appimage/ghostsquad-recomp.png)
   add_custom_command(OUTPUT ${GSQUAD_ICO}
                      COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/windows/make_ico.py ${GSQUAD_PNG} ${GSQUAD_ICO}
                      DEPENDS ${GSQUAD_PNG} ${PROJECT_SOURCE_DIR}/tools/windows/make_ico.py)
-  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc "1 ICON \"${GSQUAD_ICO}\"\n")
-  set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/vc3.rc PROPERTIES OBJECT_DEPENDS ${GSQUAD_ICO})
-  target_sources(vc3 PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/vc3.rc)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ghostsquad.rc "1 ICON \"${GSQUAD_ICO}\"\n")
+  set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/ghostsquad.rc PROPERTIES OBJECT_DEPENDS ${GSQUAD_ICO})
+  target_sources(ghostsquad PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ghostsquad.rc)
   # A windowed program (no console; output goes to ghostsquad.log), a 64 MiB stack for every thread
   # (the recompiled code nests deeply; Windows' default is 1 MiB), and the MinGW runtime linked
   # in, so the .exe needs only SDL3.dll and the system's Vulkan loader.
-  target_link_options(vc3 PRIVATE -mwindows -Wl,--stack,67108864 -static-libgcc -static-libstdc++
+  target_link_options(ghostsquad PRIVATE -mwindows -Wl,--stack,67108864 -static-libgcc -static-libstdc++
                       -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic)
-  target_link_libraries(vc3 PRIVATE winmm hid winhttp ws2_32)  # timeBeginPeriod; HidD_GetProductString (device names); outputs (TCP)
+  target_link_libraries(ghostsquad PRIVATE winmm hid winhttp ws2_32)  # timeBeginPeriod; HidD_GetProductString (device names); outputs (TCP)
 else()
-  target_link_options(vc3 PRIVATE -rdynamic)  # lets crash reports name the lifted function (dladdr)
+  target_link_options(ghostsquad PRIVATE -rdynamic)  # lets crash reports name the lifted function (dladdr)
 endif()
 
 # The software rasteriser is the hot path: let the compiler vectorise it.

@@ -5,11 +5,11 @@
 #pragma once
 #include "gpu/device.h"
 
-namespace vc3::gpu::smaa {
+namespace gsq::gpu::smaa {
 
 bool enabled();
 // Anti-aliases `src` (w x h, BGRA8) into `dst`. false: nothing written (the passes' shaders
 // are still being built in the background) -- the caller copies instead.
 bool apply(dev::Device& d, dev::Tex src, dev::Tex dst, int w, int h);
 
-}  // namespace vc3::gpu::smaa
+}  // namespace gsq::gpu::smaa

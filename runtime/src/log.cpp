@@ -32,7 +32,7 @@
 #define GSQUAD_VERSION "dev"
 #endif
 
-namespace vc3::log {
+namespace gsq::log {
 namespace {
 const auto g_start = std::chrono::steady_clock::now();
 std::string g_folder;
@@ -160,8 +160,7 @@ Sink g_err{-1, -1}, g_out{-1, -1};  // console + log file behind stderr / stdout
 #endif
 
 // One log file for everything: each start of the program adds its run at the end of ghostsquad.log, below a divider line;
-// the oldest runs go once the file holds more than kKeepRuns of them or grows past kKeepBytes. (There used to be
-// vc3.prev.log and vc3.crash.log as well -- three files confused people attaching logs to their reports.)
+// the oldest runs go once the file holds more than kKeepRuns of them or grows past kKeepBytes.
 constexpr const char* kDivider = "[log] ======== a new run starts here (earlier runs above, the newest at the end) ========";
 constexpr int kKeepRuns = 6;
 constexpr size_t kKeepBytes = 4u << 20;
@@ -205,8 +204,6 @@ void start(const std::string& dir) {
     namespace fs = std::filesystem;
     std::error_code ec;
     const fs::path log = fs::path(dir) / "ghostsquad.log";
-    // (Builds before 2026-12-17 wrote vc3.log: carried on under the new name.)
-    if (!fs::exists(log, ec) && fs::exists(fs::path(dir) / "vc3.log", ec)) fs::rename(fs::path(dir) / "vc3.log", log, ec);
     g_folder = fs::absolute(dir, ec).string();
     // A restart of the program by itself (launcher <-> game, Exit to launcher, a netplay session ending): the same
     // run goes on in the log.
@@ -218,8 +215,6 @@ void start(const std::string& dir) {
     unsetenv("GSQUAD_LOG_CONTINUE");
 #endif
     const bool failed = !append && trim_old_runs(log);
-    fs::remove(fs::path(dir) / "vc3.prev.log", ec);  // (from older versions)
-    fs::remove(fs::path(dir) / "vc3.crash.log", ec);
 #ifdef _WIN32
     // Windows: a GUI program without a console; both streams append to the file.
     // (wide-character opens: the narrow ones fail for folder names with non-ASCII characters)
@@ -312,5 +307,5 @@ void end(const char* how) {
     std::fflush(nullptr);
 }
 
-}  // namespace vc3::log
+}  // namespace gsq::log
 

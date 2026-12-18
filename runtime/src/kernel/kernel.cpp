@@ -10,7 +10,7 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 namespace {
 
@@ -197,4 +197,4 @@ s64 system_time_100ns() {
     return unix_100ns + 116444736000000000LL;
 }
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

@@ -1,8 +1,8 @@
-// vc3recomp — static recompiler front end for Virtua Cop 3 (Chihiro XBE).
+// gsqrecomp — static recompiler front end for Ghost Squad (Chihiro XBE).
 //
-//   vc3recomp <input.xbe> <output_dir> [--no-ptr-scan] [--entry 0xADDR]...
+//   gsqrecomp <input.xbe> <output_dir> [--no-ptr-scan] [--entry 0xADDR]...
 //                                      [--code-sections .text,D3D,...] [--stats] [--forms]
-//   vc3recomp <blob.bin> <output_dir> --raw 0xBASE --entries-file FILE   (lifter tests)
+//   gsqrecomp <blob.bin> <output_dir> --raw 0xBASE --entries-file FILE   (lifter tests)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,7 +16,7 @@
 #include "lifter.h"
 #include "xbe.h"
 
-using namespace vc3;
+using namespace gsq;
 
 // Sections that hold x86 code. Nearly every XBE section has the "executable"
 // flag set, so this is by name. DOLBY is DSP microcode for the APU, not x86.
@@ -25,7 +25,7 @@ static const char* kDefaultCodeSections =
 
 static void usage() {
     std::fprintf(stderr,
-                 "usage: vc3recomp <input.xbe> <output_dir> [--no-ptr-scan] [--entry 0xADDR]... "
+                 "usage: gsqrecomp <input.xbe> <output_dir> [--no-ptr-scan] [--entry 0xADDR]... "
                  "[--code-sections a,b,c]\n");
     std::exit(2);
 }

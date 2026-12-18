@@ -1,6 +1,6 @@
-// vc3 — runs the recompiled Virtua Cop 3 executable.
+// ghostsquad — runs the recompiled Ghost Squad executable.
 //
-//   vc3 [path/to/vc3.xbe] [--headless] [--launcher | --no-launcher] [--no-settings]
+//   ghostsquad [path/to/vsg.xbe] [--headless] [--launcher | --no-launcher] [--no-settings]
 //
 // The launcher (settings window) shows first unless the settings say to skip it or
 // --no-launcher is given; --launcher shows it regardless. --no-settings ignores the
@@ -50,13 +50,13 @@
 #include "settings.h"
 #include "mmio.h"
 #include "platform.h"
-#include "vc3/memory.h"
-#include "vc3/recomp.h"
+#include "gsq/memory.h"
+#include "gsq/recomp.h"
 #include "xbe.h"
 
-using namespace vc3;
+using namespace gsq;
 
-namespace vc3::hwwatch { void init(); }
+namespace gsq::hwwatch { void init(); }
 
 namespace {
 // F9: save what's needed to look into a problem seen on screen, in work/captures/<time>/:
@@ -70,18 +70,18 @@ void capture() {
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     if (ec) return;
-    vc3::gpu::pgraph::glb::request_draw_trace(dir);
-    vc3::gpu::request_window_shot(dir + "/window.ppm");
+    gsq::gpu::pgraph::glb::request_draw_trace(dir);
+    gsq::gpu::request_window_shot(dir + "/window.ppm");
     if (std::FILE* f = std::fopen((dir + "/ram.bin").c_str(), "wb")) {  // all of guest RAM (textures too)
-        std::fwrite(vc3::host_ptr(0), 1, vc3::mem::kRamSize, f);
+        std::fwrite(gsq::host_ptr(0), 1, gsq::mem::kRamSize, f);
         std::fclose(f);
     }
     if (std::FILE* f = std::fopen((dir + "/settings.txt").c_str(), "w")) {
-        for (const auto& o : vc3::settings::options())
-            std::fprintf(f, "%s = %s\n", o.key, vc3::settings::get(o.key).c_str());
+        for (const auto& o : gsq::settings::options())
+            std::fprintf(f, "%s = %s\n", o.key, gsq::settings::get(o.key).c_str());
         std::fprintf(f, "debug: depth test %s (F6), alpha test %s (F7), face culling %s (F8)\n",
-                     vc3::gpu::pgraph::glb::debug_no_depth() ? "OFF" : "on", vc3::gpu::pgraph::glb::debug_no_alpha() ? "OFF" : "on",
-                     vc3::gpu::pgraph::glb::no_cull() ? "OFF" : "on");
+                     gsq::gpu::pgraph::glb::debug_no_depth() ? "OFF" : "on", gsq::gpu::pgraph::glb::debug_no_alpha() ? "OFF" : "on",
+                     gsq::gpu::pgraph::glb::no_cull() ? "OFF" : "on");
         std::fclose(f);
     }
     std::fprintf(stderr, "[capture] %.1f s: saved to %s\n", log::uptime(), dir.c_str());
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--no-launcher")) no_launcher = true;
         else if (!std::strcmp(argv[i], "--no-settings")) no_settings = true;
         else if (!std::strcmp(argv[i], "--install") && i + 2 < argc) {
-            // vc3 --install <vcop3.zip | 317-0354-com.data> <gdx-0003b.chd>: import the game files
+            // ghostsquad --install <ghostsqu.zip | 317-0398-com.pic> <gdx-0012a.chd>: import the game files
             // (UTF-8, like the launcher's picked paths: argv is in the ANSI code page on Windows)
             const auto u8 = [](const char* a) { const auto u = std::filesystem::absolute(a).u8string(); return std::string(u.begin(), u.end()); };
             install_pic = u8(argv[++i]);
@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
     }
     // Game data and state live under work/ in a data folder: the current directory or the
     // project root above the executable if either has the game or is a source checkout, otherwise
-    // the per-user data folder (installed builds: ~/.local/share/vcop3-recomp/vcop3-recomp/).
+    // the per-user data folder (installed builds: ~/.local/share/ghostsquad-recomp/ghostsquad-recomp/).
     if (!no_settings) settings::load();
     pause_menu::set_saving(!no_settings);  // (the pause menu saves its changes to settings.ini)
     if (!no_settings && !settings::get("install_dir").empty()) {
@@ -137,10 +137,10 @@ int main(int argc, char** argv) {
     if (!install_pic.empty()) std::fprintf(stderr, "[main] data folder %s\n", std::filesystem::current_path().string().c_str());
     if (!install_pic.empty()) return install::run({install_pic, install_chd}) ? 0 : 1;
 
-    if (vc3_func_table_size == 0) {
+    if (gsq_func_table_size == 0) {
         std::fprintf(stderr,
                      "No recompiled code is linked in. Run the recompiler first:\n"
-                     "  build/recompiler/vc3recomp work/fs/vsg.xbe generated\n"
+                     "  build/recompiler/gsqrecomp work/fs/vsg.xbe generated\n"
                      "then re-run cmake and rebuild.\n");
         return 1;
     }
@@ -191,14 +191,14 @@ int main(int argc, char** argv) {
         std::string why;
         install::installed(&why);
         std::fprintf(stderr, "%s. Start without --no-launcher to import them, or:\n"
-                             "  vc3 --install <ghostsqu.zip> <gdx-0012a.chd>\n", why.c_str());
+                             "  ghostsquad --install <ghostsqu.zip> <gdx-0012a.chd>\n", why.c_str());
         return 1;
     }
     auto xbe = Xbe::load(xbe_path, err);
     if (!xbe) { std::fprintf(stderr, "error: %s: %s\n", privacy::short_path(xbe_path).c_str(), err.c_str()); return 1; }
-    if (xbe->entry != vc3_entry_point) {
+    if (xbe->entry != gsq_entry_point) {
         std::fprintf(stderr, "error: %s entry %08x does not match the recompiled code (%08x)\n",
-                     xbe_path.c_str(), xbe->entry, vc3_entry_point);
+                     xbe_path.c_str(), xbe->entry, gsq_entry_point);
         return 1;
     }
     gpu::pgraph::glb::configure();
@@ -400,7 +400,7 @@ int main(int argc, char** argv) {
             static int logged = 0;
             if (ms > 2.0 && logged < 400) {
                 ++logged;
-                std::fprintf(stderr, "[loop] %.1f s: %s took %.1f ms\n", vc3::log::uptime(), what, ms);
+                std::fprintf(stderr, "[loop] %.1f s: %s took %.1f ms\n", gsq::log::uptime(), what, ms);
             }
         };
         if (own_pad_reads) {

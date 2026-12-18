@@ -1,7 +1,7 @@
 #include "det.h"
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 #include <atomic>
-namespace vc3::gpu { extern std::atomic<bool> g_fast_stop; }
+namespace gsq::gpu { extern std::atomic<bool> g_fast_stop; }
 #include "gl_backend.h"
 #include "gpu/device.h"
 #include "gpu/timed_device.h"
@@ -35,7 +35,7 @@ namespace vc3::gpu { extern std::atomic<bool> g_fast_stop; }
 #include <unordered_map>
 #include <unordered_set>
 
-namespace vc3::gpu::pgraph::glb {
+namespace gsq::gpu::pgraph::glb {
 
 using namespace detail;
 
@@ -484,7 +484,7 @@ void poll_readbacks() {
 // Find (or create) the GL copy of the colour surface `s`, refreshed from RAM if
 // the CPU changed it since GL last synchronised.
 // `any_layout`: a clear addresses pixels, not memory layout, so it may use an
-// existing copy that differs only in swizzling/pitch (VC3 clears its swizzled
+// existing copy that differs only in swizzling/pitch (games clear their swizzled
 // render targets through a linear surface description every frame).
 ColorSurface& bind_color(const Surface& s, bool any_layout = false) {
     if (any_layout)
@@ -1305,7 +1305,7 @@ bool skip_haze(const DrawState& d) {
         }
         if (self && noise) {
             static bool logged = false;
-            if (!logged) logged = true, std::fprintf(stderr, "[haze] %.0f s: heat haze left out (Haze / blur effect off)\n", ::vc3::log::uptime());
+            if (!logged) logged = true, std::fprintf(stderr, "[haze] %.0f s: heat haze left out (Haze / blur effect off)\n", ::gsq::log::uptime());
         }
         return self && noise;
     }
@@ -1316,7 +1316,7 @@ bool skip_haze(const DrawState& d) {
         if (taps >= 2) {
             blur_glow(d);
             static bool logged = false;
-            if (!logged) logged = true, std::fprintf(stderr, "[haze] %.0f s: blur left out, its glow kept (Haze / blur effect off)\n", ::vc3::log::uptime());
+            if (!logged) logged = true, std::fprintf(stderr, "[haze] %.0f s: blur left out, its glow kept (Haze / blur effect off)\n", ::gsq::log::uptime());
         }
         return taps >= 2;
     }
@@ -1647,10 +1647,10 @@ bool gs_hud(const DrawState& d) {
     g_hud_sides.assign(g_draw_vertices, side);
     return true;
 }
-bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
+bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of the older rules below)
 
 // The game's own aiming cursor (its menus, the entry and loading screens): a flat 2D square sprite from its textures, 20-90 pixels across,
-// centred on where the game aims a player's gun (vc3::game_aim, 640 x 480 picture coordinates). The frame it was
+// centred on where the game aims a player's gun (gsq::game_aim, 640 x 480 picture coordinates). The frame it was
 // last drawn in, per player (game_cursor_shown). GSQUAD_TRACE_CURSOR=1: each such draw's texture and box, once per
 // texture.
 std::atomic<u64> g_game_cursor_epoch[2] = {~0ull, ~0ull};
@@ -1666,14 +1666,14 @@ void note_game_cursor(const DrawState& d) {
     const float cx = (d.qx0 + d.qx1) * 0.5f, cy = (d.qy0 + d.qy1) * 0.5f;
     for (int p = 0; p < 2; ++p) {
         float ax, ay;
-        if (!vc3::game_aim(p, ax, ay)) continue;
+        if (!gsq::game_aim(p, ax, ay)) continue;
         bool near = std::fabs(cx - ax) <= 12.0f && std::fabs(cy - ay) <= 12.0f;
         for (int k = 0; k < 4 && !near; ++k)
             near = std::fabs(cx - g_aim_hist[p][k][0]) <= 12.0f && std::fabs(cy - g_aim_hist[p][k][1]) <= 12.0f;
         if (!near) continue;
         g_game_cursor_epoch[p] = g_epoch;
         if (!(g_show_game_cursor.load(std::memory_order_relaxed) & (1 << p)) &&
-            !((g_menu_game_cursor.load(std::memory_order_relaxed) & (1 << p)) && !vc3::gameplay_active()))
+            !((g_menu_game_cursor.load(std::memory_order_relaxed) & (1 << p)) && !gsq::gameplay_active()))
             g_skip_draw = true;
         static const bool tr = std::getenv("GSQUAD_TRACE_CURSOR") != nullptr;
         static std::set<u64> seen;
@@ -1683,9 +1683,9 @@ void note_game_cursor(const DrawState& d) {
     }
     if (static const bool all = std::getenv("GSQUAD_TRACE_CURSOR") && !std::strcmp(std::getenv("GSQUAD_TRACE_CURSOR"), "all"); all) {
         float ax = 0, ay = 0;
-        vc3::game_aim(0, ax, ay);
+        gsq::game_aim(0, ax, ay);
         std::fprintf(stderr, "[cursor-all] epoch %llu box %.0f,%.0f-%.0f,%.0f centre %.0f,%.0f aim %.0f,%.0f state %d skip %d\n", (unsigned long long)g_epoch,
-                     d.qx0, d.qy0, d.qx1, d.qy1, cx, cy, ax, ay, int(vc3::gameplay_active()), int(g_skip_draw));
+                     d.qx0, d.qy0, d.qx1, d.qy1, cx, cy, ax, ay, int(gsq::gameplay_active()), int(g_skip_draw));
     }
 }
 
@@ -1786,7 +1786,7 @@ bool hud_enabled(const DrawState& d) {
         if (it == g_hud_prev_side.end() && !gauge_bullet(tb) && !magazine && !mag_bullet && !round && !never_spark)
             for (int gun = 0; gun < 2 && !at_aim; ++gun) {
                 float ax, ay;
-                vc3::io::shot_point(gun, ax, ay);
+                gsq::io::shot_point(gun, ax, ay);
                 at_aim = ax >= tb.x0 - 24 && ax <= tb.x1 + 24 && ay >= tb.y0 - 24 && ay <= tb.y1 + 24;
             }
         // ...and its later animation frames stay sparks after the aim has moved on.
@@ -1801,8 +1801,8 @@ bool hud_enabled(const DrawState& d) {
         if (static const bool tc = std::getenv("GSQUAD_TRACE_HUD_CLASS") != nullptr; tc && tb.x1 < 200 && tb.y0 > 300)  // (testing)
         {
             float a0x, a0y, a1x, a1y;
-            vc3::io::shot_point(0, a0x, a0y);
-            vc3::io::shot_point(1, a1x, a1y);
+            gsq::io::shot_point(0, a0x, a0y);
+            gsq::io::shot_point(1, a1x, a1y);
             std::fprintf(stderr, "[hudclass] tex %016llx frame %llu box %.0f,%.0f-%.0f,%.0f uv %.3f,%.3f-%.3f,%.3f atlas %d at_aim %d spark %d prev %d aims %.0f,%.0f %.0f,%.0f\n",
                          (unsigned long long)g_draw_tex0_hash, (unsigned long long)g_epoch, tb.x0, tb.y0, tb.x1, tb.y1, tb.u0, tb.v0, tb.u1,
                          tb.v1, int(atlas_draw), int(at_aim), int(spark), it != g_hud_prev_side.end() ? it->second : 9, a0x, a0y, a1x, a1y);
@@ -1835,7 +1835,7 @@ bool hud_enabled(const DrawState& d) {
             if (sx < 0.0f || sx > 640.0f)
                 for (int gun = 0; gun < 2 && !side_aim; ++gun) {
                     float ax, ay;
-                    vc3::io::shot_point(gun, ax, ay);
+                    gsq::io::shot_point(gun, ax, ay);
                     side_aim = (ax < 0.0f || ax > 640.0f) && std::fabs(ax - sx) <= 64.0f && std::fabs(ay - sy) <= 64.0f;
                 }
             const float s = side_aim ? 0.0f : 2.0f;
@@ -2150,7 +2150,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     if (g_cur_wide < 1.0f && d.bx1 > d.bx0 && d.bx1 - d.bx0 < 260.0f && d.by1 - d.by0 < 260.0f && d.surf.width == 640) {
         for (int gun = 0; gun < 2; ++gun) {
             float ax, ay;
-            vc3::io::shot_point(gun, ax, ay);
+            gsq::io::shot_point(gun, ax, ay);
             const bool at_aim = ax >= d.bx0 - 16 && ax <= d.bx1 + 16 && ay >= d.by0 - 16 && ay <= d.by1 + 16;
             if (!at_aim) continue;
             if (ax < 0.0f || ax > 640.0f) side_shot = true;
@@ -2161,8 +2161,8 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         static int n = 0;
         if (n++ < 300) {
             float a0x, a0y, a1x, a1y;
-            vc3::io::shot_point(0, a0x, a0y);
-            vc3::io::shot_point(1, a1x, a1y);
+            gsq::io::shot_point(0, a0x, a0y);
+            gsq::io::shot_point(1, a1x, a1y);
             std::fprintf(stderr, "[clip] epoch %llu flat %d blend %d box %.0f,%.0f-%.0f,%.0f full_read %d hud %d side_shot %d shot_effect %d stretch %d tex %016llx aims %.0f,%.0f %.0f,%.0f\n",
                          (unsigned long long)g_epoch, d.flat2d, d.blend, d.bx0, d.by0, d.bx1, d.by1, full_read, hud, side_shot, shot_effect, stretch,
                          (unsigned long long)g_draw_tex0_hash, a0x, a0y, a1x, a1y);
@@ -4123,9 +4123,9 @@ void flush() {
         static float nx = 0, ny = 0, nz = 0, nr = 1, ns = 0;
         static const int got = std::sscanf(cn, "%f,%f,%f,%f,%f", &nx, &ny, &nz, &nr, &ns);
         if (got < 5) ns = 4 * nr;
-        const u32 dev = vc3::rd<u32>(0x158db8u), m = dev + 0x21 * 64;
+        const u32 dev = gsq::rd<u32>(0x158db8u), m = dev + 0x21 * 64;
         float V[16];
-        for (int i = 0; i < 16; ++i) V[i] = vc3::rd<float>(m + i * 4);
+        for (int i = 0; i < 16; ++i) V[i] = gsq::rd<float>(m + i * 4);
         g_cam[0] = -(V[12] * V[0] + V[13] * V[1] + V[14] * V[2]);
         g_cam[1] = -(V[12] * V[4] + V[13] * V[5] + V[14] * V[6]);
         g_cam[2] = -(V[12] * V[8] + V[13] * V[9] + V[14] * V[10]);
@@ -4137,16 +4137,16 @@ void flush() {
             g_auto_full_epoch = long(g_epoch) + 1;
             std::fprintf(stderr, "[camnear] full trace of frame %ld\n", g_auto_full_epoch);
         }
-        if (d < ns && !vc3::gpu::g_fast_stop.exchange(true))
+        if (d < ns && !gsq::gpu::g_fast_stop.exchange(true))
             std::fprintf(stderr, "[camnear] camera %.2f %.2f %.2f: normal speed from here\n", g_cam[0], g_cam[1], g_cam[2]);
     }
     if (static const char* tc = std::getenv("GSQUAD_TRACE_AT_CAM"); tc) {  // (dev) x,y,z[,count]: full trace when the camera is there
         static float tx = 0, ty = 0, tz = 0; static int left = 1, near_frames = 0; static long last = -1000;
         static const bool parsed = [] { int n = 1; std::sscanf(std::getenv("GSQUAD_TRACE_AT_CAM"), "%f,%f,%f,%d", &tx, &ty, &tz, &n); left = n; return true; }();
         (void)parsed;
-        const u32 dev = vc3::rd<u32>(0x158db8u), m = dev + 0x21 * 64;
+        const u32 dev = gsq::rd<u32>(0x158db8u), m = dev + 0x21 * 64;
         float V[16];
-        for (int i = 0; i < 16; ++i) V[i] = vc3::rd<float>(m + i * 4);
+        for (int i = 0; i < 16; ++i) V[i] = gsq::rd<float>(m + i * 4);
         const float px = -(V[12] * V[0] + V[13] * V[1] + V[14] * V[2]), py = -(V[12] * V[4] + V[13] * V[5] + V[14] * V[6]),
                     pz = -(V[12] * V[8] + V[13] * V[9] + V[14] * V[10]);
         const float d = std::sqrt((px - tx) * (px - tx) + (py - ty) * (py - ty) + (pz - tz) * (pz - tz));
@@ -4161,7 +4161,7 @@ void flush() {
     ++g_epoch;
     for (int p = 0; p < 2; ++p) {  // (the aims of the last frames: a moving cursor is drawn where the gun was)
         float ax, ay;
-        if (vc3::game_aim(p, ax, ay)) g_aim_hist[p][g_epoch % 4][0] = ax, g_aim_hist[p][g_epoch % 4][1] = ay;
+        if (gsq::game_aim(p, ax, ay)) g_aim_hist[p][g_epoch % 4][0] = ax, g_aim_hist[p][g_epoch % 4][1] = ay;
     }
 }
 
@@ -4306,4 +4306,4 @@ void note_scanout(u32 phys) {
     g_scanouts[g_scanout_next.fetch_add(1) % kScanouts].store(phys, std::memory_order_relaxed);
 }
 
-}  // namespace vc3::gpu::pgraph::glb
+}  // namespace gsq::gpu::pgraph::glb

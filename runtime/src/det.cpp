@@ -10,13 +10,13 @@
 #include <thread>
 #include <unordered_map>
 
-#include "vc3/memory.h"
-#include "vc3/recomp.h"
+#include "gsq/memory.h"
+#include "gsq/recomp.h"
 #include "platform.h"
 #include "scheduler.h"
 
-namespace vc3::gpu { int script_fast(); }
-namespace vc3::det {
+namespace gsq::gpu { int script_fast(); }
+namespace gsq::det {
 
 bool g_on = false;
 uint64_t g_ticks = 0;
@@ -200,4 +200,4 @@ void mark_gpu_now(uint32_t addr, uint32_t bytes) {
 }
 bool gpu_page(uint32_t page) { return page < (mem::kRamSize >> 12) && g_gpu_pages[page].load(std::memory_order_relaxed); }
 
-}  // namespace vc3::det
+}  // namespace gsq::det

@@ -10,7 +10,7 @@
 #include "game_state.h"
 #include "log.h"
 
-namespace vc3::gpu::match {
+namespace gsq::gpu::match {
 namespace {
 constexpr int kW = 64, kH = 48;
 struct Ref {
@@ -131,4 +131,4 @@ void report() {
                      (unsigned long long)r.best_vblank, r.best_where.c_str());
 }
 
-}  // namespace vc3::gpu::match
+}  // namespace gsq::gpu::match

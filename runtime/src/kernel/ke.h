@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace vc3::kernel::ke {
+namespace gsq::kernel::ke {
 
 // Start the kernel worker (tick count, timers, DPC delivery). Idempotent.
 void start_worker();
@@ -14,4 +14,4 @@ void pause_clock(bool paused);
 // Total host time spent paused so far (ns), the current pause included: guest clocks subtract it.
 int64_t paused_ns();
 
-}  // namespace vc3::kernel::ke
+}  // namespace gsq::kernel::ke

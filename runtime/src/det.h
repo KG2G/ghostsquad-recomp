@@ -15,9 +15,9 @@
 #include <cstdint>
 #include <functional>
 
-namespace vc3 { struct Cpu; }
+namespace gsq { struct Cpu; }
 
-namespace vc3::det {
+namespace gsq::det {
 
 extern bool g_on;          // set once, before the first guest thread starts
 extern uint64_t g_ticks;   // back-edges run (only the guest-lock owner counts)
@@ -69,4 +69,4 @@ void set_gate(bool (*ready)());
 void mark_gpu(uint32_t addr, uint32_t bytes);
 bool gpu_page(uint32_t page);  // (4 KiB pages)
 
-}  // namespace vc3::det
+}  // namespace gsq::det

@@ -27,9 +27,9 @@
 #include <unordered_map>
 #include <vector>
 
-namespace vc3::gpu { extern std::atomic<bool> g_fast_stop; }
+namespace gsq::gpu { extern std::atomic<bool> g_fast_stop; }
 
-namespace vc3::profiler {
+namespace gsq::profiler {
 namespace {
 
 constexpr size_t kRing = 1 << 20;
@@ -220,14 +220,14 @@ void vblank(long frame) {
     }
 }
 
-}  // namespace vc3::profiler
+}  // namespace gsq::profiler
 
 #else
 #include "profiler.h"
-namespace vc3::profiler {
+namespace gsq::profiler {
 void init() {}
 void vblank(long) {}
 void dump() {}
 void thread_start(const char*) {}
-}  // namespace vc3::profiler
+}  // namespace gsq::profiler
 #endif

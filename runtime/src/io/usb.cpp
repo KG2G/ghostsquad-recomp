@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace vc3::io::usb {
+namespace gsq::io::usb {
 
 void Device::reset() { address = 0; }
 
@@ -76,4 +76,4 @@ int StandardDevice::transfer(int ep, Pid pid, uint8_t* buf, int len) {
     return 0;
 }
 
-}  // namespace vc3::io::usb
+}  // namespace gsq::io::usb

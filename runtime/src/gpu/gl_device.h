@@ -8,7 +8,7 @@
 #include <functional>
 #include <string>
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 
 namespace gl {
 // Windowed mode: the window's EGL display/config/context, set before create_context().
@@ -55,4 +55,4 @@ bool write_file(const std::string& path, const void* a, size_t na, const void* b
 void record_recipe(const void* recipe, size_t size);
 }  // namespace shader_store
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev

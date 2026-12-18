@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-namespace vc3::game {
+namespace gsq::game {
 
 // A value by name: stage, p1/p2 (player state byte: 0 not playing, 2 playing, 8 continue), life1/life2,
 // score1/score2. False for an unknown name.
@@ -21,4 +21,4 @@ bool condition(const std::string& cond, std::string* err = nullptr);
 // Each vblank: with GSQUAD_PROGRESS=1, a "[progress]" line for every change.
 void progress_tick(uint64_t vblank);
 
-}  // namespace vc3::game
+}  // namespace gsq::game

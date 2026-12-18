@@ -11,10 +11,10 @@
 #pragma once
 #include <cstdint>
 
-namespace vc3::audio::aci {
+namespace gsq::audio::aci {
 
 void init();
 // Advance the running DMA engines by `frames` stereo sample frames (48 kHz).
 void tick(uint32_t frames);
 
-}  // namespace vc3::audio::aci
+}  // namespace gsq::audio::aci

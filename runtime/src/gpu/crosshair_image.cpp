@@ -16,7 +16,7 @@
 #define STBI_WINDOWS_UTF8  // file names are UTF-8 (the launcher's file dialog)
 #include "stb_image.h"
 
-namespace vc3::gpu::crosshair {
+namespace gsq::gpu::crosshair {
 
 namespace {
 
@@ -224,4 +224,4 @@ const Image* get(int player, int size) {
     return &s.fitted;
 }
 
-}  // namespace vc3::gpu::crosshair
+}  // namespace gsq::gpu::crosshair

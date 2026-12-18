@@ -19,12 +19,12 @@
 
 #include "kernel/ke.h"
 #include "log.h"
-#include "vc3/memory.h"
+#include "gsq/memory.h"
 #include "mmio.h"
 #include "scheduler.h"
-#include "vc3/helpers.h"
+#include "gsq/helpers.h"
 
-namespace vc3::io::ohci {
+namespace gsq::io::ohci {
 
 namespace {
 
@@ -419,4 +419,4 @@ void start_det() {
     F::at(1);
 }
 
-}  // namespace vc3::io::ohci
+}  // namespace gsq::io::ohci

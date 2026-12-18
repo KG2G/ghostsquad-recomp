@@ -10,10 +10,10 @@
  * ====================================================
  */
 /*
- * vc3pm_k__rem_pio2_large(x,y,e0,nx,prec)
+ * gsqpm_k__rem_pio2_large(x,y,e0,nx,prec)
  * double x[],y[]; int e0,nx,prec;
  *
- * vc3pm_k__rem_pio2_large return the last three digits of N with
+ * gsqpm_k__rem_pio2_large return the last three digits of N with
  *              y = x - N*pi/2
  * so that |y| < pi/2.
  *
@@ -270,7 +270,7 @@ static const double PIo2[] = {
   2.16741683877804819444e-51, /* 0x3569F31D, 0x00000000 */
 };
 
-int vc3pm_k__rem_pio2_large(double *x, double *y, int e0, int nx, int prec)
+int gsqpm_k__rem_pio2_large(double *x, double *y, int e0, int nx, int prec)
 {
 	int32_t jz,jx,jv,jp,jk,carry,n,iq[20],i,j,k,m,q0,ih;
 	double z,fw,f[20],fq[20],q[20];

@@ -8,39 +8,39 @@
  * is preserved.
  * ====================================================
  */
-/* vc3pm_k__tan( x, y, k )
- * kernel vc3pm_tan function on ~[-pi/4, pi/4] (except on -0), pi/4 ~ 0.7854
+/* gsqpm_k__tan( x, y, k )
+ * kernel gsqpm_tan function on ~[-pi/4, pi/4] (except on -0), pi/4 ~ 0.7854
  * Input x is assumed to be bounded by ~pi/4 in magnitude.
  * Input y is the tail of x.
- * Input odd indicates whether vc3pm_tan (if odd = 0) or -1/vc3pm_tan (if odd = 1) is returned.
+ * Input odd indicates whether gsqpm_tan (if odd = 0) or -1/gsqpm_tan (if odd = 1) is returned.
  *
  * Algorithm
- *      1. Since vc3pm_tan(-x) = -vc3pm_tan(x), we need only to consider positive x.
- *      2. Callers must return vc3pm_tan(-0) = -0 without calling here since our
+ *      1. Since gsqpm_tan(-x) = -gsqpm_tan(x), we need only to consider positive x.
+ *      2. Callers must return gsqpm_tan(-0) = -0 without calling here since our
  *         odd polynomial is not evaluated in a way that preserves -0.
- *         Callers may do the optimization vc3pm_tan(x) ~ x for tiny x.
- *      3. vc3pm_tan(x) is approximated by a odd polynomial of degree 27 on
+ *         Callers may do the optimization gsqpm_tan(x) ~ x for tiny x.
+ *      3. gsqpm_tan(x) is approximated by a odd polynomial of degree 27 on
  *         [0,0.67434]
  *                               3             27
- *              vc3pm_tan(x) ~ x + T1*x + ... + T13*x
+ *              gsqpm_tan(x) ~ x + T1*x + ... + T13*x
  *         where
  *
- *              |vc3pm_tan(x)         2     4            26   |     -59.2
+ *              |gsqpm_tan(x)         2     4            26   |     -59.2
  *              |----- - (1+T1*x +T2*x +.... +T13*x    )| <= 2
  *              |  x                                    |
  *
- *         Note: vc3pm_tan(x+y) = vc3pm_tan(x) + vc3pm_tan'(x)*y
- *                        ~ vc3pm_tan(x) + (1+x*x)*y
- *         Therefore, for better accuracy in computing vc3pm_tan(x+y), let
+ *         Note: gsqpm_tan(x+y) = gsqpm_tan(x) + gsqpm_tan'(x)*y
+ *                        ~ gsqpm_tan(x) + (1+x*x)*y
+ *         Therefore, for better accuracy in computing gsqpm_tan(x+y), let
  *                   3      2      2       2       2
  *              r = x *(T2+x *(T3+x *(...+x *(T12+x *T13))))
  *         then
  *                                  3    2
- *              vc3pm_tan(x+y) = x + (T1*x + (x *(r+y)+y))
+ *              gsqpm_tan(x+y) = x + (T1*x + (x *(r+y)+y))
  *
  *      4. For x in [0.67434,pi/4],  let y = pi/4 - x, then
- *              vc3pm_tan(x) = vc3pm_tan(pi/4-y) = (1-vc3pm_tan(y))/(1+vc3pm_tan(y))
- *                     = 1 - 2*(vc3pm_tan(y) - (vc3pm_tan(y)^2)/(1+vc3pm_tan(y)))
+ *              gsqpm_tan(x) = gsqpm_tan(pi/4-y) = (1-gsqpm_tan(y))/(1+gsqpm_tan(y))
+ *                     = 1 - 2*(gsqpm_tan(y) - (gsqpm_tan(y)^2)/(1+gsqpm_tan(y)))
  */
 
 #include "libm.h"
@@ -63,7 +63,7 @@ static const double T[] = {
 pio4 =       7.85398163397448278999e-01, /* 3FE921FB, 54442D18 */
 pio4lo =     3.06161699786838301793e-17; /* 3C81A626, 33145C07 */
 
-double vc3pm_k__tan(double x, double y, int odd)
+double gsqpm_k__tan(double x, double y, int odd)
 {
 	double_t z, r, v, w, s, a;
 	double w0, a0;

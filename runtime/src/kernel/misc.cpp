@@ -13,7 +13,7 @@
 #include "kernel.h"
 #include "mm.h"
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 // ---------------------------------------------------------------- AV
 // Chihiro drives a 31 kHz VGA monitor; report a VGA pack, NTSC-M timing, 60 Hz, 480p.
@@ -225,4 +225,4 @@ KEXPORT(XcHMAC) {
 }
 KEXPORT(XcVerifyPKCS1Signature) { return 1; }  // signatures are not checked
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

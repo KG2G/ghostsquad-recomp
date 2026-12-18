@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <filesystem>
 
-namespace vc3::privacy {
+namespace gsq::privacy {
 namespace {
 std::string env(const char* n) {
     const char* v = std::getenv(n);
@@ -57,4 +57,4 @@ std::string short_path(const std::string& path) {
     const std::string name = std::filesystem::path(path).filename().string();
     return name.empty() ? std::string("(folder)") : ".../" + name;
 }
-}  // namespace vc3::privacy
+}  // namespace gsq::privacy

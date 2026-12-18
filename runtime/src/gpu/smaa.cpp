@@ -9,7 +9,7 @@
 #include "SearchTex.h"
 #include "smaa_hlsl.inc"  // kSmaaHlsl: SMAA.hlsl (generated, runtime/CMakeLists.txt)
 
-namespace vc3::gpu::smaa {
+namespace gsq::gpu::smaa {
 namespace {
 
 const char* preset() {
@@ -148,4 +148,4 @@ bool apply(dev::Device& d, dev::Tex src, dev::Tex dst, int w, int h) {
            pass(d, g.blend, dst, {src, g.weights}, ubo);
 }
 
-}  // namespace vc3::gpu::smaa
+}  // namespace gsq::gpu::smaa

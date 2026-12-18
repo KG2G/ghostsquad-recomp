@@ -1,5 +1,4 @@
 # Copyrighted game data — never commit
-/vcop3/
 *.chd
 *.zip
 *.7z
@@ -18,11 +17,12 @@ __pycache__/
 /build-appimage/
 /build-windows/
 /dist/
-vc3.log
-vc3.prev.log
-vc3.crash.log
-vc3.pictures.csv
-vc3.frames.csv
+ghostsquad.log
+ghostsquad.prev.log
+ghostsquad.crash.log
+ghostsquad.pictures.csv
+ghostsquad.frames.csv
+ghostsquad.screen.csv
 
 # Ghost Squad game data / local-only files — never commit
 /ghostsqu/

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace vc3::settings {
+namespace gsq::settings {
 
 struct Choice {
     const char* value;  // stored / exported value
@@ -52,4 +52,4 @@ void apply();
 void unexport();
 std::string file_path();
 
-}  // namespace vc3::settings
+}  // namespace gsq::settings

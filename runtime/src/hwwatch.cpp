@@ -1,6 +1,6 @@
 // GSQUAD_HW_WATCH=ADDR[,ADDR...] (hex guest addresses, dev): hardware write breakpoints on guest
 // bytes. Every new host instruction address that writes one is logged once (the instruction
-// after the write); `addr2line -f -e build/runtime/vc3 0xOFFSET` names the recompiled
+// after the write); `addr2line -f -e build/runtime/ghostsquad 0xOFFSET` names the recompiled
 // function (OFFSET: the logged address minus the executable's load base, also logged).
 // GSQUAD_HW_WATCH_RW=1: reads too (read-or-write breakpoints).
 // Set up before any guest thread starts: threads created later inherit the breakpoints.
@@ -19,9 +19,9 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 
-namespace vc3::hwwatch {
+namespace gsq::hwwatch {
 namespace {
 std::atomic<uintptr_t> g_seen[64];
 uintptr_t g_base = 0;
@@ -79,10 +79,10 @@ void init() {
     }
 }
 
-}  // namespace vc3::hwwatch
+}  // namespace gsq::hwwatch
 
 #else
-namespace vc3::hwwatch {
+namespace gsq::hwwatch {
 void init() {}
-}  // namespace vc3::hwwatch
+}  // namespace gsq::hwwatch
 #endif

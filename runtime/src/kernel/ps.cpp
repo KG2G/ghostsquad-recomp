@@ -20,7 +20,7 @@
 #include "scheduler.h"
 #include "det.h"
 
-namespace vc3::kernel::ps {
+namespace gsq::kernel::ps {
 
 namespace {
 const bool g_trace_threads = std::getenv("GSQUAD_TRACE_THREADS") != nullptr;
@@ -418,4 +418,4 @@ KEXPORT(KfRaiseIrql) { const u8 o = get_irql(); set_irql(u8(a[0])); return o; }
 KEXPORT(KfLowerIrql) { set_irql(u8(a[0])); return 0; }
 KEXPORT(KeRaiseIrqlToDpcLevel) { const u8 o = get_irql(); set_irql(2); return o; }
 
-}  // namespace vc3::kernel::ps
+}  // namespace gsq::kernel::ps

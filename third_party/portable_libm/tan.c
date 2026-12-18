@@ -9,20 +9,20 @@
  * is preserved.
  * ====================================================
  */
-/* vc3pm_tan(x)
+/* gsqpm_tan(x)
  * Return tangent function of x.
  *
  * kernel function:
- *      vc3pm_k__tan           ... tangent function on [-pi/4,pi/4]
- *      vc3pm_k__rem_pio2      ... argument reduction routine
+ *      gsqpm_k__tan           ... tangent function on [-pi/4,pi/4]
+ *      gsqpm_k__rem_pio2      ... argument reduction routine
  *
  * Method.
- *      Let S,C and T denote the vc3pm_sin, vc3pm_cos and vc3pm_tan respectively on
+ *      Let S,C and T denote the gsqpm_sin, gsqpm_cos and gsqpm_tan respectively on
  *      [-PI/4, +PI/4]. Reduce the argument x to y1+y2 = x-k*pi/2
  *      in [-pi/4 , +pi/4], and let n = k mod 4.
  *      We have
  *
- *          n        vc3pm_sin(x)      vc3pm_cos(x)        vc3pm_tan(x)
+ *          n        gsqpm_sin(x)      gsqpm_cos(x)        gsqpm_tan(x)
  *     ----------------------------------------------------------
  *          0          S           C             T
  *          1          C          -S            -1/T
@@ -31,7 +31,7 @@
  *     ----------------------------------------------------------
  *
  * Special cases:
- *      Let trig be any of vc3pm_sin, vc3pm_cos, or vc3pm_tan.
+ *      Let trig be any of gsqpm_sin, gsqpm_cos, or gsqpm_tan.
  *      trig(+-INF)  is NaN, with signals;
  *      trig(NaN)    is that NaN;
  *
@@ -41,7 +41,7 @@
 
 #include "libm.h"
 
-double vc3pm_tan(double x)
+double gsqpm_tan(double x)
 {
 	double y[2];
 	uint32_t ix;
@@ -57,14 +57,14 @@ double vc3pm_tan(double x)
 			FORCE_EVAL(ix < 0x00100000 ? x/0x1p120f : x+0x1p120f);
 			return x;
 		}
-		return vc3pm_k__tan(x, 0.0, 0);
+		return gsqpm_k__tan(x, 0.0, 0);
 	}
 
-	/* vc3pm_tan(Inf or NaN) is NaN */
+	/* gsqpm_tan(Inf or NaN) is NaN */
 	if (ix >= 0x7ff00000)
 		return x - x;
 
 	/* argument reduction */
-	n = vc3pm_k__rem_pio2(x, y);
-	return vc3pm_k__tan(y[0], y[1], n&1);
+	n = gsqpm_k__rem_pio2(x, y);
+	return gsqpm_k__tan(y[0], y[1], n&1);
 }

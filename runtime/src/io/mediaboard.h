@@ -5,8 +5,8 @@
 // The board's sector-command channel (mbcom) is not modelled yet.
 #pragma once
 
-namespace vc3::io::mediaboard {
+namespace gsq::io::mediaboard {
 
 void init();
 
-}  // namespace vc3::io::mediaboard
+}  // namespace gsq::io::mediaboard

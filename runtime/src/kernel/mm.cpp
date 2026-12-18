@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "kernel.h"
-#include "vc3/memory.h"
+#include "gsq/memory.h"
 
-namespace vc3::kernel::mm {
+namespace gsq::kernel::mm {
 
 namespace {
 
@@ -302,4 +302,4 @@ KEXPORT(MmQueryStatistics) {
     return STATUS_SUCCESS;
 }
 
-}  // namespace vc3::kernel::mm
+}  // namespace gsq::kernel::mm

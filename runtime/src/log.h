@@ -6,7 +6,7 @@
 // since start). See privacy.h.
 #include <string>
 
-namespace vc3::log {
+namespace gsq::log {
 // Send stdout/stderr to <dir>/ghostsquad.log (each run added at its end, the oldest trimmed: one file) and set up
 // crash reports.
 void start(const std::string& dir);
@@ -25,4 +25,4 @@ void move_to(const std::string& dir);
 std::string folder();
 // Seconds since start, for log lines.
 double uptime();
-}  // namespace vc3::log
+}  // namespace gsq::log

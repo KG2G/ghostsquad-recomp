@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstdlib>
 
-namespace vc3::gpu::grade {
+namespace gsq::gpu::grade {
 namespace {
 
 float env(const char* name, float def) {
@@ -70,4 +70,4 @@ bool apply(dev::Device& d, dev::Tex src, dev::Tex dst, int w, int h) {
     return d.draw(dc);
 }
 
-}  // namespace vc3::gpu::grade
+}  // namespace gsq::gpu::grade

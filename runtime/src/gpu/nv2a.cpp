@@ -35,7 +35,7 @@
 #include "io/input.h"
 #include "platform.h"
 #include "pause.h"
-namespace vc3::gpu::pgraph::glb { uint64_t draw_count(); }
+namespace gsq::gpu::pgraph::glb { uint64_t draw_count(); }
 #include "gpu/timed_device.h"
 #include "pause_menu.h"
 #include "scheduler.h"
@@ -45,10 +45,10 @@ namespace vc3::gpu::pgraph::glb { uint64_t draw_count(); }
 #include "mmio.h"
 #include "profiler.h"
 #include <immintrin.h>
-#include "vc3/helpers.h"
-#include "vc3/memory.h"
+#include "gsq/helpers.h"
+#include "gsq/memory.h"
 
-namespace vc3::gpu {
+namespace gsq::gpu {
 
 // GSQUAD_FAST_UNTIL (testing): set when fast-forward should end early (GSQUAD_FAST_STOP_FRAME, hooks.cpp).
 std::atomic<bool> g_fast_stop{false};
@@ -1003,7 +1003,7 @@ void vblank_tick() {
     }
     static const bool by_flip = std::getenv("GSQUAD_SCRIPT_BY_FLIP") != nullptr;
     if (!by_flip) io::script_tick(g.frames);
-    vc3::per_vblank();
+    gsq::per_vblank();
     profiler::vblank(long(g.frames));
     maybe_screenshot();
     static const bool fps = std::getenv("GSQUAD_FPS") != nullptr;
@@ -1827,7 +1827,7 @@ bool init(SDL_Window* window) {
     // of its own (a WGL context needs a window to be current on); the GPU thread takes it over.
     {
         SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
-        SDL_Window* hidden = SDL_CreateWindow("vc3 renderer", 16, 16, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+        SDL_Window* hidden = SDL_CreateWindow("ghostsquad renderer", 16, 16, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
         SDL_GLContext gpu = hidden ? SDL_GL_CreateContext(hidden) : nullptr;
         SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 0);
         if (gpu) SDL_GL_MakeCurrent(hidden, nullptr);
@@ -2108,7 +2108,7 @@ void trace_picture_step(const pgraph::glb::DisplayFrame* f) {
         last_flip = f->flip;
         ++age[std::min<u64>(g.flips.load() - f->flip, 3)];
         static std::FILE* csv = [] {
-            std::FILE* c = std::fopen("vc3.pictures.csv", "w");
+            std::FILE* c = std::fopen("ghostsquad.pictures.csv", "w");
             if (c) std::fprintf(c, "frames,flips,start,seq,flip,w\n");
             return c;
         }();
@@ -2256,9 +2256,9 @@ std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, flo
               gap = std::max(2, int(s * 0.0067f + 0.5f));
     for (int p = 0; p < 2; ++p) {
         float ax, ay;
-        if (!(g_crosshair_on & (1 << p)) || !io::input::crosshair(p, ax, ay) || !vc3::player_in_game(p)) continue;
+        if (!(g_crosshair_on & (1 << p)) || !io::input::crosshair(p, ax, ay) || !gsq::player_in_game(p)) continue;
         // Style "Game cursor": the game's own in its menus and scenes; ours (its picture) only in gameplay where it has none.
-        if (game_style && (!vc3::gameplay_active() || pgraph::glb::game_cursor_shown(p))) continue;
+        if (game_style && (!gsq::gameplay_active() || pgraph::glb::game_cursor_shown(p))) continue;
         const int cx = int(gx0 + ax * gw / 640.0f), cy = int(y + ay * ph / 480.0f);
         // A custom image (GSQUAD_CROSSHAIR_IMAGE_P1/_P2), centred on the aim, fitted into the built-in
         // crosshair's size (5% of the window height at 100%).
@@ -3131,12 +3131,12 @@ bool present() {
     last_upload_ms = std::chrono::duration<double, std::milli>(t_pr - t_up).count();
     last_present_ms = std::chrono::duration<double, std::milli>(last_done - t_pr).count();
 #ifdef _WIN32
-    // GSQUAD_TRACE_FRAMES=1 (Windows, testing): every present to vc3.frames.csv beside the log -- when the game ticked,
+    // GSQUAD_TRACE_FRAMES=1 (Windows, testing): every present to ghostsquad.frames.csv beside the log -- when the game ticked,
     // the present's start and return, and the compositor's counters at that moment (where the display side is
     // otherwise invisible: AMD's Vulkan driver on Windows has no present-wait).
     if (static const bool tf = std::getenv("GSQUAD_TRACE_FRAMES") != nullptr; tf) {
         static std::FILE* f = [] {
-            std::FILE* o = std::fopen("vc3.frames.csv", "w");
+            std::FILE* o = std::fopen("ghostsquad.frames.csv", "w");
             if (o) std::fprintf(o, "vblank,new_picture,tick_ns,present_start_ns,present_end_ns,dwm_vblank_ns,dwm_refresh,"
                                    "dwm_composed,dwm_late,dwm_dropped,dwm_missed,dwm_displayed,locked\n");
             return o;
@@ -3194,4 +3194,4 @@ void shutdown() {
     g_glctx = nullptr;
 }
 
-}  // namespace vc3::gpu
+}  // namespace gsq::gpu

@@ -10,7 +10,7 @@
 
 #include "gpu/device.h"
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 
 struct PipeKey {
     u32 prog;
@@ -73,4 +73,4 @@ inline PipeKey canonical_pipe_key(const DrawCall& dc, bool depth) {
     return k;
 }
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev

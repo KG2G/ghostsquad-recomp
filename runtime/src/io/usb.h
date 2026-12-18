@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace vc3::io::usb {
+namespace gsq::io::usb {
 
 enum class Pid { Setup, Out, In };
 
@@ -52,4 +52,4 @@ private:
     uint8_t configuration_ = 0;
 };
 
-}  // namespace vc3::io::usb
+}  // namespace gsq::io::usb

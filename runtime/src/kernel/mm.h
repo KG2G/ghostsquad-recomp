@@ -2,7 +2,7 @@
 //
 // One allocator owns the 128 MiB of guest RAM (4 KiB pages). User virtual
 // addresses equal physical addresses; the kernel's contiguous view is the
-// 0x80000000 mirror (see vc3/memory.h), so MmGetPhysicalAddress just strips
+// 0x80000000 mirror (see gsq/memory.h), so MmGetPhysicalAddress just strips
 // the mirror bits.
 //
 // Fixed layout:
@@ -15,7 +15,7 @@
 #pragma once
 #include <cstdint>
 
-namespace vc3::kernel::mm {
+namespace gsq::kernel::mm {
 
 constexpr uint32_t kPage = 0x1000;
 constexpr uint32_t kPoolBase = 0x07C00000, kPoolEnd = 0x07E00000;
@@ -39,4 +39,4 @@ inline uint32_t to_phys(uint32_t va) {
     return va;
 }
 
-}  // namespace vc3::kernel::mm
+}  // namespace gsq::kernel::mm

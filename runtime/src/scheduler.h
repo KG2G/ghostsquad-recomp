@@ -21,7 +21,7 @@
 #include <atomic>
 #include <cstdint>
 
-namespace vc3::sched {
+namespace gsq::sched {
 
 void gil_acquire();
 // Called after every acquisition (lets the kernel park suspended threads). Set once at startup.
@@ -91,4 +91,4 @@ struct Unlocked {
     Unlocked& operator=(const Unlocked&) = delete;
 };
 
-}  // namespace vc3::sched
+}  // namespace gsq::sched

@@ -1,8 +1,8 @@
 // Game file import: the player's own dump -> the files the recompiled game runs from.
 //
-//   vcop3.zip       MAME set holding the security PIC data (317-0354-com.data; the loose
-//                   .data file works too)
-//   gdx-0003b.chd   the GD-ROM (MAME CHD)
+//   ghostsqu.zip    MAME set holding the security PIC (317-0398-com.pic; the loose
+//                   .pic file works too)
+//   gdx-0012a.chd   the GD-ROM (MAME CHD)
 //
 // Both are checked by SHA-1 (the PIC file, and the CHD's own data hash from its header),
 // the game file is read from the disc's high-density area (ISO 9660), decrypted (DES, key
@@ -13,7 +13,7 @@
 #include <mutex>
 #include <string>
 
-namespace vc3::install {
+namespace gsq::install {
 
 struct Files {
     std::string pic;  // zip (or .data file) with the PIC data
@@ -44,4 +44,4 @@ Progress& progress();
 void start(const Files& f);  // into location()
 bool run(const Files& f);
 
-}  // namespace vc3::install
+}  // namespace gsq::install

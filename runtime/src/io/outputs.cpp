@@ -24,7 +24,7 @@
 #include <thread>
 #include <vector>
 
-namespace vc3::io::outputs {
+namespace gsq::io::outputs {
 namespace {
 
 const char* const kNames[kCount] = {"P1_LmpStart", "P2_LmpStart", "P1_CtmRecoil", "P2_CtmRecoil", "P1_Ammo",
@@ -320,4 +320,4 @@ void jvs_general(const uint8_t* data, size_t n) {
     set(Lamp6, (b >> 6) & 1);
 }
 
-}  // namespace vc3::io::outputs
+}  // namespace gsq::io::outputs

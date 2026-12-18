@@ -31,7 +31,7 @@
 #include "settings.h"
 #include "theme.h"
 
-namespace vc3::launcher {
+namespace gsq::launcher {
 namespace {
 
 // Vulkan is offered only when the build includes it.
@@ -667,7 +667,7 @@ void crosshair_image_rows(SDL_Window* win, float label_w) {
         if (!cur.empty()) {
             shown = std::filesystem::path(cur).filename().string();
             int w = 0, h = 0;
-            shown += vc3::gpu::crosshair::probe(cur.c_str(), w, h) ? " (" + std::to_string(w) + "x" + std::to_string(h) + ")"
+            shown += gsq::gpu::crosshair::probe(cur.c_str(), w, h) ? " (" + std::to_string(w) + "x" + std::to_string(h) + ")"
                                                          : " (can't be read: the standard crosshair is used)";
         }
         ImGui::BeginDisabled(locked);
@@ -1561,7 +1561,7 @@ bool run() {
         const float footer = ImGui::GetFrameHeightWithSpacing() * 2 + ImGui::GetTextLineHeightWithSpacing() * 2;
         // LB / RB: the tab before / after (going round); Start: focus on PLAY.
         constexpr int kTabCount = 7;  // the settings pages, Controls, Netplay, Game files
-        // Netplay (tab 5) is hidden for now: Ghost Squad's netplay isn't set up yet (its lobby settings are VC3's).
+        // Netplay (tab 5) is hidden for now: Ghost Squad's netplay isn't set up yet.
         constexpr bool kNetplayTab = false;
         auto step_tab = [&](int d) {
             int t = (g_tab_cur + d + kTabCount) % kTabCount;
@@ -1957,4 +1957,4 @@ bool run() {
     return play;
 }
 
-}  // namespace vc3::launcher
+}  // namespace gsq::launcher

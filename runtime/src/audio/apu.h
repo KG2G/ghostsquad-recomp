@@ -8,11 +8,11 @@
 //
 // Not modelled: the GP/EP DSPs (effects, AC-3 encoding). Their DSP code is accepted
 // and ignored; the output is a stereo downmix of the VP mixbins, played through SDL
-// (and optionally written to a WAV file). The one effect VC3 uses, the I3DL2 room
+// (and optionally written to a WAV file). The one effect used, the I3DL2 room
 // reverb (mixbin 10), is replaced by a generic stereo reverb fed from that send.
 #pragma once
 
-namespace vc3::audio::apu {
+namespace gsq::audio::apu {
 
 // `play` opens an SDL audio device (otherwise audio is only produced for GSQUAD_WAV).
 void init(bool play);
@@ -31,4 +31,4 @@ void set_request_tag(uint32_t cmd);
 // The sound sequence being started and the game frame its request was posted at (GSQUAD_DUMP_VOICES).
 void set_sequence_tag(uint32_t cmd, int posted_frame);
 
-}  // namespace vc3::audio::apu
+}  // namespace gsq::audio::apu

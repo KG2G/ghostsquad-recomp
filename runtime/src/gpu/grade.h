@@ -5,7 +5,7 @@
 #pragma once
 #include "gpu/device.h"
 
-namespace vc3::gpu::grade {
+namespace gsq::gpu::grade {
 
 // Brightness (-1..1, 0: unchanged), contrast (1: unchanged), gamma (1: unchanged). Any thread; from the next frame.
 void set(float brightness, float contrast, float gamma);
@@ -14,4 +14,4 @@ bool enabled();  // anything other than unchanged
 // background) -- the caller copies instead.
 bool apply(dev::Device& d, dev::Tex src, dev::Tex dst, int w, int h);
 
-}  // namespace vc3::gpu::grade
+}  // namespace gsq::gpu::grade

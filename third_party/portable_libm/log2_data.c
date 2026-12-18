@@ -1,5 +1,5 @@
 /*
- * Data for vc3pm_log2.
+ * Data for gsqpm_log2.
  *
  * Copyright (c) 2018, Arm Limited.
  * SPDX-License-Identifier: MIT
@@ -9,7 +9,7 @@
 
 #define N (1 << LOG2_TABLE_BITS)
 
-const struct log2_data vc3pm_k__log2_data = {
+const struct log2_data gsqpm_k__log2_data = {
 // First coefficient: 0x1.71547652b82fe1777d0ffda0d24p0
 .invln2hi = 0x1.7154765200000p+0,
 .invln2lo = 0x1.705fc2eefa200p-33,
@@ -41,14 +41,14 @@ const struct log2_data vc3pm_k__log2_data = {
 /* Algorithm:
 
 	x = 2^k z
-	vc3pm_log2(x) = k + vc3pm_log2(c) + vc3pm_log2(z/c)
-	vc3pm_log2(z/c) = poly(z/c - 1)
+	gsqpm_log2(x) = k + gsqpm_log2(c) + gsqpm_log2(z/c)
+	gsqpm_log2(z/c) = poly(z/c - 1)
 
 where z is in [1.6p-1; 1.6p0] which is split into N subintervals and z falls
 into the ith one, then table entries are computed as
 
 	tab[i].invc = 1/c
-	tab[i].logc = (double)vc3pm_log2(c)
+	tab[i].logc = (double)gsqpm_log2(c)
 	tab2[i].chi = (double)c
 	tab2[i].clo = (double)(c - (double)c)
 
@@ -57,13 +57,13 @@ floating point invc candidates around 1/center and selecting one for which
 
 	1) the rounding error in 0x1.8p10 + logc is 0,
 	2) the rounding error in z - chi - clo is < 0x1p-64 and
-	3) the rounding error in (double)vc3pm_log2(c) is minimized (< 0x1p-68).
+	3) the rounding error in (double)gsqpm_log2(c) is minimized (< 0x1p-68).
 
 Note: 1) ensures that k + logc can be computed without rounding error, 2)
 ensures that z/c - 1 can be computed as (z - chi - clo)*invc with close to a
 single rounding error when there is no fast fma for z*invc - 1, 3) ensures
 that logc + poly(z/c - 1) has small error, however near x == 1 when
-|vc3pm_log2(x)| < 0x1p-4, this is not enough so that is special cased.  */
+|gsqpm_log2(x)| < 0x1p-4, this is not enough so that is special cased.  */
 .tab = {
 {0x1.724286bb1acf8p+0, -0x1.1095feecdb000p-1},
 {0x1.6e1f766d2cca1p+0, -0x1.08494bd76d000p-1},

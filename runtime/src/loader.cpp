@@ -6,10 +6,10 @@
 
 #include "kernel/kernel.h"
 #include "kernel/mm.h"
-#include "vc3/memory.h"
-#include "vc3/recomp.h"
+#include "gsq/memory.h"
+#include "gsq/recomp.h"
 
-namespace vc3 {
+namespace gsq {
 
 bool load_xbe(const Xbe& xbe, std::string& err) {
     const auto& raw = xbe.raw();
@@ -52,4 +52,4 @@ bool load_xbe(const Xbe& xbe, std::string& err) {
     return true;
 }
 
-}  // namespace vc3
+}  // namespace gsq

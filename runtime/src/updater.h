@@ -1,5 +1,5 @@
 // Updates: looks for a newer release on GitHub (the public releases API, no personal data: a
-// generic "vcop3-recomp/<version>" user agent), shows its changelog, and on request downloads the
+// generic "ghostsquad-recomp/<version>" user agent), shows its changelog, and on request downloads the
 // new program file (the AppImage / the .exe), checks its SHA-256 against the one GitHub publishes,
 // puts it in place of the running program and restarts it. The installed game files, settings,
 // saves and shader caches are left as they are: nothing is reinstalled or rebuilt.
@@ -7,7 +7,7 @@
 #pragma once
 #include <string>
 
-namespace vc3::updater {
+namespace gsq::updater {
 
 enum class State { kIdle, kChecking, kUpToDate, kAvailable, kFailed, kDownloading, kInstalled, kInstallFailed };
 
@@ -29,4 +29,4 @@ std::string releases_page();
 // At startup: removes what an earlier update left behind (Windows: the replaced .exe).
 void cleanup();
 
-}  // namespace vc3::updater
+}  // namespace gsq::updater

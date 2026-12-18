@@ -19,7 +19,7 @@
 #include "scheduler.h"
 #include "det.h"
 
-namespace vc3::kernel::ke {
+namespace gsq::kernel::ke {
 
 namespace {
 
@@ -415,4 +415,4 @@ KEXPORT(KeBugCheck) {
     std::abort();
 }
 
-}  // namespace vc3::kernel::ke
+}  // namespace gsq::kernel::ke

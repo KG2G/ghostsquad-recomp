@@ -230,12 +230,12 @@ do {                                              \
   (d) = asfloat(w);                               \
 } while (0)
 
-hidden int    vc3pm_k__rem_pio2_large(double*,double*,int,int,int);
+hidden int    gsqpm_k__rem_pio2_large(double*,double*,int,int,int);
 
-hidden int    vc3pm_k__rem_pio2(double,double*);
-hidden double vc3pm_k__sin(double,double,int);
-hidden double vc3pm_k__cos(double,double);
-hidden double vc3pm_k__tan(double,double,int);
+hidden int    gsqpm_k__rem_pio2(double,double*);
+hidden double gsqpm_k__sin(double,double,int);
+hidden double gsqpm_k__cos(double,double);
+hidden double gsqpm_k__tan(double,double,int);
 
 
 
@@ -243,12 +243,12 @@ hidden double vc3pm_k__tan(double,double,int);
 extern int __signgam;
 
 /* error handling functions */
-hidden double vc3pm_k__math_xflow(uint32_t, double);
-hidden double vc3pm_k__math_uflow(uint32_t);
-hidden double vc3pm_k__math_oflow(uint32_t);
-hidden double vc3pm_k__math_divzero(uint32_t);
-hidden double vc3pm_k__math_invalid(double);
-double vc3pm_atan(double);
+hidden double gsqpm_k__math_xflow(uint32_t, double);
+hidden double gsqpm_k__math_uflow(uint32_t);
+hidden double gsqpm_k__math_oflow(uint32_t);
+hidden double gsqpm_k__math_divzero(uint32_t);
+hidden double gsqpm_k__math_invalid(double);
+double gsqpm_atan(double);
 #if LDBL_MANT_DIG != DBL_MANT_DIG
 #endif
 

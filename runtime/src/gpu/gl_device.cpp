@@ -61,7 +61,7 @@ void copy_from_mapped(void* dst, const void* src, size_t n) {
 }
 }  // namespace
 
-namespace vc3::gpu::dev::gl {
+namespace gsq::gpu::dev::gl {
 namespace {
 struct BgraCheck { bool up = false, read = false; };
 const BgraCheck& bgra_check() {
@@ -142,9 +142,9 @@ void get_tex_image_bgra(unsigned tex, int bytes, void* dst) {
     glGetTextureImage(tex, 0, sw ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, bytes, dst);
     if (sw && dst) swap_rb(dst, size_t(bytes));
 }
-}  // namespace vc3::gpu::dev::gl
+}  // namespace gsq::gpu::dev::gl
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 
 namespace {
 
@@ -1386,10 +1386,10 @@ private:
 }  // namespace
 
 // ================================================================ shader source store
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev
 // Shader seed: the shader cache of a build machine, embedded by release builds
 // (tools/make_shader_seed.py writes generated/shader_seed.cpp, which registers it here).
-namespace vc3::shader_seed {
+namespace gsq::shader_seed {
 namespace {
 const unsigned char* g_data = nullptr;
 std::size_t g_size = 0;
@@ -1400,8 +1400,8 @@ void set(const unsigned char* data, std::size_t size, const char* id) {
     g_size = size;
     g_id = id;
 }
-}  // namespace vc3::shader_seed
-namespace vc3::gpu::dev {
+}  // namespace gsq::shader_seed
+namespace gsq::gpu::dev {
 namespace shader_store {
 std::atomic<int> warm_done{0}, warm_total{0};
 std::atomic<u64> compile_ns{0}, compile_n{0};
@@ -1473,7 +1473,7 @@ void housekeeping() {
         }
     }
     const auto cutoff = fs::file_time_type::clock::now() - std::chrono::hours(24 * 30);
-    const std::string seed_marker = std::string("seeded-") + vc3::shader_seed::g_id;
+    const std::string seed_marker = std::string("seeded-") + gsq::shader_seed::g_id;
     for (const auto& e : fs::directory_iterator("work/shadercache/v4", ec)) {
         const std::string n = e.path().filename().string();
         std::error_code ec2;
@@ -1508,8 +1508,8 @@ void housekeeping() {
 // pipeline recipes then build at startup with the rest, so a fresh install doesn't meet
 // them for the first time mid-game.
 void apply_seed() {
-    namespace sd = vc3::shader_seed;
-    if (!sd::g_data || sd::g_size < 12 || std::memcmp(sd::g_data, "VC3SEED1", 8) != 0) return;
+    namespace sd = gsq::shader_seed;
+    if (!sd::g_data || sd::g_size < 12 || std::memcmp(sd::g_data, "GSQSEED1", 8) != 0) return;
     const std::string marker = std::string("work/shadercache/v4/seeded-") + sd::g_id;
     std::error_code ec;
     if (std::filesystem::exists(marker, ec)) return;
@@ -1697,4 +1697,4 @@ float anisotropy_setting() {
 
 Device* create_gl_device() { return new GlDevice(); }
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev

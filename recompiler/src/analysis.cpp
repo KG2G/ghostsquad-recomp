@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <deque>
 
-namespace vc3 {
+namespace gsq {
 
 Analyzer::Analyzer(const Xbe& xbe, AnalysisOptions opts) : xbe_(xbe), opts_(std::move(opts)) {
     ZydisDecoderInit(&decoder_, ZYDIS_MACHINE_MODE_LEGACY_32, ZYDIS_STACK_WIDTH_32);
@@ -287,4 +287,4 @@ void Analyzer::run() {
     }
 }
 
-}  // namespace vc3
+}  // namespace gsq

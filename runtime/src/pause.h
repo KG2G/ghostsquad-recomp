@@ -3,7 +3,7 @@
 // window keeps showing the last picture with the menu over it (pause_menu.h).
 #pragma once
 
-namespace vc3::pause {
+namespace gsq::pause {
 
 bool active();
 bool menu_open();  // the pause menu is up (not just a hold: the menu shows and takes input only then)
@@ -13,4 +13,4 @@ void set(bool paused);  // the pause menu
 void hold(bool on);
 unsigned resumes();  // times the game was resumed (frame timing skips the paused gap)
 
-}  // namespace vc3::pause
+}  // namespace gsq::pause

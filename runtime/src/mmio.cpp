@@ -18,9 +18,9 @@
 #include <set>
 #include <vector>
 
-#include "vc3/helpers.h"
+#include "gsq/helpers.h"
 
-namespace vc3::mmio {
+namespace gsq::mmio {
 
 namespace {
 
@@ -126,7 +126,7 @@ void set_flags_from(HostCtx& uc, uint64_t a, uint64_t b, uint64_t r, unsigned bi
 #ifdef _WIN32
     // No symbols in release builds: the offset into the executable (matched with a map).
     char fn_buf[48];
-    std::snprintf(fn_buf, sizeof fn_buf, "vc3.exe+0x%llx",
+    std::snprintf(fn_buf, sizeof fn_buf, "ghostsquad.exe+0x%llx",
                   (unsigned long long)(rip - reinterpret_cast<uint64_t>(GetModuleHandleA(nullptr))));
     const char* fn = fn_buf;
 #else
@@ -150,7 +150,7 @@ void emulate(HostCtx& uc, uint32_t guest) {
     const Range* r = find(guest);
     if (!r) fatal("access to unmapped guest memory", guest, uc);
     // GSQUAD_TRACE_MMIO_HOT=1 (testing): every 2^20 accesses, the guest address and host code of the current
-    // one (a guest polling a device register in a loop shows up here; addr2line -f -e vc3 OFFSET).
+    // one (a guest polling a device register in a loop shows up here; addr2line -f -e ghostsquad OFFSET).
 #ifndef _WIN32
     if (static const bool hot = std::getenv("GSQUAD_TRACE_MMIO_HOT") != nullptr; hot) {
         static std::atomic<uint64_t> n{0};
@@ -321,9 +321,9 @@ void install() {
 #endif
 }
 
-}  // namespace vc3::mmio
+}  // namespace gsq::mmio
 
-namespace vc3 {
+namespace gsq {
 
 u32 port_in(Cpu&, u32 port, unsigned size) {
     if (const auto* r = mmio::find_port(port)) return r->rd(r->ctx, port, size);
@@ -336,11 +336,11 @@ void port_out(Cpu&, u32 port, u32 value, unsigned size) {
     mmio::unknown_port("write", port, value);
 }
 
-}  // namespace vc3
+}  // namespace gsq
 
-// (vc3/helpers.h) A block copy outside guest RAM: what the guest had, for the crash report that follows
+// (gsq/helpers.h) A block copy outside guest RAM: what the guest had, for the crash report that follows
 // (the copy runs in the C library, where the fault handler only sees "rep movsb in ?").
-namespace vc3 {
+namespace gsq {
 void bad_block_copy(Cpu& c, u32 n) {
     static std::atomic<int> times{0};
     if (times++ >= 3) return;
@@ -355,4 +355,4 @@ void bad_block_copy(Cpu& c, u32 n) {
     std::fprintf(stderr, "\n");
     std::fflush(stderr);
 }
-}  // namespace vc3
+}  // namespace gsq

@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <string>
 
-namespace vc3::io {
+namespace gsq::io {
 
 struct GunState {
     uint16_t x = 0x8000, y = 0x8000;  // analog position, 0..0xFFFF across the screen
@@ -89,4 +89,4 @@ void set_test_service(bool test, bool service);
 bool test_pressed_within(double seconds);
 bool scripted();  // an input script is running: live input stays off
 
-}  // namespace vc3::io
+}  // namespace gsq::io

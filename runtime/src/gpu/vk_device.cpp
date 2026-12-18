@@ -38,7 +38,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace vc3::gpu::dev {
+namespace gsq::gpu::dev {
 
 namespace vk {
 namespace {
@@ -135,7 +135,7 @@ bool init(SDL_Window* window) {
         ici.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
     }
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-    app.pApplicationName = "vc3-recomp";
+    app.pApplicationName = "ghostsquad-recomp";
     app.apiVersion = VK_API_VERSION_1_3;
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = uint32_t(want.size());
@@ -1883,4 +1883,4 @@ Device* create_vulkan_device() {
     return g_vk;
 }
 
-}  // namespace vc3::gpu::dev
+}  // namespace gsq::gpu::dev

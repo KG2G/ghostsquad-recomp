@@ -9,7 +9,7 @@
 #pragma once
 #include <cstdint>
 
-namespace vc3::mmio {
+namespace gsq::mmio {
 
 using ReadFn = uint32_t (*)(void* ctx, uint32_t addr, unsigned size);
 using WriteFn = void (*)(void* ctx, uint32_t addr, uint32_t value, unsigned size);
@@ -20,4 +20,4 @@ void install();
 // x86 I/O port space (in/out). Unregistered ports read as all-ones and are logged once.
 void register_ports(uint32_t base, uint32_t count, const char* name, ReadFn rd, WriteFn wr, void* ctx = nullptr);
 
-}  // namespace vc3::mmio
+}  // namespace gsq::mmio

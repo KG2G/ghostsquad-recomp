@@ -1,7 +1,7 @@
-add_executable(vc3recomp
+add_executable(gsqrecomp
   src/main.cpp
   src/analysis.cpp
   src/emitter.cpp
   src/lifter.cpp)
-target_link_libraries(vc3recomp PRIVATE vc3_common Zydis)
-target_compile_options(vc3recomp PRIVATE -Wall -Wextra)
+target_link_libraries(gsqrecomp PRIVATE gsq_common Zydis)
+target_compile_options(gsqrecomp PRIVATE -Wall -Wextra)

@@ -3,12 +3,12 @@
 ## Command line
 
 ```
-vc3 [options]
+ghostsquad [options]
 ```
 
 | Option | Effect |
 |---|---|
-| `--install <vcop3.zip> <gdx-0003b.chd>` | Install the game from your own files and exit (no window). The first file can also be the loose `317-0354-com.data`. Both are checked by SHA-1. |
+| `--install <ghostsqu.zip> <gdx-0012a.chd>` | Install the game from your own files and exit (no window). The first file can also be the loose `317-0398-com.pic`. Both are checked by SHA-1. |
 | `--launcher` | Always open the launcher, even if it was set to be skipped. |
 | `--no-launcher` | Start the game straight away (the launcher still opens if the game isn't installed). |
 | `--no-settings` | Ignore `settings.ini` and use the defaults (environment variables still apply). |
@@ -22,7 +22,7 @@ Every launcher setting can also be given as an environment variable. One that is
 `settings.ini`, and the launcher shows it locked. Example:
 
 ```sh
-GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./vc3
+GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./ghostsquad
 ```
 
 | Variable | Setting | Values |
@@ -30,16 +30,16 @@ GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./vc3
 | `GSQUAD_RENDERER` | Renderer | `opengl`, `vulkan` |
 | `GSQUAD_RES_SCALE` | Resolution | `auto` (match display), `1`, `2`, `3`, `4`, `6`, `8` (times 640x480) |
 | `GSQUAD_WIDESCREEN` | Aspect ratio | `auto` (match display), `0` (4:3), `16:9`, `16:10`, `21:9` |
+| `GSQUAD_MOVIE_WIDE` | Videos in widescreen (attract mode video) | `black` (4:3), `bars` (zoomed, black bars at top and bottom; default), `zoom` (fill the screen) |
 | `GSQUAD_WIDE_HUD` | HUD in widescreen | `1` at the screen edges, `0` in place |
-| `GSQUAD_HAZE` | Haze / blur effect (section 2 of the normal and hard missions; on = arcade accurate) | `0` off (default), `1` on |
 | `GSQUAD_ANISOTROPIC` | Anisotropic filtering | `1` (off), `2`, `4`, `8`, `16` |
 | `GSQUAD_SMAA` | Anti-aliasing (SMAA) | `off`, `low`, `medium`, `high`, `ultra` |
 | `GSQUAD_SHADER_CACHE` | Shader cache | `1` on (default): shaders are kept in `work/shadercache` (about 50 MB; it doesn't grow: older cache versions, a graphics driver's copy unused for 30 days and duplicate entries are removed at startup) and built at startup; `0` off: nothing is kept or precompiled, every shader builds when first needed -- **the game stutters** whenever something new appears, every run. Off also sets `MESA_SHADER_CACHE_DISABLE=true` and `__GL_SHADER_DISK_CACHE=0` (unless already set) so Mesa and NVIDIA drivers keep no cache either; the AMD Windows driver's cache can only be limited or cleared in AMD Software |
 | `GSQUAD_FULLSCREEN` | Display mode | `1` fullscreen (default), `0` windowed |
 | `GSQUAD_WINDOW_SIZE` | Window size (windowed) | e.g. `1280x720` (default), `640x480`, `1920x1080` -- scaled down if larger than the screen; `auto`: the aspect ratio, most of the screen |
 | `GSQUAD_CROSSHAIR_IMAGE_P1`, `GSQUAD_CROSSHAIR_IMAGE_P2` | Crosshair image P1 / P2 | path of an image file (PNG, BMP, TGA, JPG, GIF); used with the Custom style (empty: the built-in crosshair). Larger than the crosshair size, it is scaled down to fit; transparent parts stay see-through |
-| `GSQUAD_CROSSHAIR` | Crosshair | `on` (both players), `p1`, `p2` (that player only), `off` |
-| `GSQUAD_CROSSHAIR_STYLE` | Crosshair style | `standard` (default), `game` (the game's own cursor rings from its menus; P1 cyan, P2 red), `custom` (the images below; unset with images set = `custom`) |
+| `GSQUAD_CROSSHAIR` | Crosshair | `on` (both players), `p1`, `p2` (that player only), `off` (the game's own cursor in its menus only), `none` (no cursor at all) |
+| `GSQUAD_CROSSHAIR_STYLE` | Crosshair style | `standard` (default), `game` (the game's own cursor in its menus and scenes, and its picture in gameplay), `custom` (the images above; unset with images set = `custom`) |
 | `GSQUAD_CROSSHAIR_SIZE` | Crosshair size | `0.5` - `3` (1 = 5% of the screen height) |
 | `GSQUAD_CROSSHAIR_COLOR_P1`, `GSQUAD_CROSSHAIR_COLOR_P2` | P1 / P2 crosshair color (Standard style) | a hex colour `rrggbb`, e.g. `ff2828` (red, P1 default), `288cff` (blue, P2 default) |
 | `GSQUAD_SINDEN_BORDER` | Sinden lightgun border | `0` off, or its thickness in percent of the screen height (`1` - `7`) |
@@ -58,33 +58,33 @@ GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./vc3
 | `GSQUAD_DAMAGE_MS` | Damage pulse length: how long `P1/P2_Damaged` stays on when hit (Controls tab) | milliseconds, `250` default |
 | `GSQUAD_CHECK_UPDATES` | Check for updates | `1`, `0` |
 | `GSQUAD_FREEPLAY` | Free play | `1`, `0` |
-| `GSQUAD_DIFFICULTY` | Difficulty (test menu GAME ASSIGNMENTS) | `menu` (the test menu selection), `0` very easy ... `2` normal ... `4` very hard |
-| `GSQUAD_LIFE` | Lives | `menu`, `1`-`9` (factory `3`) |
-| `GSQUAD_COLLISION` | Collision | `menu`, `1`-`5` (factory `3`) |
-| `GSQUAD_GUN_LOOSENESS` | Gun looseness | `menu`, `0`-`9` (factory `5`) |
+| `GSQUAD_DIFFICULTY` | Enemies (test menu GAME ASSIGNMENTS > DIFFICULTY) | `menu` (the test menu selection), `0` easy, `1` normal (factory), `2` hard |
+| `GSQUAD_LIFE` | Life | `menu`, `1`-`9` (factory `4`) |
 | `GSQUAD_ADVERTISE_SOUND` | Attract mode sound | `menu`, `1` on, `0` off |
 | `GSQUAD_CALIBRATION` | Aim calibration screen at game start | `0` no (launcher default), `1` yes, `menu` |
-| `GSQUAD_REGION` | Region (Japan: Japanese subtitles and screens; export: English; same voices) | `1` export (default), `0` Japan, `menu` |
+| `GSQUAD_REGION` | Language of the screens and subtitles | `menu` (default), `1` English, `0` Japanese |
+| `GSQUAD_IC_CARDS` | IC cards (the card readers; a card keeps a player's name, rank and progress) | `0` off (default), `1` on |
+| `GSQUAD_CARD_P1`, `GSQUAD_CARD_P2` | Each player's card | empty (none), `new` (a new card at the next start), or a card's file name in `work/cards` |
 | `GSQUAD_CHEAT_AMMO` | Infinite ammo | `1`, `0` |
-| `GSQUAD_CHEAT_LIVES` | Infinite lives | `1`, `0` |
-| `GSQUAD_CHEAT_SLOWMO` | Infinite E.S. slow motion | `1`, `0` |
-| `GSQUAD_CHEAT_FINAL` | Start at the final stage | `1`, `0` |
+| `GSQUAD_CHEAT_LIVES` | Infinite life | `1`, `0` |
+| `GSQUAD_CHEAT_LEVELS` | All mission levels (a card keeps what its player really reached) | `1`, `0` |
+| `GSQUAD_CHEAT_WEAPONS` | All weapons (all 25 in the weapon choice) | `1`, `0` |
+| `GSQUAD_CHEAT_COSTUMES` | All costumes | `1`, `0` |
 | `GSQUAD_CHEAT_TURBO` | Turbo fire | `0`, `1` (holding the trigger keeps firing the single-shot guns), `2` (each player's Turbo button does that; the trigger fires once per pull) |
 | `GSQUAD_CHEAT_FAST_FORWARD` | Fast-forward | `0` off, `2`, `4`, `8` (times as fast while its key is held: set next to it in the launcher, `fast_forward` in `settings.ini`, default `key:Tab`) |
-| `GSQUAD_CHEAT_WEAPON` | Weapon | `0` none, `3` G36C, `4` MP7, `5` M4, `6` M629, `10` SAM-92A, `11` LMG249, `99` all weapons |
 
 Controls are set in the launcher's Controls tab (stored in `settings.ini`).
 
 ### Recoil / lamp outputs (MAMEHooker, QMamehook, ...)
 
-With `GSQUAD_OUTPUTS=1` the game sends its outputs the way MAME does, under the game name `vcop3`,
+With `GSQUAD_OUTPUTS=1` the game sends its outputs the way MAME does, under the game name `ghostsqu`,
 so recoil guns, rumble and lamp tools can react:
 
 - Windows: MAME's window-message protocol (the hidden `MAMEOutput` window) -- MAMEHooker and
   similar tools pick it up on their own.
 - All systems: MAME's network outputs on TCP port 8000, on this PC only (127.0.0.1 / ::1) --
   for QMamehook and other tools that read MAME's `output network`. Each line ends in `\r`:
-  `mame_start = vcop3`, then `name = value`, `pause = 1` / `pause = 0`, and `mame_stop = 1` at exit.
+  `mame_start = ghostsqu`, then `name = value`, `pause = 1` / `pause = 0`, and `mame_stop = 1` at exit.
 
 | Output | Value |
 |---|---|
@@ -104,17 +104,18 @@ so recoil guns, rumble and lamp tools can react:
 | `GSQUAD_VK_DEVICE` | Vulkan: index of the graphics card to use (`0`, `1`, ...), when there are several. |
 | `GSQUAD_VK_VALIDATION` | Vulkan: `1` enables the validation layer (needs it installed; for reporting renderer bugs). |
 | `GSQUAD_WIDE_AIM` | `0` aims only in the 4:3 middle of a widescreen picture, as on the arcade (by default the whole picture, side areas included). |
-| `GSQUAD_TRACE_HITCH` | `1` writes every slow frame, with its cause, to `vc3.log` (for reporting stutter). |
+| `GSQUAD_TRACE_HITCH` | `1` writes every slow frame, with its cause, to `ghostsquad.log` (for reporting stutter). |
 | `GSQUAD_GL_STATE_CACHE` | OpenGL: `0` sends every piece of drawing state again for each draw instead of only what changed (for a driver that misbehaves; slower). |
 | `GSQUAD_GL_SAMPLERS` | OpenGL: `0` writes texture filtering into each texture for every draw instead of using sampler objects (the older way; slower on some drivers). |
 
 ## Files
 
-- `settings.ini`: in the per-user data folder (Linux: `~/.local/share/vcop3-recomp/vcop3-recomp/`).
-- `vc3.log`: the log, one file with the last few runs (the newest at the end), in the data folder (the launcher's
+- `settings.ini`: in the per-user data folder (Linux: `~/.local/share/ghostsquad-recomp/ghostsquad-recomp/`, Windows: `%APPDATA%\ghostsquad-recomp\ghostsquad-recomp\`).
+- `ghostsquad.log`: the log, one file with the last few runs (the newest at the end), in the data folder (the launcher's
   **Open log folder** button opens it). Attach it to bug reports: it lists the version, OS, CPU,
   graphics card and driver, display mode, settings, what the game was doing, slow frames and
   crashes. It holds no personal information: no user or computer names, no folder paths (the
   home folder shows as `~`, picked files by name only) and no clock times (lines give seconds
   since start).
-- The installed game: `work/` in the data folder, or in the folder chosen in the launcher.
+- The installed game: `work/` in the data folder, or in the folder chosen in the launcher. IC cards are in
+  `work/cards`, the test menu settings and saves in `work/hdd`.

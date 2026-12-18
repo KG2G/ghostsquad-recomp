@@ -13,7 +13,7 @@
 #include "netplay.h"
 #include "scheduler.h"
 
-namespace vc3::pause {
+namespace gsq::pause {
 
 namespace {
 std::atomic<bool> g_active{false};
@@ -79,4 +79,4 @@ void hold(bool on) {
     if (!on) sched::anti_starvation(true);
 }
 
-}  // namespace vc3::pause
+}  // namespace gsq::pause

@@ -13,7 +13,7 @@
 #include <functional>
 #include <string>
 
-namespace vc3::gpu::pgraph {
+namespace gsq::gpu::pgraph {
 
 struct Host {
     const uint32_t* kelvin;                    // method state, index = method / 4
@@ -28,4 +28,4 @@ void method(uint32_t m, uint32_t data);  // called after kelvin[m/4] = data
 bool vertex_data(uint32_t m, const uint32_t* p, uint32_t n);  // false: not one of those (use method())
 std::string profile_report();            // time spent since the last call (GSQUAD_FPS)
 
-}  // namespace vc3::gpu::pgraph
+}  // namespace gsq::gpu::pgraph

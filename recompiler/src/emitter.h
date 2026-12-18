@@ -4,7 +4,7 @@
 #include "analysis.h"
 #include "lifter.h"
 
-namespace vc3 {
+namespace gsq {
 
 struct EmitOptions {
     std::filesystem::path out_dir;
@@ -15,4 +15,4 @@ struct EmitOptions {
 // the address -> host function table (func_table.cpp) and functions.txt.
 LiftStats emit(const Xbe& xbe, const Analyzer& an, const EmitOptions& opts);
 
-}  // namespace vc3
+}  // namespace gsq

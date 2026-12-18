@@ -6,8 +6,8 @@
 // Protocol details follow MAME's chihiro driver (src/mame/sega/chihiro.cpp).
 #pragma once
 
-namespace vc3::io::baseboard {
+namespace gsq::io::baseboard {
 
 void init();  // loads EEPROM dumps, attaches both functions to USB0
 
-}  // namespace vc3::io::baseboard
+}  // namespace gsq::io::baseboard

@@ -21,10 +21,10 @@
 #include <set>
 #include <vector>
 
-#include "vc3/helpers.h"
-#include "vc3/memory.h"
+#include "gsq/helpers.h"
+#include "gsq/memory.h"
 
-namespace vc3::gpu::pgraph {
+namespace gsq::gpu::pgraph {
 
 namespace detail {
 
@@ -2034,4 +2034,4 @@ void method(u32 m, u32 data) {
     }
 }
 
-}  // namespace vc3::gpu::pgraph
+}  // namespace gsq::gpu::pgraph

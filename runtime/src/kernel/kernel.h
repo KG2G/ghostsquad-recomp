@@ -12,9 +12,9 @@
 #include <cstdint>
 #include <string>
 
-#include "vc3/helpers.h"
+#include "gsq/helpers.h"
 
-namespace vc3::kernel {
+namespace gsq::kernel {
 
 enum Conv : int { kStdcall = 0, kFastcall = 1, kCdecl = 2 };
 
@@ -38,9 +38,9 @@ struct Registrar {
 };
 
 #define KEXPORT(name)                                                     \
-    static ::vc3::u32 k_##name(::vc3::Cpu& c, const ::vc3::kernel::Args& a); \
-    static ::vc3::kernel::Registrar reg_##name(#name, k_##name);          \
-    static ::vc3::u32 k_##name([[maybe_unused]] ::vc3::Cpu& c, [[maybe_unused]] const ::vc3::kernel::Args& a)
+    static ::gsq::u32 k_##name(::gsq::Cpu& c, const ::gsq::kernel::Args& a); \
+    static ::gsq::kernel::Registrar reg_##name(#name, k_##name);          \
+    static ::gsq::u32 k_##name([[maybe_unused]] ::gsq::Cpu& c, [[maybe_unused]] const ::gsq::kernel::Args& a)
 
 void init();
 uint32_t data_export_addr(uint32_t ordinal);  // 0 if `ordinal` is a function
@@ -87,4 +87,4 @@ s64 system_time_100ns();                          // FILETIME (since 1601)
 
 bool trace_enabled();
 
-}  // namespace vc3::kernel
+}  // namespace gsq::kernel

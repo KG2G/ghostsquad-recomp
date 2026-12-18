@@ -10,9 +10,9 @@
 #include <cstdint>
 #include <string>
 
-namespace vc3::io { struct PadFrame; }
+namespace gsq::io { struct PadFrame; }
 
-namespace vc3::netplay {
+namespace gsq::netplay {
 
 constexpr uint16_t kDefaultPort = 27031;
 
@@ -107,4 +107,4 @@ void clear_game_env();
 // This PC's local network address (for the host to tell the other player).
 std::string local_addresses();
 
-}  // namespace vc3::netplay
+}  // namespace gsq::netplay

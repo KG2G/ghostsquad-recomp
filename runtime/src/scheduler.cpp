@@ -18,10 +18,10 @@
 #include <thread>
 #include <vector>
 
-#include "vc3/recomp.h"
+#include "gsq/recomp.h"
 #include "det.h"
 
-namespace vc3 {
+namespace gsq {
 
 std::atomic<bool> g_yield_request{false};
 
@@ -590,4 +590,4 @@ void yield_point(Cpu& c) {
     }
 }
 
-}  // namespace vc3
+}  // namespace gsq
