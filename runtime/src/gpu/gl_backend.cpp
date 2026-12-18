@@ -2825,7 +2825,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // bottom cropped; texts drawn over it stay where the game put them).
     static const bool movie_zoom = std::getenv("VC3_MOVIE_WIDE") && !std::strcmp(std::getenv("VC3_MOVIE_WIDE"), "zoom");
     const bool movie = g_cur_wide < 1.0f && d.full_screen_2d && d.surf.width == 640 && d.surf.height == 480 && d.tex_used &&
-                       ((d.tex[0].w == 640 && d.tex[0].h == 480 && !rendered_texture(d.tex[0])) ||
+                       ((d.tex[0].w == 640 && d.tex[0].h == 480 && (g_draw_tex0_hash != 0 || !rendered_texture(d.tex[0]))) ||
                         (d.tex[0].w == 512 && d.tex[0].h == 512 && d.tex[0].linear));
     const float movie_y = movie && movie_zoom ? 1.0f / g_cur_wide : 1.0f;
     // Ghost Squad's mission select in widescreen: black side bars (cleared after the world map behind the panels, the
