@@ -27,8 +27,8 @@ recompiled from.
   cursor, or your own image).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
   weapons and costumes from game to game, and cards carry over to new versions.
-- **DualSense adaptive triggers** tuned for each of the game's 25 weapons, rumble, and recoil / lamp outputs for
-  MAMEHooker, QMamehook and similar tools.
+- **Recoil / lamp outputs** for MAMEHooker, QMamehook and similar tools (as MAME sends them), for recoil guns,
+  rumble and lamps; also gamepad rumble and DualSense adaptive triggers tuned for each of the game's 25 weapons.
 - **Cheats**: infinite ammo (firing modes included) and life, all mission levels, all weapons, all costumes, turbo
   fire, fast-forward.
 - **The cabinet**: free play, coins, the full test menu (settings kept like the cabinet's battery-backed memory),
