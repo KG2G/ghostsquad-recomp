@@ -1492,6 +1492,17 @@ constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
 // screen's metal background, the instruction screens' metal frame bands.
 constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
+u64 g_card_epoch = ~0ull;      // the frame the card entry screen's background was last drawn in
+u64 g_card_bar_epoch = ~0ull;  // ... and its ENTRY bar
+// The card entry screen's green ENTRY bar along its left edge (the bar and its scrolling letters) moves out to the
+// screen's edge; the blue panel beside it continues across the bar's old place (in draw()).
+bool card_entry_bar(const DrawState& d) {
+    if (g_card_epoch != g_epoch) return false;
+    const bool bar = (g_draw_tex0_hash == 0x15b624f44e88852cull && d.bx0 <= 1.0f && d.bx1 <= 64.0f && d.by1 - d.by0 > 400.0f) ||
+                     (g_draw_tex0_hash == 0x0940c0f05511a622ull && d.bx0 >= 0.0f && d.bx1 <= 64.0f && d.by1 - d.by0 > 200.0f);
+    if (bar) g_hud_sides.assign(g_draw_vertices, -1.0f), g_card_bar_epoch = g_epoch;
+    return bar;
+}
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
 u64 g_gs_life_epoch = ~0ull;
@@ -1529,6 +1540,7 @@ bool g_gs_rules = true;  // (Ghost Squad: gs_hud instead of VC3's rules below)
 bool hud_enabled(const DrawState& d) {
     if (g_gs_rules) {
         if (!d.flat2d || g_draw_vertices == 0) return false;
+        if (card_entry_bar(d)) return true;
         return g_wide_hud && !d.full_screen_2d && gs_hud(d);
     }
     // VC3_TRACE_HUD_TEX=1 (testing): each texture drawn flat in 2D during gameplay, with where (up to 12
@@ -2876,12 +2888,16 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             }
         }
     }
-    // The mission select's red band continues into the side bars: the picture's columns just inside the 4:3 left edge
-    // (the band over the dark map; the map's right edge is a light border) drawn out across both bars over its rows.
+    // The mission select's red band continues into the side bars: the picture's columns just inside the 4:3 edge drawn
+    // out across the bar over its rows (at the right, over the map's light border: darkened like the map's soft edge).
+    // The card entry screen's blue panel (its left strip) the same at the left.
     int extend = 0;  // bit 0: left, bit 1: right
-    if (g_cur_wide < 1.0f && d.flat2d && (d.bx0 <= 1.0f || d.bx1 >= float(d.surf.width) - 1.0f) &&
-        select_epoch == g_epoch && g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f)
-        extend = (d.bx0 <= 1.0f ? 1 : 0) | (d.bx1 >= float(d.surf.width) - 1.0f ? 2 : 0);
+    if (g_cur_wide < 1.0f && d.flat2d && d.bx0 <= 1.0f && select_epoch == g_epoch &&
+        g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f)
+        extend = 1;  // (the right: from its own edge, fading like the map above -- soft_tris)
+    if (g_cur_wide < 1.0f && d.flat2d && d.bx0 <= 1.0f && d.bx1 < 64.0f && d.by1 - d.by0 > 300.0f && g_card_epoch == g_epoch &&
+        g_card_bar_epoch != g_epoch && g_draw_tex0_hash == 0x0940c0f05511a622ull)  // (the panel is drawn again over the bar)
+        extend = 1;
     // Pictures keeping their 4:3 shape with something added in the side bars, drawn after them (soft_tris) and fading
     // out to black across the bar (soft_px, framebuffer pixels: the shader's clip fade):
     //  - the instruction screens' frame bands (top, bottom, subtitle): mirrored copies about the edges (seamless,
@@ -2894,10 +2910,11 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     static std::vector<Vertex> soft_tris;
     soft_tris.clear();
     float soft_px = 0.0f;
-    // (2: the copies fading out. 4: the card screen and the mission select build their picture up over frames, faint
+    // (2: the copies fading out. 3: their colour fading to black. 4: the card screen and the mission select build their picture up over frames, faint
     // layers over a copy of the last frame, so drawn copies would hardly show: the finished picture's edge columns are
     // copied across the bars instead (edge_extend), then darkened towards their outer end.)
     float soft_mode = 2.0f;
+    int soft_sides = 3;  // (mode 4: the bars copied across)
     const int side_w = g_cur_wide < 1.0f ? (g_cur_gw - g_cur_native_w * g_scale) / 2 : 0;
     const float ext = (1.0f / g_cur_wide - 1.0f) * float(d.surf.width) * 0.5f + 2.0f;  // a side bar's width (+ a little)
     auto black_bars = [&] {
@@ -2925,11 +2942,13 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     };
     if (side_w > 0 && d.flat2d && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f) {
         if (g_draw_tex0_hash == kGsFrame) {
-            if (d.by1 >= float(d.surf.height) - 1.0f) black_bars();
+            const bool bottom = d.by1 >= float(d.surf.height) - 1.0f;  // (the bottom band: fading out quickly)
+            if (bottom) black_bars();
             for (const float edge : {0.0f, float(d.surf.width)})
                 for (const Vertex& v : tris) { soft_tris.push_back(v); soft_tris.back().x = 2.0f * edge - v.x; }
-            soft_px = float(side_w);
+            soft_px = bottom ? 40.0f * float(g_scale) : float(side_w);
         } else if (d.full_screen_2d && g_draw_tex0_hash == kGsCardBackground) {
+            g_card_epoch = g_epoch;
             edge_copy(0), edge_copy(1);  // (just covering the bars)
             soft_px = float(side_w), soft_mode = 4.0f;
         } else if (wide_map) {
@@ -2937,21 +2956,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             soft_px = 40.0f * float(g_scale), soft_mode = 4.0f;
         }
     }
-    // A briefing (blended: it cross-fades into the mission's opening): its black side bars fade with it -- copies of
-    // its quad over the bars with no colour (the texture times the diffuse colour), the same alpha.
+    if (side_w > 0 && d.flat2d && d.bx1 >= float(d.surf.width) - 1.0f && select_epoch == g_epoch &&
+        g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull && d.by0 >= 380.0f) {  // the red band at the right (see extend)
+        edge_copy(1);
+        soft_px = 40.0f * float(g_scale), soft_mode = 4.0f, soft_sides = 2;
+    }
+    // A briefing (blended: it cross-fades into the mission's opening): its edge columns across the bars, the colour
+    // fading to black (a soft edge, then black bars) at the picture's own alpha -- the bars fade out with it.
     const bool fading_bars = movie && !movie_zoom && d.tex[0].w == 512 && d.blend;
     if (fading_bars) {
-        map_tris = tris;
-        for (const float edge : {0.0f, float(d.surf.width)})
-            for (const Vertex& v : tris) {
-                map_tris.push_back(v);
-                Vertex& m = map_tris.back();
-                m.x = 2.0f * edge - v.x;
-                m.d0[0] = m.d0[1] = m.d0[2] = 0.0f;
-            }
-        red_piece = true;
         edge_copy(0), edge_copy(1);
-        soft_px = 40.0f * float(g_scale);
+        soft_px = 40.0f * float(g_scale), soft_mode = 3.0f;
     }
     const std::vector<Vertex>& tv = red_piece ? map_tris : tris;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
@@ -2998,7 +3013,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
     }
     submit_draw();
-    if (!soft_tris.empty() && !g_skip_draw && soft_mode > 3.5f) edge_extend(3, d.by0, d.by1);
+    if (!soft_tris.empty() && !g_skip_draw && soft_mode > 3.5f) edge_extend(soft_sides, d.by0, d.by1);
     if (!soft_tris.empty() && !g_skip_draw) {  // (see soft_tris above)
         dev::Slice ss;
         GpuVertex* sv = reinterpret_cast<GpuVertex*>(g_dev->stream(soft_tris.size() * sizeof(GpuVertex), 16, ss));
