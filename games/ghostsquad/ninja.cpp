@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 1;
+constexpr int kVersion = 2;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -582,12 +582,12 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             if (k == 0) parts.push_back(h);
             else skip.insert(a2w(h.bones.at(0)));
         }
-        std::map<int, size_t> self;
+        std::map<int, std::vector<size_t>> self;  // (several parts can share a bone: the hand variants)
         std::map<int, std::vector<size_t>> member;
         std::vector<std::vector<int>> bones(parts.size());
         for (size_t i = 0; i < parts.size(); ++i) {
             for (int a : parts[i].bones) bones[i].push_back(a2w(a));
-            self[bones[i].at(0)] = i;
+            self[bones[i].at(0)].push_back(i);
             for (int w : bones[i]) member[w].push_back(i);
         }
         auto parent = [&](int b) { const auto it = wpar.find(b); return it == wpar.end() ? -1 : it->second; };
@@ -602,14 +602,14 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             if (tot.empty()) continue;
             const int d = std::max_element(tot.begin(), tot.end(), [](auto& a, auto& b) { return a.second < b.second; })->first;
             if (skip.count(d)) continue;
-            long part = -1;
-            for (int b = d, guard = 0; b >= 0 && part < 0 && guard < 64; ++guard) {
-                if (const auto s = self.find(b); s != self.end()) part = long(s->second);
-                else if (const auto mb = member.find(b); mb != member.end() && !mb->second.empty()) part = long(mb->second[0]);
+            std::vector<size_t> targets;
+            for (int b = d, guard = 0; b >= 0 && targets.empty() && guard < 64; ++guard) {
+                if (const auto s = self.find(b); s != self.end()) targets = s->second;
+                else if (const auto mb = member.find(b); mb != member.end() && !mb->second.empty()) targets = {mb->second[0]};
                 else b = parent(b);
             }
-            if (part < 0) continue;
-            const auto& bl = bones[size_t(part)];
+            for (const size_t part : targets) {
+            const auto& bl = bones[part];
             OutTri o{tri.pass, tri.mat, {}};
             for (int c = 0; c < 3; ++c) {
                 const Vtx& v = tri.v[c];
@@ -629,11 +629,18 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 if (s <= 0) s = 1;
                 for (float& x : ov2.sw) x /= s;
             }
-            per[size_t(part)].push_back(std::move(o));
+            per[part].push_back(std::move(o));
+            }
         }
         for (size_t i = 0; i < parts.size(); ++i) {
             const uint32_t obj = parts[i].obj;
-            if ((obj >> 16) != setid || (obj & 0xffff) >= n || fresh.count(obj & 0xffff) || per[i].empty()) continue;
+            if ((obj >> 16) != setid || (obj & 0xffff) >= n || fresh.count(obj & 0xffff)) continue;
+            if (per[i].empty()) {  // nothing of the Wii model there: an empty part, not the arcade one
+                OutTri none{0, 0, {}};
+                for (auto& v : none.v) v = OutVtx{{0, 0, 0}, {0, 1, 0}, {0, 0}, std::vector<float>(bones[i].size(), 0.0f)};
+                for (auto& v : none.v) v.sw[0] = 1.0f;
+                per[i].push_back(none);
+            }
             fresh[obj & 0xffff] = write_object(per[i], int(bones[i].size()), texmap, t);
         }
     }
