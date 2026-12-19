@@ -5,7 +5,7 @@ with a small runtime that stands in for the Chihiro hardware: the Xbox kernel, t
 (rendered with OpenGL 4.5 or Vulkan 1.3), the APU, the JVS I/O board, the base board (IC card
 readers) and the media board.
 
-**No game data is included.** Use a dump of the game you legally own (MAME set `ghostsqu`):
+**No game data is included.** Use a dump of the game you legally own (set name `ghostsqu`):
 
 | File | What it is | SHA-1 checked |
 |---|---|---|
@@ -27,7 +27,7 @@ recompiled from.
   cursor, or your own image).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
   weapons and costumes from game to game.
-- **Recoil / lamp outputs** for MAMEHooker, QMamehook and similar tools (as MAME sends them), for recoil guns,
+- **Recoil / lamp outputs** for MAMEHooker, QMamehook and similar tools (the standard output names), for recoil guns,
   rumble and lamps; also gamepad rumble and DualSense adaptive triggers tuned for each of the game's 25 weapons.
 - **Cheats**: infinite ammo (firing modes included) and life, all mission levels, all weapons, all costumes, turbo
   fire, fast-forward.
@@ -88,7 +88,7 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
   Recenter button, aim speed, stick dead zone and response, mouse sensitivity; rumble; DualSense adaptive triggers
   (each weapon feels different, only while you can shoot); off-screen reload; press Start to join; aim calibration
   screen at game start (off by default; the result is saved); recoil / lamp outputs for MAMEHooker, QMamehook and
-  similar tools (as MAME sends them, game name `ghostsqu`; see [docs/OPTIONS.md](docs/OPTIONS.md)). On Linux,
+  similar tools (game name `ghostsqu`; see [docs/OPTIONS.md](docs/OPTIONS.md)). On Linux,
   separate mice, lightguns and Wiimotes are read from `/dev/input` (be in the `input` group); on Windows mice and
   lightguns through Raw Input and Wiimotes over HID.
 - **Game files**: install as above.
