@@ -137,7 +137,7 @@ const std::vector<Option> kOptions = {
      {{"1", "On"}, {"0", "Off"}}, "0"},  // (off while the GitHub repo is private: GitHub hides its releases. Default "1" once public.)
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
     {"freeplay", "GSQUAD_FREEPLAY", "Game", "Free play",
-     "Start and continue without coins.", {{"1", "On"}, {"0", "Off (coins)"}}, "1"},
+     "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
     // Difficulty presets: each sets the two settings below it (kPresets); those show only for Custom.
     {"difficulty_preset", nullptr, "Game", "Difficulty",
      "Sets the game's two difficulty settings at once: the enemies (Easy, Normal or Hard) and the players' life (1 to "
