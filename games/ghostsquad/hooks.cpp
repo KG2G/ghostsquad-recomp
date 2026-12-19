@@ -223,12 +223,23 @@ void game_outputs() {
             if (!gameplay_active() || !player_in_game(p) || gpu::pgraph::glb::game_cursor_shown(p)) can_shoot[p] = 0;
             else if (can_shoot[p] < 30) ++can_shoot[p];
             if (can_shoot[p] < 30) type = -1;
+            // Bursts: the firing mode (weapon slot +0x20, the rounds a pull fires: 1 semi-automatic, 2 / 3 a burst --
+            // the XM-2119's own mode is 3 -- 4 automatic) -- a rattle stops after the burst's last round, the trigger
+            // still held, until it is let go.
+            {
+                static int shots[kMaxPlayers];
+                const int rounds = w ? rd<int32_t>(w + 0x20) : 0;
+                const bool rattle = type == 2 || type == 3 || type == 10 || type == 12 || type == 13;
+                if (!io::trigger_down(p) || !rattle || rounds < 2 || rounds > 3) shots[p] = 0;
+                else if (shot) ++shots[p];
+                if (shots[p] >= rounds && rounds >= 2 && rattle) type = -1;
+            }
             io::input::trigger_weapon(p, type, mag == 0);
             static int last_type[kMaxPlayers] = {-2, -2};
             if (trace && type != last_type[p]) std::fprintf(stderr, "[outputs] P%d trigger type %d (weapon %d)\n", p + 1, type, id);
             last_type[p] = type;
         }
-        if (trace && shot) std::fprintf(stderr, "[outputs] P%d shot (%d left)\n", p + 1, mag);
+        if (trace && shot) std::fprintf(stderr, "[outputs] vblank %lu: P%d shot (%d left, mode %d)\n", g_vblanks.load(), p + 1, mag, w ? rd<int32_t>(w + 0x20) : -1);
         if (trace && hit) std::fprintf(stderr, "[outputs] P%d hit (life %d)\n", p + 1, life);
     }
 }
