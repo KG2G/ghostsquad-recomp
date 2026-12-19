@@ -576,7 +576,7 @@ void controls_page(float label_w) {
 
 // ---------------------------------------------------------------- game files page
 std::mutex g_pick_m;
-std::string g_picked[5];  // set by the file dialog callbacks (any thread): zip, chd, install folder, crosshair P1/P2
+std::string g_picked[6];  // set by the file dialog callbacks (any thread): zip, chd, install folder, crosshair P1/P2, Wii folder
 
 void SDLCALL on_pick(void* which, const char* const* list, int);
 
@@ -725,11 +725,11 @@ void apply_location(const std::string& dir) {
     install::use_location(install::location());
     g_art.stale = true;
     if (g_location_failed) return;
-    // The players' cards and the game's saves (rankings, settings) come along: copied, nothing overwritten (the old
-    // folder keeps its copy).
+    // The players' cards, the game's saves (rankings, settings) and an imported Wii disc's content come along:
+    // copied, nothing overwritten (the old folder keeps its copy).
     const std::filesystem::path to = std::filesystem::current_path(ec);
     if (!ec && !from.empty() && !std::filesystem::equivalent(from, to, ec))
-        for (const char* sub : {"work/cards", "work/hdd"})
+        for (const char* sub : {"work/cards", "work/hdd", "work/wiidata"})
             if (std::filesystem::exists(from / sub, ec)) {
                 std::filesystem::create_directories(to / sub, ec);
                 std::filesystem::copy(from / sub, to / sub,
@@ -744,6 +744,61 @@ void SDLCALL on_pick(void* which, const char* const* list, int) {
     if (!list || !list[0]) return;
     std::lock_guard lk(g_pick_m);
     g_picked[reinterpret_cast<intptr_t>(which)] = list[0];
+}
+
+// Optional: the Wii version's extra content (install.h, wii::), from a folder the player extracted their disc to.
+void wii_rows(SDL_Window* win, float label_w) {
+    static std::string folder;
+    {
+        std::lock_guard lk(g_pick_m);
+        if (!g_picked[5].empty()) folder = std::move(g_picked[5]), g_picked[5].clear();
+    }
+    install::Progress& wp = install::wii::progress();
+    // GSQUAD_LAUNCHER_AUTOWII=folder (testing): import from that folder once.
+    if (static bool once = false; !once) {
+        once = true;
+        if (const char* e = std::getenv("GSQUAD_LAUNCHER_AUTOWII"); e && *e) folder = e, install::wii::start(folder);
+    }
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    std::string what;
+    const bool have = wp.state != 1 && install::wii::installed(&what);
+    ImGui::TextUnformatted("Ghost Squad for Wii (optional)");
+    ImGui::SameLine();
+    if (have) ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s.", what.c_str());
+    else ImGui::TextDisabled("Not imported.");
+    ImGui::TextWrapped("The Wii version's extra content (the Ninja and Paradise sets) from your own copy, for modes "
+                       "still being made: it isn't used in the game yet. Extract the disc with Dolphin (right-click "
+                       "the game > Properties > Filesystem > Extract Entire Disc) and pick that folder. Disc images "
+                       "can't be read directly: they are encrypted.");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Extracted Wii disc");
+    ImGui::SameLine(label_w);
+    const float bw = ImGui::CalcTextSize("Browse...").x + ImGui::GetStyle().FramePadding.x * 2;
+    const float iw = ImGui::CalcTextSize("Import").x + ImGui::GetStyle().FramePadding.x * 2;
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - bw - iw - 2 * ImGui::GetStyle().ItemSpacing.x);
+    char buf[1024];
+    std::snprintf(buf, sizeof buf, "%s", folder.c_str());
+    if (ImGui::InputText("##wii", buf, sizeof buf)) folder = buf;
+    ImGui::SameLine();
+    if (ImGui::Button("Browse...##wii", ImVec2(bw, 0)) && wp.state != 1)
+        SDL_ShowOpenFolderDialog(on_pick, reinterpret_cast<void*>(intptr_t(5)), win, install::program_dir().c_str(), false);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(folder.empty() || wp.state == 1);
+    if (ImGui::Button("Import", ImVec2(iw, 0))) install::wii::start(folder);
+    ImGui::EndDisabled();
+    if (wp.state != 0) {
+        std::string msg;
+        {
+            std::lock_guard lk(wp.m);
+            msg = wp.message;
+        }
+        ImGui::ProgressBar(wp.fraction, ImVec2(-1, 0), wp.state == 1 ? nullptr : (wp.state == 2 ? "Done" : "Failed"));
+        ImGui::PushStyleColor(ImGuiCol_Text, wp.state == 3 ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", msg.c_str());
+        ImGui::PopStyleColor();
+    }
 }
 
 void game_files_page(SDL_Window* win, float label_w) {
@@ -864,6 +919,7 @@ void game_files_page(SDL_Window* win, float label_w) {
         if (pr.state == 3) ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", msg.c_str());
         else ImGui::TextDisabled("%s", msg.c_str());
     }
+    wii_rows(win, label_w);
 }
 
 }  // namespace

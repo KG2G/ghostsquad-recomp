@@ -631,4 +631,117 @@ void start(const Files& f) {
     std::thread([f] { run(f); }).detach();
 }
 
+// ---- The Wii version's extra content (install.h, wii::).
+namespace wii {
+namespace {
+Progress g_wprog;
+// sys/main.dol SHA-1s of known versions.
+struct Known { const char* id; const char* sha1; const char* name; };
+constexpr Known kKnown[] = {{"RGSE8P", "3c68fc28ef606bd260c06267077202b4b468b17f", "USA"}};
+void wstatus(const std::string& m, float frac = -1) {
+    std::lock_guard lk(g_wprog.m);
+    g_wprog.message = m;
+    if (frac >= 0) g_wprog.fraction = frac;
+}
+bool wfail(const std::string& m) {
+    wstatus(m);
+    g_wprog.state = 3;
+    return false;
+}
+// The partition root (holding sys/ and files/) for a picked folder: it, its DATA folder (Dolphin), a
+// subfolder holding sys/ (other extractors), or the parent of a picked files/ folder.
+fs::path wii_root(const fs::path& picked) {
+    std::error_code ec;
+    auto is_root = [&](const fs::path& p) { return fs::exists(p / "sys" / "main.dol", ec) && fs::is_directory(p / "files", ec); };
+    if (is_root(picked)) return picked;
+    if (is_root(picked / "DATA")) return picked / "DATA";
+    if (picked.filename() == "files" && is_root(picked.parent_path())) return picked.parent_path();
+    for (const auto& e : fs::directory_iterator(picked, ec))
+        if (e.is_directory(ec) && is_root(e.path())) return e.path();
+    return {};
+}
+// What is copied (relative to files/): the Ninja / Paradise sets.
+bool wanted(const std::string& rel) {
+    for (const char* dir : {"mdl/ninja/", "mdl/paradise/", "tex/ninja/", "tex/paradise/", "snd/ninja/", "snd/paradise/"})
+        if (rel.rfind(dir, 0) == 0) return true;
+    return rel.rfind("tex/texset_chr_ninja_", 0) == 0 || rel.rfind("tex/texset_chr_paradise_", 0) == 0;
+}
+}  // namespace
+
+Progress& progress() { return g_wprog; }
+
+bool installed(std::string* what) {
+    std::ifstream f("work/wiidata/import.txt");
+    std::string id, sha, name;
+    if (!(f >> id >> sha >> name)) {
+        if (what) *what = "Not imported";
+        return false;
+    }
+    if (what) *what = name + " version (" + id + ") imported";
+    return true;
+}
+
+bool run(const std::string& folder) {
+    g_wprog.state = 1;
+    g_wprog.fraction = 0;
+    wstatus("Checking the folder");
+    const fs::path root = wii_root(u8path(folder));
+    if (root.empty())
+        return wfail("No extracted Wii disc there: pick the folder Dolphin's Extract Entire Disc made (it holds DATA, "
+                     "or sys and files)");
+    std::string id;
+    {
+        std::ifstream b(root / "sys" / "boot.bin", std::ios::binary);
+        char buf[6] = {};
+        if (b.read(buf, 6)) id.assign(buf, 6);
+    }
+    if (id.rfind("RGS", 0) != 0) return wfail("That disc isn't Ghost Squad for Wii" + std::string(id.empty() ? "" : " (" + id + ")"));
+    wstatus("Checking main.dol", 0.02f);
+    const std::string sha = sha1_file(u8str(root / "sys" / "main.dol"));
+    const Known* known = nullptr;
+    for (const auto& k : kKnown)
+        if (sha == k.sha1) known = &k;
+    if (!known) return wfail("This version of Ghost Squad for Wii (" + id + ") isn't supported yet: only the USA version is");
+    std::error_code ec;
+    const fs::path files = root / "files";
+    std::vector<std::pair<fs::path, std::string>> todo;
+    uint64_t total = 0, done = 0;
+    for (auto it = fs::recursive_directory_iterator(files, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        std::string rel = u8str(fs::relative(it->path(), files, ec));
+        std::replace(rel.begin(), rel.end(), '\\', '/');
+        if (!wanted(rel)) continue;
+        todo.emplace_back(it->path(), rel);
+        total += it->file_size(ec);
+    }
+    if (todo.empty()) return wfail("The Ninja and Paradise files are missing from that folder");
+    fs::remove_all("work/wiidata.new", ec);
+    for (const auto& [src, rel] : todo) {
+        const fs::path dst = fs::path("work/wiidata.new/files") / u8path(rel);
+        fs::create_directories(dst.parent_path(), ec);
+        if (!fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec)) return wfail("Can't copy " + rel + ": " + ec.message());
+        done += fs::file_size(dst, ec);
+        wstatus("Copying " + rel, 0.05f + 0.9f * float(done) / float(std::max<uint64_t>(total, 1)));
+    }
+    fs::create_directories("work/wiidata.new/sys", ec);
+    fs::copy_file(root / "sys" / "main.dol", "work/wiidata.new/sys/main.dol", fs::copy_options::overwrite_existing, ec);
+    {
+        std::ofstream rec("work/wiidata.new/import.txt");
+        rec << known->id << ' ' << sha << ' ' << known->name << '\n';
+    }
+    fs::remove_all("work/wiidata", ec);
+    fs::rename("work/wiidata.new", "work/wiidata", ec);
+    if (ec) return wfail("Can't finish the import: " + ec.message());
+    wstatus("Imported " + std::to_string(todo.size()) + " files", 1.0f);
+    g_wprog.state = 2;
+    return true;
+}
+
+void start(const std::string& folder) {
+    if (g_wprog.state == 1) return;
+    g_wprog.state = 1;
+    std::thread([folder] { run(folder); }).detach();
+}
+}  // namespace wii
+
 }  // namespace gsq::install
