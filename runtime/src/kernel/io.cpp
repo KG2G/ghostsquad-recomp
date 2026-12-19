@@ -48,6 +48,7 @@ int ftruncate(int fd, long long size) { return gsq::platform::set_file_size(fd, 
 #include <mutex>
 #include <vector>
 
+#include "ninja.h"
 #include "scheduler.h"
 #include "det.h"
 #include "io.h"
@@ -263,6 +264,20 @@ bool to_host(const std::string& path, fs::path& out) {
     const Device* d = to_device(path, rest);
     if (!d || d->dir.empty()) return false;
     out = resolve_ci(d->dir, rest);
+    // Media overlay (Ninja mode's converted files, games/ghostsquad/ninja.h; GSQUAD_MEDIA_OVERLAY for testing):
+    // "\media\x" read from there instead when it has x.
+    static const std::string overlay = [] {
+        const char* e = std::getenv("GSQUAD_MEDIA_OVERLAY");
+        return e && *e ? std::string(e) : ninja::overlay_dir().string();
+    }();
+    if (!overlay.empty() && d->partition == 0 && d->raw.empty()) {
+        const std::string l = lower(rest);
+        if (l.rfind("\\media\\", 0) == 0 && l.find('\\', 7) == std::string::npos) {
+            std::error_code ec;
+            const fs::path alt = fs::path(overlay) / l.substr(7);
+            if (fs::is_regular_file(alt, ec)) out = alt;
+        }
+    }
     return true;
 }
 
