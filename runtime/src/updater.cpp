@@ -42,7 +42,7 @@ std::string current_version() {
 
 namespace {
 namespace fs = std::filesystem;
-constexpr const char* kRepo = "KG2G/ghostsquad-recomp";  // (no releases yet: the check finds none)
+constexpr const char* kRepo = "KG2G/ghostsquad-recomp";
 const std::string kUserAgent = std::string("ghostsquad-recomp/") + GSQUAD_VERSION;
 
 // ---------------------------------------------------------------- a small JSON reader
