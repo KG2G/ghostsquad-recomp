@@ -44,4 +44,16 @@ Progress& progress();
 void start(const Files& f);  // into location()
 bool run(const Files& f);
 
+// Optional: content from the player's own Ghost Squad for Wii (the Ninja and Paradise sets), imported from a folder
+// the disc was extracted to with Dolphin (Properties > Filesystem > Extract Entire Disc; no disc image: those are
+// encrypted, and no Nintendo key is shipped). The folder picked may be the extract itself, its DATA folder, or its
+// files folder; sys/boot.bin must name the game (RGS...) and sys/main.dol is checked by SHA-1 (USA version known).
+// Copied into work/wiidata (the mode sets of mdl/ tex/ snd/ and sys/main.dol), recorded in work/wiidata/import.txt.
+namespace wii {
+bool installed(std::string* what = nullptr);  // what: the version imported, or why not
+Progress& progress();
+void start(const std::string& folder);
+bool run(const std::string& folder);
+}  // namespace wii
+
 }  // namespace gsq::install
