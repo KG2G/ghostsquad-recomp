@@ -1,0 +1,720 @@
+// Ninja mode (ninja.h): the Wii version's Ninja enemies, converted from the player's own files.
+//
+// Wii side (big-endian): media sets (.gos "gos1": count u16 @8, offsets u32 @0xC; an entry = 0x40 name header + an
+// NN model file) and texture sets (.gts "gts1", same layout; an entry = name + GVRT texture, GameCube CMPR). An NN
+// model = chunks NGIF/NGTL/NGOB/NOF0/NFN0/NEND, pointers relative to file+0x20: object header -> materials, vertex
+// lists (positions f32x3 in the bind pose, normals s8x3/64, uvs s16x2/256, skin weights), GX display lists, nodes
+// (19 skinning matrices, the same skeleton as the arcade enemies) and mesh sets.
+// Arcade side (little-endian): an enemy set (mdl_chr_*.bin) = one object per body part (objdb index order), each
+// drawn with up to 4 bone matrices that the game's part tables (in the program, per enemy model) name, the part's
+// own bone first; a vertex has n-1 blend weights (the last bone gets the rest), a packed normal and a uv. Textures
+// (tex_chr_*.bin) = an XPR0 resource pack with id and name tables; materials refer to them by index.
+// The conversion gives every Wii triangle to the part whose own bone carries most of its weight, re-expresses its
+// weights over that part's bones (a bone the part doesn't use folds into its nearest listed ancestor), and turns the
+// CMPR textures into DXT1 (the same blocks, reordered).
+#include "ninja.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <set>
+#include <stdexcept>
+#include <unordered_map>
+#include <vector>
+
+#include <cstdio>
+
+namespace gsq::ninja {
+namespace fs = std::filesystem;
+namespace {
+using Bytes = std::vector<uint8_t>;
+// Bump when the output changes: converted files from an older version are made again.
+constexpr int kVersion = 1;
+
+struct Bad : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+Bytes read_file(const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    if (!f) throw Bad("can't read " + p.filename().string());
+    return Bytes(std::istreambuf_iterator<char>(f), {});
+}
+
+// Range-checked readers (the files are the player's: a damaged one must fail cleanly).
+struct View {
+    const uint8_t* p = nullptr;
+    size_t n = 0;
+    void need(size_t o, size_t len) const {
+        if (o > n || len > n - o) throw Bad("damaged file (offset " + std::to_string(o) + " len " + std::to_string(len) + " of " + std::to_string(n) + ")");
+    }
+    uint8_t u8(size_t o) const { need(o, 1); return p[o]; }
+    uint16_t be16(size_t o) const { need(o, 2); return uint16_t(p[o] << 8 | p[o + 1]); }
+    uint32_t be32(size_t o) const { need(o, 4); return uint32_t(p[o]) << 24 | uint32_t(p[o + 1]) << 16 | uint32_t(p[o + 2]) << 8 | p[o + 3]; }
+    float bef(size_t o) const { const uint32_t v = be32(o); float f; std::memcpy(&f, &v, 4); return f; }
+    uint32_t le32(size_t o) const { need(o, 4); uint32_t v; std::memcpy(&v, p + o, 4); return v; }
+    View sub(size_t o, size_t len) const { need(o, len); return View{p + o, len}; }
+};
+
+void put32(Bytes& b, uint32_t v) { b.insert(b.end(), reinterpret_cast<uint8_t*>(&v), reinterpret_cast<uint8_t*>(&v) + 4); }
+void putf(Bytes& b, float f) { uint32_t v; std::memcpy(&v, &f, 4); put32(b, v); }
+void put16(Bytes& b, uint16_t v) { b.push_back(uint8_t(v)); b.push_back(uint8_t(v >> 8)); }
+void set32(Bytes& b, size_t o, uint32_t v) { std::memcpy(b.data() + o, &v, 4); }
+void align(Bytes& b, size_t a, uint8_t fill = 0) { while (b.size() % a) b.push_back(fill); }
+
+// ---- the arcade program's part tables ------------------------------------------------------------
+struct Xbe {
+    Bytes data;
+    View v;
+    struct Sec { uint32_t va, vs, raw, rs; };
+    std::vector<Sec> secs;
+    explicit Xbe(const fs::path& p) : data(read_file(p)) {
+        v = View{data.data(), data.size()};
+        const uint32_t base = v.le32(0x104);
+        const uint32_t n = v.le32(0x11c), hdr = v.le32(0x120) - base;
+        for (uint32_t i = 0; i < n && i < 64; ++i)
+            secs.push_back({v.le32(hdr + 56 * i + 4), v.le32(hdr + 56 * i + 8), v.le32(hdr + 56 * i + 12), v.le32(hdr + 56 * i + 16)});
+    }
+    int32_t at(uint32_t va) const {
+        for (const auto& s : secs)
+            if (va >= s.va && va - s.va + 4 <= s.rs) return int32_t(v.le32(s.raw + va - s.va));
+        throw Bad("unexpected program file");
+    }
+};
+struct Part { uint32_t obj; std::vector<int> bones; };
+// Enemy model k's parts: the always-drawn list, then the hand list (shared by several models).
+struct Model { std::vector<Part> parts, hands; };
+
+std::vector<Part> part_list(const Xbe& x, uint32_t va, uint32_t stride, uint32_t skip) {
+    std::vector<Part> r;
+    for (int i = 0; i < 64; ++i, va += stride) {
+        const int32_t obj = x.at(va + skip + 8), cnt = x.at(va + skip + 12);
+        if (obj == -2 || cnt < 0 || cnt > 4) break;
+        Part p{uint32_t(obj), {}};
+        for (int k = 0; k < cnt; ++k) p.bones.push_back(x.at(va + skip + 16 + 4 * k));
+        r.push_back(std::move(p));
+    }
+    return r;
+}
+// The guerrilla set's 12 models (GRL_01..08, GRL_LOW_01/04/05/07): descriptors of 0x24 bytes.
+std::vector<Model> guerrilla_models(const Xbe& x) {
+    std::vector<Model> r;
+    for (uint32_t k = 0; k < 12; ++k) {
+        const uint32_t d = 0x2cd024 + 0x24 * k;
+        Model m;
+        m.parts = part_list(x, uint32_t(x.at(d + 4)), 0x20, 0);
+        if (const uint32_t h = uint32_t(x.at(d + 8))) m.hands = part_list(x, h, 0x24, 4);
+        if (m.parts.empty() || (m.parts[0].obj >> 16) != 32) throw Bad("unexpected program file");
+        r.push_back(std::move(m));
+    }
+    return r;
+}
+
+// Arcade skeleton bone -> the Wii models' matrix.
+int a2w(int a) {
+    static const std::map<int, int> m = {{0, 10}, {1, 9}, {2, 7}, {3, 8}, {6, 11}, {7, 15}, {8, 12}, {9, 16}, {10, 13}, {11, 17},
+                                         {12, 14}, {13, 18}, {14, 0}, {15, 1}, {16, 4}, {17, 2}, {18, 5}, {19, 3}, {20, 6}};
+    const auto it = m.find(a);
+    if (it == m.end()) throw Bad("unexpected program file");
+    return it->second;
+}
+
+// ---- Wii NN models ---------------------------------------------------------------------------------
+struct Vtx {
+    float pos[3], nrm[3], uv[2];
+    std::vector<std::pair<int, float>> w;  // (matrix, weight)
+};
+struct Tri { int pass, mat; Vtx v[3]; };
+struct Mat { int diffuse = -1, spec = -1; };  // indices into the model's texture names
+struct NN {
+    View b;
+    uint32_t obj = 0;
+    uint32_t nMat, pMat, nVtx, pVtx, nPrim, pPrim, nNode, pNode, nSub, pSub;
+    size_t P(uint32_t x) const { return size_t(x) + 0x20; }
+    explicit NN(View v) : b(v) {
+        size_t p = 0, ob = 0;
+        for (int i = 0; i < 64; ++i) {
+            const uint32_t len = b.le32(p + 4);
+            if (!std::memcmp(b.p + p, "NGOB", 4)) ob = p;
+            if (!std::memcmp(b.p + p, "NEND", 4)) break;
+            p += 8 + size_t(len);
+        }
+        if (!ob) throw Bad("damaged Wii model");
+        obj = uint32_t(P(b.be32(ob + 8)));
+        nMat = b.be32(obj + 16); pMat = b.be32(obj + 20);
+        nVtx = b.be32(obj + 24); pVtx = b.be32(obj + 28);
+        nPrim = b.be32(obj + 32); pPrim = b.be32(obj + 36);
+        nNode = b.be32(obj + 40); pNode = b.be32(obj + 48);
+        nSub = b.be32(obj + 56); pSub = b.be32(obj + 60);
+        if (nMat > 256 || nVtx > 256 || nPrim > 1024 || nNode > 256 || nSub > 16) throw Bad("damaged Wii model");
+    }
+    std::vector<std::string> tex_names() const {
+        const size_t hdr = P(b.be32(0x28));
+        const uint32_t n = b.be32(hdr), p = b.be32(hdr + 4);
+        std::vector<std::string> r;
+        for (uint32_t i = 0; i < n && i < 256; ++i) {
+            size_t s = P(b.be32(P(p) + 20 * i + 4));
+            std::string name;
+            while (b.u8(s)) name += char(b.u8(s++));
+            r.push_back(name);
+        }
+        return r;
+    }
+    std::vector<Mat> materials() const {
+        std::vector<Mat> r;
+        for (uint32_t i = 0; i < nMat; ++i) {
+            const size_t m = P(b.be32(P(pMat) + 8 * i + 4));
+            r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29))});
+        }
+        return r;
+    }
+    // Matrix -> parent matrix (nodes without a matrix skipped), -1 at the root.
+    std::map<int, int> parents() const {
+        std::vector<int> mtx(nNode), par(nNode);
+        for (uint32_t i = 0; i < nNode; ++i) {
+            const size_t o = P(pNode) + 0x80 * i;
+            mtx[i] = int16_t(b.be16(o + 4));
+            par[i] = int16_t(b.be16(o + 6));
+        }
+        std::map<int, int> r;
+        for (uint32_t i = 0; i < nNode; ++i) {
+            if (mtx[i] < 0) continue;
+            int p = par[i];
+            for (int guard = 0; p >= 0 && size_t(p) < nNode && mtx[p] < 0 && guard < 256; ++guard) p = par[p];
+            r[mtx[i]] = (p >= 0 && size_t(p) < nNode) ? mtx[p] : -1;
+        }
+        return r;
+    }
+    struct List {
+        std::vector<std::array<float, 3>> pos, nrm;
+        std::vector<std::array<float, 2>> uv;
+        std::vector<std::vector<std::pair<int, float>>> w;  // per position (empty: rigid list)
+    };
+    std::vector<List> lists() const {
+        std::vector<List> r(nVtx);
+        for (uint32_t i = 0; i < nVtx; ++i) {
+            const size_t d = P(b.be32(P(pVtx) + 8 * i + 4));
+            uint16_t kind[7], cnt[7];
+            uint32_t ptr[7];
+            for (int k = 0; k < 7; ++k) {
+                kind[k] = b.be16(d + 8 * k);
+                cnt[k] = b.be16(d + 8 * k + 2);
+                ptr[k] = b.be32(d + 8 * k + 4);
+            }
+            List& l = r[i];
+            for (int j = 0; j < cnt[0]; ++j) l.pos.push_back({b.bef(P(ptr[0]) + 12 * j), b.bef(P(ptr[0]) + 12 * j + 4), b.bef(P(ptr[0]) + 12 * j + 8)});
+            for (int j = 0; j < cnt[1]; ++j)
+                l.nrm.push_back({int8_t(b.u8(P(ptr[1]) + 3 * j)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 1)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 2)) / 64.0f});
+            for (int j = 0; j < cnt[3]; ++j)
+                l.uv.push_back({int16_t(b.be16(P(ptr[3]) + 4 * j)) / 256.0f, int16_t(b.be16(P(ptr[3]) + 4 * j + 2)) / 256.0f});
+            if (kind[5] == 8) {
+                for (int j = 0; j < cnt[6]; ++j) {
+                    const uint16_t c = b.be16(P(ptr[6]) + 4 * j), f = b.be16(P(ptr[6]) + 4 * j + 2);
+                    std::vector<std::pair<int, float>> ws;
+                    for (int k = 0; k < c && k < 8; ++k) {
+                        if (f + k >= cnt[5]) throw Bad("damaged Wii model");
+                        ws.emplace_back(b.be16(P(ptr[5]) + 4 * (f + k)), b.be16(P(ptr[5]) + 4 * (f + k) + 2) / 16384.0f);
+                    }
+                    l.w.push_back(std::move(ws));
+                }
+            } else if (kind[5] == 1) {
+                for (int j = 0; j < cnt[5]; ++j)
+                    l.w.push_back({{b.u8(P(ptr[5]) + 4 * j), b.be16(P(ptr[5]) + 4 * j + 2) / 16384.0f}});
+            }
+        }
+        return r;
+    }
+    // A GX display list -> triangles of (pos, nrm, uv) indices.
+    std::vector<std::array<std::array<int, 3>, 3>> prim(uint32_t pi) const {
+        const size_t pd = P(b.be32(P(pPrim) + 8 * pi + 4));
+        size_t q = P(b.be32(pd + 4));
+        const size_t end = q + b.be32(pd + 8);
+        b.need(q, end - q);
+        uint32_t lo = 0, hi = 0;
+        std::vector<std::array<std::array<int, 3>, 3>> tris;
+        auto rd = [&](uint32_t mode) -> int {
+            if (mode == 2) return b.u8(q++);
+            if (mode == 3) { const int v = b.be16(q); q += 2; return v; }
+            if (mode == 1) throw Bad("unsupported Wii model");
+            return -1;
+        };
+        while (q < end) {
+            const uint8_t cmd = b.u8(q++);
+            if (cmd == 0) continue;
+            if (cmd == 0x08) {
+                const uint8_t reg = b.u8(q);
+                const uint32_t val = b.be32(q + 1);
+                q += 5;
+                if (reg == 0x50) lo = val;
+                if (reg == 0x60) hi = val;
+                continue;
+            }
+            if (cmd == 0x10) { q += 4 + 4 * size_t((b.be32(q) >> 16) + 1); continue; }
+            if (cmd == 0x20 || cmd == 0x28 || cmd == 0x30 || cmd == 0x38) { q += 4; continue; }
+            if (!(cmd & 0x80)) throw Bad("unsupported Wii model");
+            const uint8_t op = cmd & 0xf8;
+            const int n = b.be16(q);
+            q += 2;
+            std::vector<std::array<int, 3>> vs;
+            for (int i = 0; i < n; ++i) {
+                if (lo & 1) q++;
+                for (int k = 0; k < 8; ++k) if (lo & (2u << k)) q++;
+                std::array<int, 3> a;
+                a[0] = rd((lo >> 9) & 3);
+                a[1] = rd((lo >> 11) & 3);
+                for (int sh : {13, 15}) if ((lo >> sh) & 3) rd((lo >> sh) & 3);
+                a[2] = rd(hi & 3);
+                for (int k = 1; k < 8; ++k) if ((hi >> (2 * k)) & 3) rd((hi >> (2 * k)) & 3);
+                vs.push_back(a);
+            }
+            if (op == 0x90) for (int i = 0; i + 2 < n; i += 3) tris.push_back({vs[i], vs[i + 1], vs[i + 2]});
+            else if (op == 0x98) for (int i = 0; i + 2 < n; ++i) tris.push_back(i % 2 == 0 ? std::array{vs[i], vs[i + 1], vs[i + 2]} : std::array{vs[i + 1], vs[i], vs[i + 2]});
+            else if (op == 0xa0) for (int i = 1; i + 1 < n; ++i) tris.push_back({vs[0], vs[i], vs[i + 1]});
+            else if (op == 0x80) for (int i = 0; i + 3 < n; i += 4) { tris.push_back({vs[i], vs[i + 1], vs[i + 2]}); tris.push_back({vs[i], vs[i + 2], vs[i + 3]}); }
+            else throw Bad("unsupported Wii model");
+        }
+        return tris;
+    }
+    std::vector<Tri> triangles() const {
+        const auto ls = lists();
+        std::vector<Tri> out;
+        for (uint32_t k = 0; k < nSub; ++k) {
+            const size_t so = P(pSub) + 20 * k;
+            const uint32_t type = b.be32(so), n = b.be32(so + 4), pm = b.be32(so + 8);
+            for (uint32_t j = 0; j < n && j < 1024; ++j) {
+                const size_t m = P(pm) + 36 * j;
+                const int mtx = int32_t(b.be32(m + 20)), mat = int32_t(b.be32(m + 24));
+                const uint32_t vl = b.be32(m + 28), pr = b.be32(m + 32);
+                if (vl >= ls.size() || pr >= nPrim) throw Bad("damaged Wii model");
+                const List& l = ls[vl];
+                for (const auto& t : prim(pr)) {
+                    Tri tri{type == 0x201 ? 1 : 0, mat, {}};
+                    for (int c = 0; c < 3; ++c) {
+                        const auto [pi, ni, ti] = t[c];
+                        if (pi < 0 || size_t(pi) >= l.pos.size()) throw Bad("damaged Wii model");
+                        Vtx& v = tri.v[c];
+                        std::copy(l.pos[pi].begin(), l.pos[pi].end(), v.pos);
+                        if (ni >= 0 && size_t(ni) < l.nrm.size()) std::copy(l.nrm[ni].begin(), l.nrm[ni].end(), v.nrm);
+                        else v.nrm[0] = 0, v.nrm[1] = 1, v.nrm[2] = 0;
+                        if (ti >= 0 && size_t(ti) < l.uv.size()) std::copy(l.uv[ti].begin(), l.uv[ti].end(), v.uv);
+                        else v.uv[0] = v.uv[1] = 0;
+                        if (!l.w.empty() && mtx < 0) {
+                            if (size_t(pi) >= l.w.size()) throw Bad("damaged Wii model");
+                            for (const auto& [mm, x] : l.w[pi]) {
+                                auto it = std::find_if(v.w.begin(), v.w.end(), [&](auto& e) { return e.first == mm; });
+                                if (it == v.w.end()) v.w.emplace_back(mm, x); else it->second += x;
+                            }
+                        } else {
+                            v.w = {{mtx, 1.0f}};
+                        }
+                    }
+                    out.push_back(std::move(tri));
+                }
+            }
+        }
+        return out;
+    }
+};
+
+// Entry j of a gos/gts set: (name, contents).
+std::vector<std::pair<std::string, View>> set_entries(const Bytes& d) {
+    const View v{d.data(), d.size()};
+    const uint16_t n = v.be16(8);
+    std::vector<uint32_t> offs;
+    for (uint16_t i = 0; i < n; ++i) offs.push_back(v.be32(0xC + 4 * i));
+    std::vector<std::pair<std::string, View>> r;
+    for (uint16_t i = 0; i < n; ++i) {
+        const uint32_t o = offs[i];
+        const uint32_t e = i + 1 < n ? offs[i + 1] : uint32_t(d.size());
+        if (e <= o || e > d.size()) throw Bad("damaged Wii file");
+        std::string name;
+        for (size_t k = 0; k < 0x20 && v.u8(o + k); ++k) name += char(v.u8(o + k));
+        r.emplace_back(name, v.sub(o, e - o));
+    }
+    return r;
+}
+
+// ---- arcade object writer --------------------------------------------------------------------------
+struct Templates { std::array<uint32_t, 22> opaque{}, transl{}; Bytes light; };
+
+uint32_t pack_normal(const float* n) {
+    const float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    const float s = l > 0 ? 1.0f / l : 1.0f;
+    const uint32_t x = uint32_t(int(std::lround(n[0] * s * 1023))) & 0x7ff;
+    const uint32_t y = uint32_t(int(std::lround(n[1] * s * 1023))) & 0x7ff;
+    const uint32_t z = uint32_t(int(std::lround(n[2] * s * 511))) & 0x3ff;
+    return x | y << 11 | z << 22;
+}
+std::array<float, 4> sphere(const std::vector<std::array<float, 3>>& pts) {
+    if (pts.empty()) return {0, 0, 0, 0};
+    float mn[3] = {1e30f, 1e30f, 1e30f}, mx[3] = {-1e30f, -1e30f, -1e30f};
+    for (const auto& p : pts) for (int k = 0; k < 3; ++k) mn[k] = std::min(mn[k], p[k]), mx[k] = std::max(mx[k], p[k]);
+    std::array<float, 4> c{(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2, 0};
+    for (const auto& p : pts) c[3] = std::max(c[3], std::sqrt((p[0] - c[0]) * (p[0] - c[0]) + (p[1] - c[1]) * (p[1] - c[1]) + (p[2] - c[2]) * (p[2] - c[2])));
+    return c;
+}
+struct OutVtx { float pos[3], nrm[3], uv[2]; std::vector<float> sw; };
+struct OutTri { int pass, mat; OutVtx v[3]; };
+
+Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<int, std::pair<int, int>>& texmap, const Templates& t) {
+    const int nw = nbones - 1;
+    const uint32_t fvf = 0x112 | (nw == 1 ? 4 : nw == 2 ? 6 : nw == 3 ? 8 : 0);
+    const uint32_t stride = 24 + 4 * uint32_t(nw);
+    std::map<std::pair<int, int>, std::vector<const OutTri*>> groups;
+    for (const auto& tr : tris) groups[{tr.pass, tr.mat}].push_back(&tr);
+    Bytes vb, ib;
+    struct S4 { int base, mat, s5, cnt; std::array<float, 4> sph; };
+    std::vector<S4> s4;
+    std::vector<std::array<int, 4>> s5;
+    std::vector<std::array<uint32_t, 22>> mats;
+    std::vector<std::array<float, 3>> all;
+    std::vector<int> op, tr;
+    for (const auto& [key, list] : groups) {
+        std::map<std::vector<uint32_t>, int> vmap;
+        const int base = int(vb.size() / stride), first = int(ib.size() / 2);
+        std::vector<std::array<float, 3>> pts;
+        for (const OutTri* tri : list)
+            for (const OutVtx& v : tri->v) {
+                std::vector<uint32_t> k(8 + v.sw.size());
+                std::memcpy(k.data(), v.pos, 12);
+                std::memcpy(k.data() + 3, v.nrm, 12);
+                std::memcpy(k.data() + 6, v.uv, 8);
+                std::memcpy(k.data() + 8, v.sw.data(), 4 * v.sw.size());
+                auto [it, fresh] = vmap.emplace(k, int(vmap.size()));
+                if (fresh) {
+                    for (float f : v.pos) putf(vb, f);
+                    for (int w = 0; w < nw; ++w) putf(vb, v.sw[size_t(w)]);
+                    put32(vb, pack_normal(v.nrm));
+                    putf(vb, v.uv[0]);
+                    putf(vb, v.uv[1]);
+                    pts.push_back({v.pos[0], v.pos[1], v.pos[2]});
+                }
+                if (it->second > 0xffff) throw Bad("Wii model too large");
+                put16(ib, uint16_t(it->second));
+            }
+        const int ntri = (int(ib.size() / 2) - first) / 3;
+        s5.push_back({5, first, ntri, ntri});
+        auto m = key.first ? t.transl : t.opaque;
+        const auto tx = texmap.count(key.second) ? texmap.at(key.second) : std::pair{0, -1};
+        m[0] = 0;
+        m[6] = uint32_t(tx.first);
+        m[11] = uint32_t(tx.second >= 0 ? tx.second : tx.first);
+        mats.push_back(m);
+        (key.first ? tr : op).push_back(int(s4.size()));
+        s4.push_back({base, int(mats.size()) - 1, int(s5.size()) - 1, 1, sphere(pts)});
+        all.insert(all.end(), pts.begin(), pts.end());
+    }
+    const uint32_t mask = (op.empty() ? 0 : 1) | (tr.empty() ? 0 : 2);
+    Bytes body;
+    std::vector<uint32_t> sec;
+    const uint32_t o0 = 0x34;
+    sec.push_back(o0);
+    put32(body, mask);
+    for (float f : sphere(all)) putf(body, f);
+    for (uint32_t v : {0u, 0u, ~0u, ~0u, ~0u, 0u, ~0u, ~0u, ~0u}) put32(body, v);
+    sec.push_back(o0 + uint32_t(body.size()));
+    sec.push_back(o0 + uint32_t(body.size()));
+    put32(body, 0); put32(body, 1);
+    sec.push_back(o0 + uint32_t(body.size()));
+    for (int v : {0, op.empty() ? -1 : op[0], tr.empty() ? -1 : tr[0], int(op.size()), int(tr.size())}) put32(body, uint32_t(v));
+    sec.push_back(o0 + uint32_t(body.size()));
+    for (const auto& r : s4) {
+        for (int v : {r.base, r.mat, r.s5, r.cnt}) put32(body, uint32_t(v));
+        for (float f : r.sph) putf(body, f);
+    }
+    sec.push_back(o0 + uint32_t(body.size()));
+    for (const auto& r : s5) for (int v : r) put32(body, uint32_t(v));
+    sec.push_back(o0 + uint32_t(body.size()));
+    const size_t s6 = body.size();
+    body.resize(body.size() + 44);
+    sec.push_back(o0 + uint32_t(body.size()));
+    for (const auto& m : mats) for (uint32_t v : m) put32(body, v);
+    sec.push_back(o0 + uint32_t(body.size()));
+    body.insert(body.end(), t.light.begin(), t.light.end());
+    align(body, 4);
+    const uint32_t idx_off = o0 + uint32_t(body.size());
+    body.insert(body.end(), ib.begin(), ib.end());
+    align(body, 4);
+    const uint32_t vtx_off = o0 + uint32_t(body.size());
+    body.insert(body.end(), vb.begin(), vb.end());
+    const uint32_t s6v[11] = {1, idx_off, vtx_off, 0, 0, 0, uint32_t(ib.size()), uint32_t(vb.size()), fvf, stride, 0};
+    std::memcpy(body.data() + s6, s6v, 44);
+    Bytes out;
+    for (uint32_t s : sec) put32(out, s);
+    for (uint32_t v : {1u, uint32_t(s4.size()), uint32_t(s5.size()), 1u}) put32(out, v);
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+// GameCube CMPR (8x8 tiles of four big-endian DXT1 blocks, indices MSB first) -> DXT1.
+Bytes cmpr_to_dxt1(int w, int h, View src) {
+    const int bw = w / 4, bh = h / 4;
+    Bytes dst(size_t(bw) * size_t(bh) * 8);
+    size_t p = 0;
+    for (int ty = 0; ty < bh; ty += 2)
+        for (int tx = 0; tx < bw; tx += 2)
+            for (int s = 0; s < 4; ++s, p += 8) {
+                const int bx = tx + (s & 1), by = ty + (s >> 1);
+                if (bx >= bw || by >= bh) continue;
+                uint8_t* o = dst.data() + (size_t(by) * size_t(bw) + size_t(bx)) * 8;
+                const uint16_t c0 = src.be16(p), c1 = src.be16(p + 2);
+                o[0] = uint8_t(c0); o[1] = uint8_t(c0 >> 8); o[2] = uint8_t(c1); o[3] = uint8_t(c1 >> 8);
+                for (int k = 0; k < 4; ++k) {
+                    const uint8_t x = src.u8(p + 4 + size_t(k));
+                    o[4 + k] = uint8_t(((x >> 6) & 3) | ((x >> 4) & 3) << 2 | ((x >> 2) & 3) << 4 | (x & 3) << 6);
+                }
+            }
+    return dst;
+}
+struct Tex { std::string name; int w, h; Bytes px; };
+
+Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig) {
+    const View ov{orig.data(), orig.size()};
+    const uint32_t n = uint32_t(texs.size());
+    const uint32_t hdr = 0x800;
+    if (12 + 20 * n + 4 > hdr) throw Bad("too many textures");
+    Bytes data, res;
+    for (const auto& t : texs) {
+        const uint32_t fmt = 0x2a | 0x0c << 8 | 1 << 16 | uint32_t(std::log2(t.w)) << 20 | uint32_t(std::log2(t.h)) << 24;
+        for (uint32_t v : {0x00040001u, uint32_t(data.size()), 0u, fmt, 0u}) put32(res, v);
+        data.insert(data.end(), t.px.begin(), t.px.end());
+        align(data, 0x80);
+    }
+    Bytes out;
+    for (int i = 0; i < 8; ++i) put32(out, 0);
+    set32(out, 4, n);
+    set32(out, 8, 0x20);
+    out.insert(out.end(), {'X', 'P', 'R', '0'});
+    put32(out, hdr + uint32_t(data.size()));
+    put32(out, hdr);
+    out.insert(out.end(), res.begin(), res.end());
+    put32(out, ~0u);
+    while (out.size() < 0x20 + hdr) out.push_back(0xad);
+    out.insert(out.end(), data.begin(), data.end());
+    const uint32_t on = ov.le32(4), ids = ov.le32(0x10);
+    const uint32_t p1 = uint32_t(out.size());
+    for (uint32_t i = 0; i < n; ++i) put32(out, 20 * i);
+    const uint32_t p2 = uint32_t(out.size());
+    for (uint32_t i = 0; i < n; ++i) put32(out, ov.le32(ids + 4 * (i % on)));  // the original's texture ids
+    const uint32_t p3 = uint32_t(out.size());
+    Bytes names;
+    for (uint32_t i = 0; i < n; ++i) {
+        put32(out, 4 * n + uint32_t(names.size()));
+        for (char c : texs[i].name) names.push_back(uint8_t(std::toupper(uint8_t(c))));
+        names.push_back(0);
+    }
+    out.insert(out.end(), names.begin(), names.end());
+    align(out, 16);
+    set32(out, 0xc, p1);
+    set32(out, 0x10, p2);
+    set32(out, 0x14, p3);
+    return out;
+}
+
+// One enemy set: Wii models gos (12 entries, the same order as `models`) + textures gts -> arcade mdl/tex.
+void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const char* gos, const char* gts,
+                 const char* mdl, const char* tex, uint32_t setid) {
+    const auto models = guerrilla_models(xbe);
+    const Bytes orig = read_file(media / mdl), origtex = read_file(media / tex);
+    const View ov{orig.data(), orig.size()};
+    const uint32_t n = ov.le32(4);
+    if (n == 0 || n > 4096) throw Bad("unexpected arcade file");
+    std::vector<uint32_t> offs(n + 1);
+    for (uint32_t i = 0; i < n; ++i) offs[i] = ov.le32(0x10 + 4 * i);
+    offs[n] = ov.le32(0xc);  // the name table follows the objects
+    auto objv = [&](uint32_t i) { return ov.sub(offs[i], offs[i + 1] - offs[i]); };
+    Templates t;
+    {
+        const View o0 = objv(0), o7 = objv(7);
+        for (int k = 0; k < 22; ++k) t.opaque[size_t(k)] = o0.le32(o0.le32(0x1c) + 4 * size_t(k)), t.transl[size_t(k)] = o7.le32(o7.le32(0x1c) + 4 * size_t(k));
+        const View l = o0.sub(o0.le32(0x20), 0x44);
+        t.light.assign(l.p, l.p + 0x44);
+    }
+    const Bytes gosb = read_file(wii / "mdl" / "ninja" / gos), gtsb = read_file(wii / "tex" / "ninja" / gts);
+    const auto wmodels = set_entries(gosb);
+    if (wmodels.size() != models.size()) throw Bad("unexpected Wii file");
+    std::map<std::string, View> tset;
+    for (const auto& [unused, v] : set_entries(gtsb)) {  // (a texture entry: u32 size, then its name)
+        std::string name;
+        for (size_t k = 4; k < 0x24 && v.u8(k); ++k) name += char(v.u8(k));
+        tset[name] = v;
+    }
+    std::vector<Tex> texs;
+    std::map<std::string, int> texidx;
+    auto texture = [&](const std::string& file) -> int {
+        std::string key = file;
+        if (key.size() > 4 && key.compare(key.size() - 4, 4, ".gvr") == 0) key.resize(key.size() - 4);
+        const auto it = tset.find(key);
+        if (it == tset.end()) return -1;
+        if (const auto f = texidx.find(key); f != texidx.end()) return f->second;
+        const View e = it->second;
+        size_t g = 0;
+        while (g + 16 <= e.n && std::memcmp(e.p + g, "GVRT", 4)) g += 4;
+        if (g + 16 > e.n) throw Bad("damaged Wii texture");
+        const int fmt = e.u8(g + 11), w = e.be16(g + 12), h = e.be16(g + 14);
+        if (fmt != 0xe || w < 8 || h < 8 || w > 1024 || h > 1024) throw Bad("unsupported Wii texture");
+        texs.push_back({key, w, h, cmpr_to_dxt1(w, h, e.sub(g + 16, size_t(w) * size_t(h) / 2))});
+        return texidx[key] = int(texs.size()) - 1;
+    };
+    std::map<uint32_t, Bytes> fresh;
+    for (size_t k = 0; k < models.size(); ++k) {
+        const View mv = wmodels[k].second;
+        const NN nn(mv.sub(0x40, mv.n - 0x40));  // (after the entry's name header)
+        const auto wpar = nn.parents();
+        const auto names = nn.tex_names();
+        std::map<int, std::pair<int, int>> texmap;
+        const auto mats = nn.materials();
+        for (size_t i = 0; i < mats.size(); ++i) {
+            const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? texture(names[size_t(mats[i].diffuse)]) : -1;
+            const int s = mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
+            texmap[int(i)] = {std::max(d, 0), s};
+        }
+        // This model's parts (+ the shared hands for the first one); the others leave the hands out.
+        std::vector<Part> parts = models[k].parts;
+        std::set<int> skip;
+        for (const auto& h : models[k].hands) {
+            if (k == 0) parts.push_back(h);
+            else skip.insert(a2w(h.bones.at(0)));
+        }
+        std::map<int, size_t> self;
+        std::map<int, std::vector<size_t>> member;
+        std::vector<std::vector<int>> bones(parts.size());
+        for (size_t i = 0; i < parts.size(); ++i) {
+            for (int a : parts[i].bones) bones[i].push_back(a2w(a));
+            self[bones[i].at(0)] = i;
+            for (int w : bones[i]) member[w].push_back(i);
+        }
+        auto parent = [&](int b) { const auto it = wpar.find(b); return it == wpar.end() ? -1 : it->second; };
+        std::vector<std::vector<OutTri>> per(parts.size());
+        for (const Tri& tri : nn.triangles()) {
+            std::vector<std::pair<int, float>> tot;
+            for (const Vtx& v : tri.v)
+                for (const auto& [m, x] : v.w) {
+                    auto it = std::find_if(tot.begin(), tot.end(), [&](auto& e) { return e.first == m; });
+                    if (it == tot.end()) tot.emplace_back(m, x); else it->second += x;
+                }
+            if (tot.empty()) continue;
+            const int d = std::max_element(tot.begin(), tot.end(), [](auto& a, auto& b) { return a.second < b.second; })->first;
+            if (skip.count(d)) continue;
+            long part = -1;
+            for (int b = d, guard = 0; b >= 0 && part < 0 && guard < 64; ++guard) {
+                if (const auto s = self.find(b); s != self.end()) part = long(s->second);
+                else if (const auto mb = member.find(b); mb != member.end() && !mb->second.empty()) part = long(mb->second[0]);
+                else b = parent(b);
+            }
+            if (part < 0) continue;
+            const auto& bl = bones[size_t(part)];
+            OutTri o{tri.pass, tri.mat, {}};
+            for (int c = 0; c < 3; ++c) {
+                const Vtx& v = tri.v[c];
+                OutVtx& ov2 = o.v[c];
+                std::memcpy(ov2.pos, v.pos, 12);
+                std::memcpy(ov2.nrm, v.nrm, 12);
+                std::memcpy(ov2.uv, v.uv, 8);
+                ov2.sw.assign(bl.size(), 0.0f);
+                for (const auto& [m, x] : v.w) {
+                    int b = m;
+                    for (int guard = 0; b >= 0 && std::find(bl.begin(), bl.end(), b) == bl.end() && guard < 64; ++guard) b = parent(b);
+                    const auto it = std::find(bl.begin(), bl.end(), b);
+                    ov2.sw[it == bl.end() ? 0 : size_t(it - bl.begin())] += x;
+                }
+                float s = 0;
+                for (float x : ov2.sw) s += x;
+                if (s <= 0) s = 1;
+                for (float& x : ov2.sw) x /= s;
+            }
+            per[size_t(part)].push_back(std::move(o));
+        }
+        for (size_t i = 0; i < parts.size(); ++i) {
+            const uint32_t obj = parts[i].obj;
+            if ((obj >> 16) != setid || (obj & 0xffff) >= n || fresh.count(obj & 0xffff) || per[i].empty()) continue;
+            fresh[obj & 0xffff] = write_object(per[i], int(bones[i].size()), texmap, t);
+        }
+    }
+    // The set: converted objects, the others as they were, then the names.
+    Bytes out;
+    for (uint32_t v : {0u, n, 0x10u, 0u}) put32(out, v);
+    out.resize(0x10 + 4 * size_t(n));
+    for (uint32_t i = 0; i < n; ++i) {
+        set32(out, 0x10 + 4 * size_t(i), uint32_t(out.size()));
+        if (const auto f = fresh.find(i); f != fresh.end()) out.insert(out.end(), f->second.begin(), f->second.end());
+        else { const View o = objv(i); out.insert(out.end(), o.p, o.p + o.n); }
+        align(out, 4);
+    }
+    std::vector<uint32_t> noffs;
+    for (uint32_t i = 0; i < n; ++i) {
+        noffs.push_back(uint32_t(out.size()));
+        size_t s = ov.le32(offs[n] + 4 * size_t(i));
+        do out.push_back(ov.u8(s)); while (ov.u8(s++));
+    }
+    align(out, 4);
+    set32(out, 0xc, uint32_t(out.size()));
+    for (uint32_t v : noffs) put32(out, v);
+    const Bytes tp = write_texpack(texs, origtex);
+    for (const auto& [name, data] : {std::pair<const char*, const Bytes*>{mdl, &out}, std::pair<const char*, const Bytes*>{tex, &tp}}) {
+        std::ofstream f(dir / name, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
+        if (!f) throw Bad(std::string("can't write ") + name);
+    }
+}
+
+fs::path game_dir() {
+    const char* root = std::getenv("GSQUAD_GAME_DIR");
+    return root && *root ? fs::path(root) : fs::path("work/fs");
+}
+}  // namespace
+
+bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, const fs::path& out, std::string* error) {
+    std::error_code ec;
+    const fs::path tmp = out.string() + ".new";
+    fs::remove_all(tmp, ec);
+    fs::create_directories(tmp, ec);
+    try {
+        const Xbe x(xbe);
+        convert_set(wii, media, x, tmp, "objset_chr_guerrilla.gos", "texset_chr_guerrilla.gts", "mdl_chr_guerrilla.bin", "tex_chr_guerrilla.bin", 32);
+        std::ofstream(tmp / "version.txt") << kVersion << '\n';
+    } catch (const std::exception& e) {
+        fs::remove_all(tmp, ec);
+        if (error) *error = e.what();
+        return false;
+    }
+    fs::remove_all(out, ec);
+    fs::rename(tmp, out, ec);
+    if (ec && error) *error = ec.message();
+    return !ec;
+}
+
+fs::path overlay_dir() {
+    static std::once_flag once;
+    static fs::path dir;
+    std::call_once(once, [] {
+        const char* on = std::getenv("GSQUAD_WII_NINJA");
+        if (!on || std::strcmp(on, "1")) return;
+        std::error_code ec;
+        const fs::path out = "work/wiidata/ninja";
+        if (!fs::exists("work/wiidata/import.txt", ec)) {
+            std::fprintf(stderr, "[ninja] Ninja mode is on but the Wii content isn't imported (Game files page): arcade enemies\n");
+            return;
+        }
+        int have = 0;
+        std::ifstream(out / "version.txt") >> have;
+        if (have != kVersion) {
+            std::string err;
+            const fs::path game = game_dir();
+            if (!convert("work/wiidata/files", game / "media", game / "vsg.xbe", out, &err)) {
+                std::fprintf(stderr, "[ninja] can't convert the Wii Ninja enemies (%s): arcade enemies\n", err.c_str());
+                return;
+            }
+            std::fprintf(stderr, "[ninja] converted the Wii Ninja enemies\n");
+        }
+        dir = out;
+    });
+    return dir;
+}
+}  // namespace gsq::ninja

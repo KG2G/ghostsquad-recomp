@@ -168,6 +168,10 @@ const std::vector<Option> kOptions = {
     {"region", "GSQUAD_REGION", "Game", "Language",
      "The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
+    {"wii_ninja", "GSQUAD_WII_NINJA", "Game", "Ninja mode (Wii)",
+     "The enemies of the Wii version's Ninja mode, converted from your own Wii files (import them on the Game "
+     "files page first; without them the enemies stay as in the arcade). For now: the guerrillas.",
+     {{"0", "Off"}, {"1", "On"}}, "0"},
     {"ic_cards", "GSQUAD_IC_CARDS", "Game", "IC cards",
      "The cabinet's card readers: a card keeps a player's name, rank and progress from game to game. Choose each "
      "player's card below; \"New card\" makes one the next time that player starts.",

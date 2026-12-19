@@ -30,6 +30,7 @@ add_library(gsq_runtime STATIC
   src/profiler.cpp
   ${PROJECT_SOURCE_DIR}/games/ghostsquad/hooks.cpp
   ${PROJECT_SOURCE_DIR}/games/ghostsquad/game_state.cpp
+  ${PROJECT_SOURCE_DIR}/games/ghostsquad/ninja.cpp
   src/mmio.cpp
   src/kernel/kernel.cpp
   src/kernel/objects.cpp
