@@ -92,7 +92,7 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
   separate mice, lightguns and Wiimotes are read from `/dev/input` (be in the `input` group); on Windows mice and
   lightguns through Raw Input and Wiimotes over HID.
 - **Game files**: install as above.
-- **Updates**: when the launcher starts it can check GitHub for a newer version (Updates > Check for updates; off for now). If there is one, its
+- **Updates**: when the launcher starts it can check GitHub for a newer version (Updates > Check for updates; on by default). If there is one, its
   changes are shown and you choose whether to update: only the program file is downloaded (its SHA-256 checked
   against the release) and replaced, then it restarts -- the installed game, settings and saves stay.
 
