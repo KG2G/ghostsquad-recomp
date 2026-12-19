@@ -1676,6 +1676,21 @@ bool gs_scope_strip(const DrawState& d) {
     }
     return true;
 }
+// After a player is killed: a faint grain over the picture, a 4 x 4 grid of 160 x 120 tiles, blended, from a 64 x 64
+// texture (format 0x19) that changes every frame (animated: no one hash). In widescreen the outer columns' outer
+// vertices go to the screen edge, so the grain covers the side areas too.
+bool gs_death_grain(const DrawState& d) {
+    if (!d.blend || d.tex[0].w != 64 || d.tex[0].h != 64 || d.tex[0].fmt != 0x19 || g_draw_vx.size() != g_draw_vertices) return false;
+    if (std::fabs(d.bx1 - d.bx0 - 160.0f) > 1.0f || std::fabs(d.by1 - d.by0 - 120.0f) > 1.0f) return false;
+    const bool left = d.bx0 < 0.5f, right = d.bx1 > 639.5f;
+    if (!left && !right) return false;
+    g_hud_sides.assign(g_draw_vertices, 0.0f);
+    for (size_t i = 0; i < g_draw_vertices; ++i) {
+        if (left && g_draw_vx[i] < 0.5f) g_hud_sides[i] = -1.0f;
+        if (right && g_draw_vx[i] > 639.5f) g_hud_sides[i] = 1.0f;
+    }
+    return true;
+}
 
 // The game's own aiming cursor (its menus, the entry and loading screens): a flat 2D square sprite from its textures, 20-90 pixels across,
 // centred on where the game aims a player's gun (gsq::game_aim, 640 x 480 picture coordinates). The frame it was
@@ -1721,6 +1736,7 @@ bool hud_enabled(const DrawState& d) {
     if (g_gs_rules) {
         if (!d.flat2d || g_draw_vertices == 0 || d.full_screen_2d) return false;
         if (gs_scope_strip(d)) return true;  // (with the HUD kept in 4:3 too)
+        if (gs_death_grain(d)) return true;
         return g_wide_hud && gs_hud(d);
     }
     // GSQUAD_TRACE_HUD_TEX=1 (testing): each texture drawn flat in 2D during gameplay, with where (up to 12

@@ -148,6 +148,7 @@ static bool turbo_on() {
 }
 static CabinetState g_det_state;  // (det_latch)
 static bool trigger_held(int p) { return det::g_on ? g_det_state.gun[p].trigger : scripted() ? g_state.gun[p].trigger : g_q.trigger[p].shown(); }
+bool trigger_down(int p) { return trigger_held(p & 1); }
 
 // The controls as they are now, taps included (g_m held).
 static CabinetState live_state() {

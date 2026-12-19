@@ -45,6 +45,8 @@ void set_wide_aim(bool on);  // (the pause menu)
 // Turbo fire cheat (GSQUAD_CHEAT_TURBO): while the trigger is held, the game sees it pressed and
 // released over and over -- for a weapon that fires once per pull (set each vblank from the game).
 void set_single_shot_weapon(int p, bool single);
+// Player p's trigger as the game sees it (held / not; scripts and netplay included).
+bool trigger_down(int p);
 bool single_shot_weapon(int p);  // (the Turbo fire cheat's Turbo button)
 // The weapon cheat takes the Change weapon button over (hooks.cpp): the game doesn't see it then.
 void set_change_taken(int p, bool taken);
