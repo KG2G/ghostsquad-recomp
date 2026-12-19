@@ -57,7 +57,7 @@ GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./ghostsquad
 | `GSQUAD_RECOIL_MS` | Recoil pulse length: how long `P1/P2_CtmRecoil` stays on per shot (Controls tab) | milliseconds, `50` default (in steps of a game frame, 1/60 s) |
 | `GSQUAD_DAMAGE_MS` | Damage pulse length: how long `P1/P2_Damaged` stays on when hit (Controls tab) | milliseconds, `250` default |
 | `GSQUAD_CHECK_UPDATES` | Check for updates | `1`, `0` |
-| `GSQUAD_FREEPLAY` | Free play | `1` (default), `0` |
+| `GSQUAD_FREEPLAY` | Free play | `1`, `0` (default) |
 | `GSQUAD_DIFFICULTY` | Enemies (test menu GAME ASSIGNMENTS > DIFFICULTY) | `menu` (the test menu selection), `0` easy, `1` normal (factory), `2` hard |
 | `GSQUAD_LIFE` | Life in blocks: a normal hit costs one (body armor halves hits; a continue gives 4) | `menu`, `1`-`7` (factory `4`) |
 | `GSQUAD_ADVERTISE_SOUND` | Attract mode sound | `menu`, `1` on, `0` off |
