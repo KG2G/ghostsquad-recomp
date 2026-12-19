@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 2;
+constexpr int kVersion = 3;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -472,7 +472,17 @@ Bytes cmpr_to_dxt1(int w, int h, View src) {
             }
     return dst;
 }
-struct Tex { std::string name; int w, h; Bytes px; };
+struct Tex { std::string name; int w, h; Bytes px; bool alpha = false; };
+// A DXT1 texture with transparent texels (a 3-colour block using index 3).
+bool has_alpha(const Bytes& px) {
+    for (size_t o = 0; o + 8 <= px.size(); o += 8) {
+        if ((px[o] | px[o + 1] << 8) > (px[o + 2] | px[o + 3] << 8)) continue;
+        for (int k = 4; k < 8; ++k)
+            for (int sh = 0; sh < 8; sh += 2)
+                if (((px[o + size_t(k)] >> sh) & 3) == 3) return true;
+    }
+    return false;
+}
 
 Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig) {
     const View ov{orig.data(), orig.size()};
@@ -560,6 +570,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         const int fmt = e.u8(g + 11), w = e.be16(g + 12), h = e.be16(g + 14);
         if (fmt != 0xe || w < 8 || h < 8 || w > 1024 || h > 1024) throw Bad("unsupported Wii texture");
         texs.push_back({key, w, h, cmpr_to_dxt1(w, h, e.sub(g + 16, size_t(w) * size_t(h) / 2))});
+        texs.back().alpha = has_alpha(texs.back().px);
         return texidx[key] = int(texs.size()) - 1;
     };
     std::map<uint32_t, Bytes> fresh;
@@ -610,7 +621,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             }
             for (const size_t part : targets) {
             const auto& bl = bones[part];
-            OutTri o{tri.pass, tri.mat, {}};
+            // (the Wii model's second mesh group is its skinned meshes, not see-through ones: the arcade's
+            // transparent pass only for textures with transparent texels)
+            const auto tm = texmap.find(tri.mat);
+            const bool alpha = tm != texmap.end() && size_t(tm->second.first) < texs.size() && texs[size_t(tm->second.first)].alpha;
+            OutTri o{alpha ? 1 : 0, tri.mat, {}};
             for (int c = 0; c < 3; ++c) {
                 const Vtx& v = tri.v[c];
                 OutVtx& ov2 = o.v[c];
