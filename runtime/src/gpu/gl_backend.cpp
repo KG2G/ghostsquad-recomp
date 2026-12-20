@@ -829,7 +829,7 @@ const char* const kDrawBlock = R"(layout(std140, binding = 0) uniform Draw {
     float uWideShift;       // 1: HUD pieces move out (per-vertex side in hudSide[])
     int uHudBase;           // hudSide index = vertex index - uHudBase
     float uPointScale;      // render scale for point sizes a vertex program writes (oPts)
-    float uPad;
+    float uClipRight;       // > 0: the fade past uClipX.y over this many pixels instead of uClipX.z
     vec4 uNativeSnap;       // .x > 1: stage 0 sampled at the native pixel's centre (.x render scale, .y 4:3 left edge)
     vec4 uUvClamp;          // .z > .x: stage 0's coordinates kept half a texel inside this box (before uTexScale)
 };
@@ -1113,7 +1113,8 @@ void main() {
              std::string(ops[d.alpha_func & 7]) + ")) discard; }\n";
     }
     s += "    if (uClipX.z > 0.0) {\n"
-         "        float f = clamp(1.0 - max(uClipX.x - gl_FragCoord.x, gl_FragCoord.x - uClipX.y) / uClipX.z, 0.0, 1.0);\n"
+         "        float zr = uClipRight > 0.0 ? uClipRight : uClipX.z;\n"
+         "        float f = clamp(1.0 - max((uClipX.x - gl_FragCoord.x) / uClipX.z, (gl_FragCoord.x - uClipX.y) / zr), 0.0, 1.0);\n"
          "        f = f * f * (3.0 - 2.0 * f);\n"
          "        if (uClipX.w > 3.5) outc = vec4(0.0, 0.0, 0.0, 1.0 - f);\n"
          "        else {\n"
@@ -1148,7 +1149,7 @@ struct DrawUbo {
     float wide_shift;
     int32_t hud_base;
     float point_scale;
-    float pad;
+    float clip_right;  // (uClipRight)
     float native_snap[4];  // .x render scale, .y the 4:3 part's left edge (framebuffer x); .x 0: off
     float uv_clamp[4];     // stage 0's texture coordinate box (u0, v0, u1, v1); u1 <= u0: off
 };
@@ -3349,10 +3350,14 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     const bool rank_band = rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
                            d.bx1 >= float(d.surf.width) - 1.0f;
     if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || rank_bg || rank_under || rank_band)) {
-        const float band = ((rank_bg || rank_under || rank_band) ? 64.0f : 32.0f) * float(g_scale);  // (the table's metal is bright to its edge: a longer fade)
+        // (the table's metal is bright to its edges, brighter at the left: longer fades, the left's longer still so
+        // both sides darken alike)
+        const bool rank = rank_bg || rank_under || rank_band;
+        const float band = (rank ? 96.0f : 32.0f) * float(g_scale), band_r = (rank ? 64.0f : 32.0f) * float(g_scale);
         g_draw_ubo.clip_x[0] = float(side_w) + band;
-        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
+        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band_r;
         g_draw_ubo.clip_x[2] = band;
+        g_draw_ubo.clip_right = band_r;
         g_draw_ubo.clip_x[3] = 3.0f;  // (the colour to black, its alpha as it is)
     }
     if (red_piece) {  // (fading out by the middle of the bars)
@@ -3363,6 +3368,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     }
     submit_draw();
     std::memcpy(g_draw_ubo.clip_x, saved_clip_x, sizeof saved_clip_x);
+    g_draw_ubo.clip_right = 0.0f;
     // Mode 4: black bars, the picture's outer kEdgeFade pixels fading into them (the quads reach into the 4:3 part).
     // The card entry screen: see below.
     constexpr float kEdgeFade = 32.0f, kCardBarEdge = 14.0f;
