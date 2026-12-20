@@ -6,6 +6,7 @@
 #ifdef GSQUAD_HAVE_VULKAN
 #include "gpu/vk_present.h"
 #include "gpu/gl_device.h"
+#include "gpu/grade.h"
 #endif
 #include "nv2a.h"
 
@@ -1474,6 +1475,7 @@ u32 reg_read(void*, u32 addr, unsigned size) {
 }
 
 bool g_det_put = false;  // (under g.m) the guest moved PUT: drain once the register write is done
+int g_dac_index = 0, g_dac_comp = 0;  // (under g.m) the video DAC palette's write position
 void reg_write_locked(void*, u32 addr, u32 v, unsigned size);
 void reg_write(void* p, u32 addr, u32 v, unsigned size) {
     // (Pipelined: any register but PUT -- the GPU stopped at a fixed point first. PUT: it runs on by itself.)
@@ -1498,6 +1500,19 @@ void reg_write(void* p, u32 addr, u32 v, unsigned size) {
 void reg_write_locked(void*, u32 addr, u32 v, unsigned size) {
     std::lock_guard lk(g.m);
     const u32 off = addr - kBase;
+    // GSQUAD_TRACE_DISPLAY=1 (testing): writes to the display blocks (PCRTC, PRMCIO, PRAMDAC, PRMDIO: the palette / gamma ramp).
+    if (static const bool td = std::getenv("GSQUAD_TRACE_DISPLAY") != nullptr; td && off >= 0x600000 && off < 0x700000) {
+        static int n = 0;
+        if (n++ < 4000) std::fprintf(stderr, "[display] %08x <- %08x (%u)\n", off, v, size);
+    }
+    // The video DAC's palette (PRMDIO, VGA style): the write index, then red, green, blue per entry (the index moving
+    // on). On the Xbox it is the gamma ramp (D3D SetGammaRamp): Ghost Squad sets a brightening curve the cabinet shows.
+    if (off == 0x6813C8 && size == 1) {
+        g_dac_index = int(v & 0xFF), g_dac_comp = 0;
+    } else if (off == 0x6813C9 && size == 1) {
+        gpu::grade::set_ramp_entry(g_dac_index, g_dac_comp, u8(v));
+        if (++g_dac_comp == 3) g_dac_comp = 0, g_dac_index = (g_dac_index + 1) & 0xFF;
+    }
     const u32 r = off & ~3u;
     if (size < 4) {  // merge partial writes into the register file
         const u32 shift = 8 * (off & 3), mask = ((1u << (8 * size)) - 1) << shift;
