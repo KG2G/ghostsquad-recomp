@@ -13,3 +13,4 @@
 0x0007f110  # mission select: a mission's highest level (all levels cheat)
 0x0002c000  # a player's card record copied: the weapon / costume choices' copies (all weapons / costumes cheats)
 0x0001b850  # a shot takes its rounds from the weapon slot (infinite ammo, every weapon / mode)
+0x002034c4  # the XDK USB driver's TD completion: a broken transfer chain mended (usb_td_walk_guard)

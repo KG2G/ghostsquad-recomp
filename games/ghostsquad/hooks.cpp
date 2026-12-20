@@ -18,6 +18,7 @@
 #include "kernel/ps.h"
 #include "scheduler.h"
 #include "platform.h"
+#include "log.h"
 #include "io/cards.h"
 #include "io/input.h"
 #include "io/jvs.h"
@@ -654,8 +655,59 @@ bool wide_aim(Cpu& c) {
     return true;
 }
 
+// ---- The XDK USB driver's TD completion (fn_002034c4, edx = a finished TD; the same driver bug as VC3's fn_001ac5a4).
+// For a transfer it ends early (a short packet, a cancel) it frees the transfer's remaining TDs, from its ED's HeadP up
+// to the one marked last (+0x1C bit 1), reading each TD's NextTD before it checks that mark. A rare crash ("unmapped
+// guest memory 7ffffff8" in fn_002034c4, 2026-12-19, ~33 s after start) is that walk reaching a TD whose NextTD is
+// 0xFFFFFFFF (the ED's empty placeholder TD with a stale "last" mark). The walk is followed first here: a NextTD
+// outside RAM is pointed at the ED's tail (and that TD marked last), so the walk ends with the ED empty instead.
+void usb_td_walk_guard(const Cpu& c) {
+    const uint32_t base = rd<uint32_t>(0x005081E0);  // physical -> virtual
+    auto ok = [&](uint32_t virt) { return virt - base < mem::kRamSize - 0x40; };
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr; tr) {  // (testing)
+        static int n = 0;
+        if (n++ < 20)
+            std::fprintf(stderr, "[usb] %.2f s: TD done %08x (base %08x) status %08x ED %08x\n", log::uptime(), c.edx, base,
+                         ok(c.edx) ? rd<uint32_t>(c.edx) : 0u, ok(c.edx) ? rd<uint32_t>(c.edx + 0x14) : 0u);
+    }
+    if (!base || !ok(c.edx)) return;
+    const uint32_t ed = rd<uint32_t>(c.edx + 0x14);
+    if (!ok(ed)) return;
+    const uint32_t tail = rd<uint32_t>(ed + 4) & ~0xFu;
+    uint32_t phys = rd<uint32_t>(ed + 8) & ~0xFu;
+    for (int i = 0; i < 64 && phys < mem::kRamSize - 0x40; ++i) {
+        const uint32_t td = base + phys;
+        // GSQUAD_TEST_USB_BREAK=S (testing): once, after S seconds, the crash's state made on purpose.
+        if (static const double brk = std::getenv("GSQUAD_TEST_USB_BREAK") ? std::atof(std::getenv("GSQUAD_TEST_USB_BREAK")) : 0;
+            brk > 0 && log::uptime() > brk) {
+            static bool done = false;
+            if (!done) {
+                done = true;
+                wr<uint32_t>(td + 8, 0xFFFFFFFFu);
+                wr<uint8_t>(td + 0x1C, uint8_t(rd<uint8_t>(td + 0x1C) | 2));
+                std::fprintf(stderr, "[usb] test: TD %08x NextTD broken\n", phys);
+            }
+        }
+        const bool last = rd<uint8_t>(td + 0x1C) & 2;
+        const uint32_t next = rd<uint32_t>(td + 8);
+        static const bool off = std::getenv("GSQUAD_USB_GUARD") && !std::strcmp(std::getenv("GSQUAD_USB_GUARD"), "0");  // (testing)
+        if ((next & ~0xFu) >= mem::kRamSize - 0x40 && !off) {
+            wr<uint32_t>(td + 8, tail);
+            wr<uint8_t>(td + 0x1C, uint8_t(rd<uint8_t>(td + 0x1C) | 2));
+            static int logged = 0;
+            if (logged++ < 10)
+                std::fprintf(stderr, "[usb] %.2f s: a broken transfer chain mended (TD %08x NextTD %08x -> tail %08x): crash avoided\n",
+                             log::uptime(), phys, next, tail);
+            return;
+        }
+        if (last) return;
+        phys = next & ~0xFu;
+    }
+}
+
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
+        case 0x002034c4: usb_td_walk_guard(c); return false;
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0001b850: shot_fired(c); return false;
