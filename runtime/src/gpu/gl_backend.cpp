@@ -3349,7 +3349,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     const bool rank_band = rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
                            d.bx1 >= float(d.surf.width) - 1.0f;
     if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || rank_bg || rank_under || rank_band)) {
-        const float band = 32.0f * float(g_scale);
+        const float band = ((rank_bg || rank_under || rank_band) ? 64.0f : 32.0f) * float(g_scale);  // (the table's metal is bright to its edge: a longer fade)
         g_draw_ubo.clip_x[0] = float(side_w) + band;
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
         g_draw_ubo.clip_x[2] = band;
