@@ -752,17 +752,22 @@ void gun_follow(int p, uint32_t model) {
     const float kick = since < 6 ? float(6 - since) / 6.0f : 0.0f;
     // GSQUAD_TEST_GUN_BASE_FILE=file (test): lines of 6 numbers (position x y z, rotation x y z) added to the pose,
     // one line per second from vblank GSQUAD_TEST_GUN_BASE_FROM.
-    static const std::vector<std::array<float, 6>> base = [] {
-        std::vector<std::array<float, 6>> v;
+    static const std::vector<std::array<float, 7>> base = [] {
+        std::vector<std::array<float, 7>> v;
         if (const char* f = std::getenv("GSQUAD_TEST_GUN_BASE_FILE"))
             if (std::FILE* fp = std::fopen(f, "r")) {
                 char line[256];
-                std::array<float, 6> b{};
-                while (std::fgets(line, sizeof line, fp))
-                    if (std::sscanf(line, "%f %f %f %f %f %f", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) v.push_back(b);
+                std::array<float, 7> b{};
+                while (std::fgets(line, sizeof line, fp)) {
+                    b[6] = 0;  // (7th: player 2's x moved by that much more, outward)
+                    if (std::sscanf(line, "%f %f %f %f %f %f %f", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5], &b[6]) >= 6) v.push_back(b);
+                }
                 std::fclose(fp);
             }
-        if (v.empty()) v.push_back({0, 0.05f, 0, -0.15f, -0.40f, 0});  // (player 1's; mirrored for player 2)
+        // Player 1's: out to the left corner and nearer, the arm's open end below the picture (user: "closer to the
+        // player side and the arms closer to the screen"); mirrored for player 2, whose model already reaches further
+        // out (the gun sits right of its origin), so 0.3 less.
+        if (v.empty()) v.push_back({-0.45f, 0, -0.35f, -0.15f, -0.25f, 0, -0.3f});
         return v;
     }();
     static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_BASE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_BASE_FROM"), nullptr, 10) : 0;
@@ -786,7 +791,7 @@ void gun_follow(int p, uint32_t model) {
             io::request_shot(name);
         }
     }
-    if (std::getenv("GSQUAD_TEST_GUN_BASE_FILE") && now >= from && (now - from) % 60 == 40 && (now - from) / 60 < base.size()) {
+    if (std::getenv("GSQUAD_TEST_GUN_BASE_FILE") && now >= from && (now - from) % 60 == 40 && (now - from) / 60 < base.size() && !std::getenv("GSQUAD_TEST_GUN_TIME_STEP")) {
         char name[32];
         std::snprintf(name, sizeof name, "gunpose_%02lu", (now - from) / 60);
         io::request_shot(name);
@@ -809,7 +814,7 @@ void gun_follow(int p, uint32_t model) {
             }
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
-    const float d_pos[3] = {side * B[0] + ax * k.px, B[1] + ay * k.py, B[2] - kick * k.kz},
+    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py, B[2] - kick * k.kz},
                 d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw, side * B[5]};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
