@@ -1630,6 +1630,7 @@ constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
 u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was last drawn in
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsRankingBackground = 0x0a814f855fff6808ull;
+constexpr u64 kGsRankingSheet = 0x09183bfcac68a8d8ull;  // the score table's sprite sheet (rows, bottom band)
 constexpr u64 kGsCardHelp = 0x1ffa9e60cd17aa9eull;  // "How to use your IC card" (attract): blended over the demo's 3D
 constexpr u64 kGsTitleMap = 0x065f32849fbb0d75ull;  // the title screen's world map (the sprite-built title after a demo)  // THE TOP OF GHOST SQUAD (the score table) behind its rows
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
@@ -3296,9 +3297,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             for (const Vertex& v : tris) { soft_tris.push_back(v); soft_tris.back().x = 2.0f * edge - v.x; }
         soft_px = 40.0f * float(g_scale), soft_mode = 3.0f;
     }
-    // The score table (THE TOP OF GHOST SQUAD): its metal background keeps its whole 4:3 picture, plain black bars.
+    // The score table (THE TOP OF GHOST SQUAD): its metal background keeps its whole 4:3 picture, black bars, its outer
+    // 16 pixels fading to black (the title starts ~18 pixels in). Faded alike: its bottom band (y 417-480, the whole
+    // width, from the table's sprite sheet) and the full-screen 640x480 layer under it (showing through at the bottom).
+    static u64 rank_epoch = ~0ull;
     const bool rank_bg = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f &&
                          d.bx1 >= float(d.surf.width) - 1.0f;
+    if (rank_bg) rank_epoch = g_epoch;
+    const bool rank_up = side_w > 0 && rank_epoch != ~0ull && rank_epoch + 1 >= g_epoch;
+    const bool rank_fade = rank_bg || (rank_up && d.full_screen_2d && d.tex_used && d.tex[0].w == 640 && d.tex[0].h == 480) ||
+                           (rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
+                            d.bx1 >= float(d.surf.width) - 1.0f);
     // The IC card help (attract): a 4:3 picture blended over the demo's 3D and HUD -- black bars, not the demo at the sides.
     const bool card_help = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsCardHelp && d.bx0 <= 1.0f &&
                            d.bx1 >= float(d.surf.width) - 1.0f;
@@ -3351,8 +3360,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title)
     // instead of a hard edge.
     // (The IC card help likewise, over 48 pixels: its wall is bright to the right edge.)
-    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || card_help)) {
-        const float band = (card_help ? 48.0f : 32.0f) * float(g_scale);
+    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || card_help || rank_fade)) {
+        const float band = (card_help ? 48.0f : rank_fade ? 16.0f : 32.0f) * float(g_scale);
         g_draw_ubo.clip_x[0] = float(side_w) + band;
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
         g_draw_ubo.clip_x[2] = band;
