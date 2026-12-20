@@ -2233,6 +2233,30 @@ void setup_draw(const DrawState& d, dev::Program prog) {
             rs.sx -= band;
             rs.sw += 2 * band;
         }
+        // A blended full-screen picture over the 3D scene keeping its 4:3 shape (the darkened, ghosted layer behind
+        // MISSION CLEARED): its outer columns fade out towards the 4:3 edge instead of ending in a hard cut.
+        const bool overlay_picture = d.flat2d && d.blend && d.tex_used && !stretch && !shot_effect &&
+                                     (d.tex[0].w > 256 || d.tex[0].h > 256) && !(d.tex[0].w == 640 && d.tex[0].h == 480) &&
+                                     !(d.tex[0].w == 512 && d.tex[0].h == 512 && d.tex[0].linear) &&  // (briefing video: own bars)
+                                     d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f && d.by0 <= 1.0f &&
+                                     d.by1 >= float(d.surf.height) - 1.0f && g_3d_epoch == g_epoch;
+        if (overlay_picture && u.clip_x[2] <= 0.0f) {
+            const int band = g_cur_native_w * g_scale * 48 / 640;
+            const bool alpha_blend = d.sfactor == 0x0302 && d.dfactor == 0x0303;
+            u.clip_x[0] = float(rs.sx + band);
+            u.clip_x[1] = float(rs.sx + rs.sw - band);
+            u.clip_x[2] = float(std::max(band, 1));
+            u.clip_x[3] = alpha_blend ? 1.0f : 2.0f;
+            if (static const bool to = std::getenv("GSQUAD_TRACE_OVERLAY") != nullptr; to) {
+                static std::map<u64, u64> seen;
+                u64& last = seen[g_draw_tex0_hash];
+                if (!last || g_epoch - last > 600)
+                    std::fprintf(stderr, "[overlay] epoch %llu: faded edges: tex %016llx %ux%u blend %x/%x box %.0f,%.0f-%.0f,%.0f\n",
+                                 (unsigned long long)g_epoch, (unsigned long long)g_draw_tex0_hash, d.tex[0].w, d.tex[0].h,
+                                 d.sfactor, d.dfactor, d.bx0, d.by0, d.bx1, d.by1);
+                last = g_epoch;
+            }
+        }
     }
     u.wide_shift = hud ? 1.0f : 0.0f;
     u.hud_base = g_hud_base;
