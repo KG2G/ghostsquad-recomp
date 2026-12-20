@@ -3394,9 +3394,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
     // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title)
     // instead of a hard edge.
-    // (The IC card help likewise, over 48 pixels: its wall is bright to the right edge.)
+    // (The IC card help likewise, over 48 pixels: its wall is bright to the right edge; the title over 64, bright too.)
     if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || card_help || rank_fade)) {
-        const float band = (card_help ? 48.0f : rank_fade ? 16.0f : 32.0f) * float(g_scale);
+        const float band = (card_help ? 48.0f : rank_fade ? 16.0f : movie_title || title_map ? 64.0f : 32.0f) * float(g_scale);
         g_draw_ubo.clip_x[0] = float(side_w) + band;
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
         g_draw_ubo.clip_x[2] = band;
