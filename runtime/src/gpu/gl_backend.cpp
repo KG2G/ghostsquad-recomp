@@ -3331,8 +3331,13 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
                            (rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
                             d.bx1 >= float(d.surf.width) - 1.0f);
     // The IC card help (attract): a 4:3 picture blended over the demo's 3D and HUD -- black bars, not the demo at the sides.
-    const bool card_help = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsCardHelp && d.bx0 <= 1.0f &&
-                           d.bx1 >= float(d.surf.width) - 1.0f;
+    const bool card_help_w = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsCardHelp && d.bx0 <= 1.0f &&
+                             d.bx1 >= float(d.surf.width) - 1.0f;
+    const bool card_help = card_help_w && d.by0 <= 1.0f && d.by1 >= float(d.surf.height) - 1.0f;
+    // (Its texture also gives "Welcome on board"'s message band, the full width at the bottom: its edge columns copied
+    // across the side bars.)
+    const bool card_band = card_help_w && !card_help;
+    if (card_band) edge_copy(0), edge_copy(1);
     // (The IC card help ends half a pixel short of the 4:3 edges: a 1-pixel line of the demo showed around it. Its
     // outer vertices go a pixel further out -- past the sides they fade to black like its edges.)
     static std::vector<Vertex> help_tris;
@@ -3426,6 +3431,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         float umid = 0.0f;
         for (const Vertex& v : tris) umid += v.t[0][0] / float(tris.size());
         for (Vertex& v : soft_tris) v.t[0][0] = umid;
+    } else if (card_band) {
+        clip_in = -float(side_w), soft_px = 1.0f;  // (at full strength across the bars)
     } else if (soft_mode > 3.5f) {
         clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
         for (Vertex& v : soft_tris) {
@@ -3910,6 +3917,24 @@ bool draw_gpu(const DrawState& d, const GpuArrays& arr, const std::vector<u32>& 
 
 bool draw_ff(const DrawState& d, const FfState& f, const GpuArrays& arr, const std::vector<u32>& idx) {
     g_trace_path = "ff";
+    // The card attract screens' scope ring (a black ring mesh, 156 indices, untextured, over the whole picture): in
+    // widescreen hidden while it stands still -- it only framed the 4:3 picture -- and drawn once it moves (it closes
+    // to end the screen), until it goes. GSQUAD_TRACE_RING=1: untextured fixed-function draws with their transform.
+    if (g_cur_wide < 1.0f && !d.tex_used && d.surf.width == 640 && d.surf.height == 480 && idx.size() == 156) {
+        u64 h = 1469598103934665603ull;
+        const u8* m = reinterpret_cast<const u8*>(&f.composite);
+        for (size_t i = 0; i < sizeof f.composite; ++i) h = (h ^ m[i]) * 1099511628211ull;
+        static u64 last_h = 0, last_epoch = ~0ull;
+        static bool moved = false;
+        const bool continued = last_epoch != ~0ull && last_epoch + 2 >= g_epoch;
+        if (!continued) moved = false;
+        else if (h != last_h) moved = true;
+        last_h = h, last_epoch = g_epoch;
+        if (static const bool tr = std::getenv("GSQUAD_TRACE_RING") != nullptr; tr)
+            std::fprintf(stderr, "[ring] epoch %llu: transform %016llx, %s\n", (unsigned long long)g_epoch, (unsigned long long)h,
+                         moved ? "drawn" : "hidden");
+        if (!moved) return true;
+    }
     static const int kUsed[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12};
     return draw_gpu(
         d, arr, idx, kUsed, int(std::size(kUsed)), sizeof(FfUbo),
