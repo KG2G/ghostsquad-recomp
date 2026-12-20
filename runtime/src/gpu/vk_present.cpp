@@ -35,6 +35,7 @@ struct Img {
     VkImage img = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE;
     int w = 0, h = 0;
+    bool filled = false;  // a picture copied in (and so in GENERAL); before that it is never read
 };
 struct Buf {
     VkBuffer buf = VK_NULL_HANDLE;
@@ -156,7 +157,7 @@ void pw_set_swapchain(VkSwapchainKHR sc) {
 }
 
 // Pending for the next present: copy a device texture into g_pic.
-struct Take { dev::Tex t; int w = 0, h = 0; dev::Sync ready = 0; bool on = false; } g_take;
+struct Take { VkImage img = VK_NULL_HANDLE; int w = 0, h = 0; dev::Sync ready = 0; bool on = false; } g_take;
 bool g_ram_pending = false;
 int g_ram_w = 0, g_ram_h = 0;
 
@@ -277,7 +278,12 @@ bool build_swapchain() {
     for (VkSemaphore s : g_done_sem) vkDestroySemaphore(g_dev, s, nullptr);
     g_done_sem.clear();
     VkSurfaceCapabilitiesKHR caps;
-    VKCHECK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(c.phys, c.surface, &caps));
+    // A lost surface (display switched off or unplugged, mode change) fails here: try again next frame.
+    if (const VkResult r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(c.phys, c.surface, &caps); r != VK_SUCCESS) {
+        static int logged = 0;
+        if (logged++ < 5) std::fprintf(stderr, "[vkp] surface capabilities failed: %d (retrying)\n", int(r));
+        return false;
+    }
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(g_window, &w, &h);
     if (caps.currentExtent.width != UINT32_MAX) {
@@ -351,7 +357,17 @@ bool build_swapchain() {
     ci.presentMode = g_mode;
     ci.clipped = VK_TRUE;
     ci.oldSwapchain = old;
-    VKCHECK(vkCreateSwapchainKHR(g_dev, &ci, nullptr, &g_sc));
+    if (const VkResult r = vkCreateSwapchainKHR(g_dev, &ci, nullptr, &g_sc); r != VK_SUCCESS) {
+        // The old one is retired all the same (spec): gone, and a new one is tried next frame.
+        static int logged = 0;
+        if (logged++ < 5) std::fprintf(stderr, "[vkp] swapchain creation failed: %d (retrying)\n", int(r));
+        g_sc = VK_NULL_HANDLE;
+        for (auto& [img, v] : g_ui_views) vkDestroyImageView(g_dev, v, nullptr);
+        g_ui_views.clear();
+        if (old) vkDestroySwapchainKHR(g_dev, old, nullptr);
+        g_sc_images.clear();
+        return false;
+    }
     for (auto& [img, v] : g_ui_views) vkDestroyImageView(g_dev, v, nullptr);  // (the old images' views)
     g_ui_views.clear();
     if (old) vkDestroySwapchainKHR(g_dev, old, nullptr);
@@ -778,7 +794,10 @@ void set_vsync(bool block) {
 }
 
 dev::Sync take_texture(dev::Tex t, int w, int h, dev::Sync ready) {
-    g_take = {t, w, h, ready, true};
+    // The image itself, now: the GPU thread may resize the display slot before the next present, and
+    // its texture id then names the new image (a copy with the old size would read past its end).
+    // The old image stays alive until this present's timeline value (ready fence of the slot).
+    g_take = {dev::vk::image_sized(t, w, h), w, h, ready, true};
     g_show_ram = false;
     return dev::Sync((g_value + 1) | dev::vk::kPresenterBit);  // the next present's submission
 }
@@ -819,7 +838,9 @@ void submit_without_present() {
         c.imageExtent = {uint32_t(g_ram_w), uint32_t(g_ram_h), 1};
         vkCmdCopyBufferToImage(cb, g_staging[f].buf, g_ram.img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
         g_ram_pending = false;
+        g_ram.filled = true;
     }
+    if (g_take.on && !g_take.img) g_take.on = false;  // (its slot was resized meanwhile: keep the last picture)
     if (g_take.on) {
         if (!g_pic.img || g_pic.w != g_take.w || g_pic.h != g_take.h) {
             queue_idle();
@@ -830,7 +851,8 @@ void submit_without_present() {
         VkImageCopy c{};
         c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         c.extent = {uint32_t(g_take.w), uint32_t(g_take.h), 1};
-        vkCmdCopyImage(cb, dev::vk::image_of(g_take.t), VK_IMAGE_LAYOUT_GENERAL, g_pic.img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        vkCmdCopyImage(cb, g_take.img, VK_IMAGE_LAYOUT_GENERAL, g_pic.img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        g_pic.filled = true;
         if (g_take.ready && !(g_take.ready & dev::vk::kPresenterBit)) {
             VkSemaphoreSubmitInfo gw{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
             gw.semaphore = dev::vk::gpu_timeline();
@@ -876,7 +898,12 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
     int ww = 0, wh = 0;
     SDL_GetWindowSizeInPixels(g_window, &ww, &wh);
     if (!g_sc || g_need_rebuild || int(g_sc_ext.width) != ww || int(g_sc_ext.height) != wh) {
-        if (!build_swapchain()) return submit_without_present();
+        if (!build_swapchain()) {
+            // (Minimised: the old swapchain's semaphores are gone, so it must not be used again. Without
+            // this, a 0x0 window matched the 0x0 extent next time and presented through it: a crash.)
+            g_need_rebuild = true;
+            return submit_without_present();
+        }
     }
     const int f = g_frame;
     wait_presenter(g_cb_value[f]);  // this frame's command buffer is free again
@@ -906,12 +933,14 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
         c.imageExtent = {uint32_t(g_ram_w), uint32_t(g_ram_h), 1};
         vkCmdCopyBufferToImage(cb, g_staging[f].buf, g_ram.img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
         g_ram_pending = false;
+        g_ram.filled = true;
     }
     std::vector<VkSemaphoreSubmitInfo> waits;
     VkSemaphoreSubmitInfo aw{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
     aw.semaphore = g_acquire_sem[f];
     aw.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
     waits.push_back(aw);
+    if (g_take.on && !g_take.img) g_take.on = false;  // (its slot was resized meanwhile: keep the last picture)
     if (g_take.on) {
         if (!g_pic.img || g_pic.w != g_take.w || g_pic.h != g_take.h) {
             queue_idle();
@@ -922,7 +951,8 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
         VkImageCopy c{};
         c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         c.extent = {uint32_t(g_take.w), uint32_t(g_take.h), 1};
-        vkCmdCopyImage(cb, dev::vk::image_of(g_take.t), VK_IMAGE_LAYOUT_GENERAL, g_pic.img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        vkCmdCopyImage(cb, g_take.img, VK_IMAGE_LAYOUT_GENERAL, g_pic.img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        g_pic.filled = true;
         if (g_take.ready && !(g_take.ready & dev::vk::kPresenterBit)) {
             VkSemaphoreSubmitInfo gw{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
             gw.semaphore = dev::vk::gpu_timeline();
@@ -941,7 +971,7 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
     VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdClearColorImage(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
     const Img* srcp = g_show_ram ? &g_ram : &g_pic;
-    if (srcp->img) {
+    if (srcp->img && srcp->filled) {  // (the boot picture's image before its first copy: black)
         // A picture over twice the window's size (a high resolution scale): halved first, each step a 2:1
         // linear blit = the average of every 2x2 block, until under twice the size. A single linear blit
         // from far larger read only ~4 of the pixels under each window pixel, so thin bars and fine
@@ -1152,7 +1182,7 @@ void present(float x, float y, float pw, float ph, const std::vector<dev::Overla
 
 bool read_picture(std::vector<uint8_t>& bgra, int& w, int& h) {
     const Img& src = g_show_ram ? g_ram : g_pic;
-    if (!src.img) return false;
+    if (!src.img || !src.filled) return false;
     w = src.w;
     h = src.h;
     const size_t bytes = size_t(w) * size_t(h) * 4;

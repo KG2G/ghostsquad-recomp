@@ -231,6 +231,9 @@ bool init(SDL_Window* window) {
     VkPhysicalDeviceVulkan13Features on13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     on13.dynamicRendering = VK_TRUE;
     on13.synchronization2 = VK_TRUE;
+    // The fragment shaders' discard compiles to OpDemoteToHelperInvocation (SPIR-V 1.6): a core 1.3
+    // feature every 1.3 driver has, but it must be turned on (drivers may reject or miscompile otherwise).
+    on13.shaderDemoteToHelperInvocation = f13.shaderDemoteToHelperInvocation;
     VkPhysicalDeviceVulkan12Features on12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
     on12.timelineSemaphore = VK_TRUE;
     on12.pNext = &on13;
@@ -825,6 +828,13 @@ public:
             p[count] = src ? src[0] : dc.first;
             ++count;
         }
+        if (!nb) {  // a binding for the vertex binding stride (dynamic state; see the bind below)
+            Slice s0;
+            std::memset(stream(16, 16, s0), 0, 16);
+            bufs[0] = buffer_of(s0);
+            offs[0] = s0.off;
+            strides[0] = 0;
+        }
         // Everything streamed: now record.
         begin_rendering();
         VkCommandBuffer c = cb();
@@ -840,7 +850,8 @@ public:
             vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
             bound_pipe_ = pipe;
         }
-        if (nb) vkCmdBindVertexBuffers2(c, 0, nb, bufs, offs, nullptr, strides);
+        // (No vertex streams: the stride is dynamic state all the same, so one stride-0 binding.)
+        vkCmdBindVertexBuffers2(c, 0, nb ? nb : 1, bufs, offs, nullptr, strides);
         // Descriptors
         VkDescriptorBufferInfo ub0{buffer_of(dc.ubo0), dc.ubo0.off, dc.ubo0.size};
         VkDescriptorBufferInfo ub1{buffer_of(dc.ubo1), dc.ubo1.off, std::max<size_t>(dc.ubo1.size, 16)};
@@ -1870,6 +1881,13 @@ public:
         std::lock_guard lk(images_m_);
         return t && t.id <= images_.size() ? images_[t.id - 1].img : VK_NULL_HANDLE;
     }
+    // The image behind t if it (still) has that size, else null: the id may already name a newer image.
+    VkImage image_sized(Tex t, int w, int h) {
+        std::lock_guard lk(images_m_);
+        if (!t || t.id > images_.size()) return VK_NULL_HANDLE;
+        const Image& im = images_[t.id - 1];
+        return im.w == w && im.h == h ? im.img : VK_NULL_HANDLE;
+    }
 };
 
 VulkanDevice* g_vk = nullptr;
@@ -1877,6 +1895,7 @@ VulkanDevice* g_vk = nullptr;
 
 namespace vk {
 VkImage image_of(Tex t) { return g_vk ? g_vk->image(t) : VK_NULL_HANDLE; }
+VkImage image_sized(Tex t, int w, int h) { return g_vk ? g_vk->image_sized(t, w, h) : VK_NULL_HANDLE; }
 }  // namespace vk
 
 Device* create_vulkan_device() {

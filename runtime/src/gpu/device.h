@@ -100,9 +100,11 @@ struct SamplerDesc {
     u8 min = kLinear, mag = kLinear, mip = kMipNone;
     u8 wrap_u = kClampEdge, wrap_v = kClampEdge;
     bool alpha_one = false;  // sample alpha as 1 (formats without alpha)
+    u8 pad_[2] = {0, 0};     // explicit, always zero: Vulkan keys its sampler cache on these bytes
     float lod_bias = 0, min_lod = 0, max_lod = 1000;
     float border[4] = {0, 0, 0, 0};
 };
+static_assert(sizeof(SamplerDesc) == 36, "SamplerDesc: no hidden padding (hashed as raw bytes)");
 
 // Compare functions in GL order (NV2A uses the same): never, less, equal, lequal,
 // greater, notequal, gequal, always.
