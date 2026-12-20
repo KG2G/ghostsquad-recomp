@@ -3177,7 +3177,29 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // video before it, told apart by how far the game has read it (the title's white flash starts at ~91 %: frame ~596,
     // the green GHOST SQUAD letters before it ~84-90 %). It keeps its 4:3 shape (zoomed, its washed-out outer columns
     // filled the sides) with black bars, its edges fading into them.
-    const bool movie_title = movie && d.tex[0].w == 640 && gsq::kernel::movie_read_fraction() >= 0.905;
+    // (The read position runs ahead of the picture by a varying amount -- a switch at a fixed fraction came a few frames
+    // early or late, the zoomed letters cut to 4:3. So past ~87 % the frames are watched: the title starts at the first
+    // mostly-white one (its white flash), kept until the file is read from the start again.)
+    static bool title_latched = false;
+    if (movie && d.tex[0].w == 640) {
+        const double frac = gsq::kernel::movie_read_fraction();
+        if (frac < 0.5) title_latched = false;
+        else if (!title_latched && frac >= 0.87 && d.tex[0].pitch >= 640 * 2) {
+            int light = 0, n = 0;
+            const u32 bpp = d.tex[0].pitch / 640;
+            for (u32 y = 24; y < 480; y += 48)
+                for (u32 x = 32; x < 640; x += 64, ++n) {
+                    const u8* px = ram(d.tex[0].base + y * d.tex[0].pitch + x * bpp);
+                    bool white = true;
+                    for (u32 b = 0; b < std::min(bpp, 3u); ++b) white = white && px[b] >= 200;
+                    light += white;
+                }
+            if (static const bool tm = std::getenv("GSQUAD_TRACE_MOVIE") != nullptr; tm)
+                std::fprintf(stderr, "[movie] frame %llu: read %.4f, %d/%d light\n", (unsigned long long)g_epoch, frac, light, n);
+            if (light * 2 >= n) title_latched = true;  // (the flash: ~70 % at its first frame, 0 before it)
+        }
+    }
+    const bool movie_title = movie && d.tex[0].w == 640 && title_latched;
     const bool movie_zoom = movie_zoom_set && d.tex[0].w == 640 && !movie_title;  // (the attract video; the briefings keep their titles)
     // The title screen shown again after a demo is built from sprites, not the movie: the world map over a white layer
     // (the game's white clear colour in the side bars). Black bars and the edge fade, like the movie's title.
