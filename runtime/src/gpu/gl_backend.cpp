@@ -3354,8 +3354,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         // both sides darken alike)
         const bool rank = rank_bg || rank_under || rank_band;
         const float band = (rank ? 96.0f : 32.0f) * float(g_scale), band_r = (rank ? 64.0f : 32.0f) * float(g_scale);
-        g_draw_ubo.clip_x[0] = float(side_w) + band;
-        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band_r;
+        const float black = (rank ? 20.0f : 0.0f) * float(g_scale);  // (the table: its outer 20 pixels black, then the fade)
+        g_draw_ubo.clip_x[0] = float(side_w) + black + band;
+        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - black - band_r;
         g_draw_ubo.clip_x[2] = band;
         g_draw_ubo.clip_right = band_r;
         g_draw_ubo.clip_x[3] = 3.0f;  // (the colour to black, its alpha as it is)
