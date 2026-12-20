@@ -1,6 +1,7 @@
 #include "mm.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -237,6 +238,13 @@ static u32 alloc_contiguous(u32 bytes, u32 lowest, u32 highest, u32 align, u32 p
     }
     std::lock_guard lk(g_lock);
     g_regions[p] = Region{round_page(bytes), protect, Region::Contiguous};
+    static const bool log_mem = std::getenv("GSQUAD_LOG_MEM") != nullptr;  // (memory use over a long run)
+    if (log_mem && bytes >= 0x40000) {
+        u32 free_pages = 0, run = 0, best = 0;
+        for (bool u : g_used) { free_pages += !u; run = u ? 0 : run + 1; best = std::max(best, run); }
+        std::fprintf(stderr, "[mm] contiguous %u KB at %08x (%u KB free, largest free block %u KB)\n", bytes / 1024, p,
+                     free_pages * 4, best * 4);
+    }
     return 0x80000000u | p;
 }
 KEXPORT(MmAllocateContiguousMemory) { return alloc_contiguous(a[0], 0, 0xFFFFFFFF, 0, PAGE_READWRITE); }

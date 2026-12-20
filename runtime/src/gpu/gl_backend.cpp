@@ -4224,6 +4224,20 @@ void flush() {
     }
     g_dev->flush();  // end of the guest frame: submit it
     ++g_epoch;
+    // Texture cache: drop textures not used for ~30 s. Each mission loads its art at new addresses, so the
+    // cache only grew (one GPU allocation per texture: Windows Vulkan drivers allow ~4096, VRAM runs out).
+    if (g_epoch % 600 == 0) {
+        size_t n = 0;
+        for (auto it = g_textures.begin(); it != g_textures.end();)
+            if (it->second.epoch + 1800 < g_epoch) {
+                if (it->second.tex) g_dev->destroy_texture(it->second.tex);
+                it = g_textures.erase(it);
+                ++n;
+            } else
+                ++it;
+        static const bool log_tex = std::getenv("GSQUAD_LOG_TEXTURES") != nullptr;
+        if (log_tex) std::fprintf(stderr, "[tex] frame %llu: %zu cached, %zu dropped\n", (unsigned long long)g_epoch, g_textures.size(), n);
+    }
     for (int p = 0; p < 2; ++p) {  // (the aims of the last frames: a moving cursor is drawn where the gun was)
         float ax, ay;
         if (gsq::game_aim(p, ax, ay)) g_aim_hist[p][g_epoch % 4][0] = ax, g_aim_hist[p][g_epoch % 4][1] = ay;

@@ -1133,6 +1133,8 @@ private:
         VkSampler smp;
         VKCHECK(vkCreateSampler(dev_, &ci, nullptr, &smp));
         samplers_[key] = smp;
+        if (std::getenv("GSQUAD_LOG_TEXTURES") && (samplers_.size() & 63) == 0)
+            std::fprintf(stderr, "[vk] %zu samplers (bias %g lod %g..%g)\n", samplers_.size(), s.lod_bias, s.min_lod, s.max_lod);
         return smp;
     }
 
