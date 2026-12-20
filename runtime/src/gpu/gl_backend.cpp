@@ -1630,10 +1630,11 @@ constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
 u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was last drawn in
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsRankingBackground = 0x0a814f855fff6808ull;
-constexpr u64 kGsRankingSheet = 0x09183bfcac68a8d8ull;  // the score table's sprite sheet (rows, bottom band)
+constexpr u64 kGsCardHelp = 0x1ffa9e60cd17aa9eull;  // "How to use your IC card" (attract): blended over the demo's 3D
 constexpr u64 kGsTitleMap = 0x065f32849fbb0d75ull;  // the title screen's world map (the sprite-built title after a demo)  // THE TOP OF GHOST SQUAD (the score table) behind its rows
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
 u64 g_gs_life_epoch = ~0ull;
+u64 g_card_help_epoch = ~0ull;  // (the frame the IC card help was last drawn in)
 bool gs_hud(const DrawState& d) {
     const u64 h = g_draw_tex0_hash;
     if (std::find(std::begin(kGsHudTextures), std::end(kGsHudTextures), h) == std::end(kGsHudTextures)) return false;
@@ -1650,6 +1651,8 @@ bool gs_hud(const DrawState& d) {
         g_hud_sides.assign(g_draw_vertices, 1.0f);
         return true;
     }
+    // (The IC card help, over the attract demo: its title, card and logo are sprites from HUD textures -- they stay in 4:3.)
+    if (!status_line && g_card_help_epoch != ~0ull && g_card_help_epoch + 1 >= g_epoch) return false;
     // (The life panel goes when a player dies while the weapon panel stays a moment longer: gameplay until 3 s after
     // the panel was last drawn.)
     if (!status_line && (g_gs_life_epoch == ~0ull || g_gs_life_epoch + 180 < g_epoch)) return false;
@@ -1739,6 +1742,7 @@ void note_game_cursor(const DrawState& d) {
 
 bool hud_enabled(const DrawState& d) {
     if (g_gs_rules) {
+        if (d.flat2d && g_draw_tex0_hash == kGsCardHelp) g_card_help_epoch = g_epoch;
         if (!d.flat2d || g_draw_vertices == 0 || d.full_screen_2d) return false;
         if (gs_scope_strip(d)) return true;  // (with the HUD kept in 4:3 too)
         if (gs_death_grain(d)) return true;
@@ -2244,7 +2248,8 @@ void setup_draw(const DrawState& d, dev::Program prog) {
                                      (d.tex[0].w > 256 || d.tex[0].h > 256) && !(d.tex[0].w == 640 && d.tex[0].h == 480) &&
                                      !(d.tex[0].w == 512 && d.tex[0].h == 512 && d.tex[0].linear) &&  // (briefing video: own bars)
                                      d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f && d.by0 <= 1.0f &&
-                                     d.by1 >= float(d.surf.height) - 1.0f && g_3d_epoch == g_epoch;
+                                     d.by1 >= float(d.surf.height) - 1.0f && g_3d_epoch == g_epoch &&
+                                     g_draw_tex0_hash != kGsCardHelp;  // (the card help: black bars instead, see draw())
         if (overlay_picture && u.clip_x[2] <= 0.0f) {
             const int band = g_cur_native_w * g_scale * 48 / 640;
             const bool alpha_blend = d.sfactor == 0x0302 && d.dfactor == 0x0303;
@@ -3291,20 +3296,12 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             for (const Vertex& v : tris) { soft_tris.push_back(v); soft_tris.back().x = 2.0f * edge - v.x; }
         soft_px = 40.0f * float(g_scale), soft_mode = 3.0f;
     }
-    // The score table (THE TOP OF GHOST SQUAD): its metal background and its bottom band (y 417-480, the whole width,
-    // from the table's sprite sheet -- the rows are narrower) keep their 4:3 picture; their edge columns are drawn out
-    // across the side bars (brushed metal: horizontal streaks), at full brightness to the bars' middle, then fading to
-    // black at the screen's edge.
-    static u64 rank_epoch = ~0ull;
-    const bool rank_bg = d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
-    if (rank_bg) rank_epoch = g_epoch;
-    const bool rank_band = rank_epoch != ~0ull && rank_epoch + 1 >= g_epoch && d.flat2d && g_draw_tex0_hash == kGsRankingSheet &&
-                           d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
-    const bool rank_ext = side_w > 0 && (rank_bg || rank_band);
-    if (rank_ext) {
-        edge_copy(0), edge_copy(1);
-        soft_px = float(std::max(side_w / 2, 1)), soft_mode = 3.0f;
-    }
+    // The score table (THE TOP OF GHOST SQUAD): its metal background keeps its whole 4:3 picture, plain black bars.
+    const bool rank_bg = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f &&
+                         d.bx1 >= float(d.surf.width) - 1.0f;
+    // The IC card help (attract): a 4:3 picture blended over the demo's 3D and HUD -- black bars, not the demo at the sides.
+    const bool card_help = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsCardHelp && d.bx0 <= 1.0f &&
+                           d.bx1 >= float(d.surf.width) - 1.0f;
     const std::vector<Vertex>& tv = red_piece ? map_tris : tris;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
     const float W = float(d.surf.width), H = float(d.surf.height);
@@ -3353,8 +3350,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
     // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title)
     // instead of a hard edge.
-    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map)) {
-        const float band = 32.0f * float(g_scale);
+    // (The IC card help likewise, over 48 pixels: its wall is bright to the right edge.)
+    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || card_help)) {
+        const float band = (card_help ? 48.0f : 32.0f) * float(g_scale);
         g_draw_ubo.clip_x[0] = float(side_w) + band;
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
         g_draw_ubo.clip_x[2] = band;
@@ -3384,8 +3382,6 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         float umid = 0.0f;
         for (const Vertex& v : tris) umid += v.t[0][0] / float(tris.size());
         for (Vertex& v : soft_tris) v.t[0][0] = umid;
-    } else if (rank_ext) {
-        clip_in = -float(side_w / 2);  // (full brightness out to the bars' middle)
     } else if (soft_mode > 3.5f) {
         clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
         for (Vertex& v : soft_tris) {
@@ -3430,7 +3426,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     g_draw_ubo.wide = saved_wide;
     g_dc.rs = saved_rs;
     if (extend) edge_extend(extend, d.by0, d.by1, true);
-    if ((movie && !movie_zoom && !fading_bars) || title_map) black_bars();
+    if ((movie && !movie_zoom && !fading_bars) || title_map || rank_bg || card_help) black_bars();
     if (movie && movie_zoom && movie_bars_set) {  // (the cinema bars: the picture's height to half its width)
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         const int bar = std::max(0, (g_cur_gh - g_cur_gw / 2) / 2);
