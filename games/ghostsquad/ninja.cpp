@@ -716,6 +716,9 @@ fs::path overlay_dir() {
     static std::once_flag once;
     static fs::path dir;
     std::call_once(once, [] {
+#ifndef GSQUAD_WII
+        return;  // (left out of this build: CMake option GSQUAD_WII)
+#endif
         const char* on = std::getenv("GSQUAD_WII_NINJA");
         if (!on || std::strcmp(on, "1")) return;
         std::error_code ec;

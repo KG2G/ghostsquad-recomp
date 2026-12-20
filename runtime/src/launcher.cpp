@@ -747,7 +747,7 @@ void SDLCALL on_pick(void* which, const char* const* list, int) {
 }
 
 // Optional: the Wii version's extra content (install.h, wii::), from a folder the player extracted their disc to.
-void wii_rows(SDL_Window* win, float label_w) {
+[[maybe_unused]] void wii_rows(SDL_Window* win, float label_w) {
     static std::string folder;
     {
         std::lock_guard lk(g_pick_m);
@@ -919,7 +919,9 @@ void game_files_page(SDL_Window* win, float label_w) {
         if (pr.state == 3) ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", msg.c_str());
         else ImGui::TextDisabled("%s", msg.c_str());
     }
+#ifdef GSQUAD_WII
     wii_rows(win, label_w);
+#endif
 }
 
 }  // namespace
