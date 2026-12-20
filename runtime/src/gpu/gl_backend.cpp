@@ -4387,17 +4387,23 @@ void flush() {
     ++g_epoch;
     // Texture cache: drop textures not used for ~30 s. Each mission loads its art at new addresses, so the
     // cache only grew (one GPU allocation per texture: Windows Vulkan drivers allow ~4096, VRAM runs out).
-    if (g_epoch % 600 == 0) {
+    // Video memory short (Vulkan: a texture went to system memory, or use is near the budget): drop
+    // what wasn't used in the last 5 s now.
+    const bool mem_low = g_dev->memory_low();
+    if (g_epoch % 600 == 0 || mem_low) {
+        const u64 keep = mem_low ? 300 : 1800;
         size_t n = 0;
         for (auto it = g_textures.begin(); it != g_textures.end();)
-            if (it->second.epoch + 1800 < g_epoch) {
+            if (it->second.epoch + keep < g_epoch) {
                 if (it->second.tex) g_dev->destroy_texture(it->second.tex);
                 it = g_textures.erase(it);
                 ++n;
             } else
                 ++it;
         static const bool log_tex = std::getenv("GSQUAD_LOG_TEXTURES") != nullptr;
-        if (log_tex) std::fprintf(stderr, "[tex] frame %llu: %zu cached, %zu dropped\n", (unsigned long long)g_epoch, g_textures.size(), n);
+        if (log_tex || (mem_low && n))
+            std::fprintf(stderr, "[tex] frame %llu: %zu cached, %zu dropped%s\n", (unsigned long long)g_epoch, g_textures.size(), n,
+                         mem_low ? " (video memory short)" : "");
     }
     for (int p = 0; p < 2; ++p) {  // (the aims of the last frames: a moving cursor is drawn where the gun was)
         float ax, ay;
