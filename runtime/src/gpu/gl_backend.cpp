@@ -3291,6 +3291,20 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             for (const Vertex& v : tris) { soft_tris.push_back(v); soft_tris.back().x = 2.0f * edge - v.x; }
         soft_px = 40.0f * float(g_scale), soft_mode = 3.0f;
     }
+    // The score table (THE TOP OF GHOST SQUAD): its metal background and its bottom band (y 417-480, the whole width,
+    // from the table's sprite sheet -- the rows are narrower) keep their 4:3 picture; their edge columns are drawn out
+    // across the side bars (brushed metal: horizontal streaks), at full brightness to the bars' middle, then fading to
+    // black at the screen's edge.
+    static u64 rank_epoch = ~0ull;
+    const bool rank_bg = d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
+    if (rank_bg) rank_epoch = g_epoch;
+    const bool rank_band = rank_epoch != ~0ull && rank_epoch + 1 >= g_epoch && d.flat2d && g_draw_tex0_hash == kGsRankingSheet &&
+                           d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
+    const bool rank_ext = side_w > 0 && (rank_bg || rank_band);
+    if (rank_ext) {
+        edge_copy(0), edge_copy(1);
+        soft_px = float(std::max(side_w / 2, 1)), soft_mode = 3.0f;
+    }
     const std::vector<Vertex>& tv = red_piece ? map_tris : tris;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
     const float W = float(d.surf.width), H = float(d.surf.height);
@@ -3337,28 +3351,13 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     }
     float saved_clip_x[4];
     std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
-    // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title,
-    // the score table's metal background) instead of a hard edge.
-    // (The score table's background lets the layer under it show through at the bottom: a full-screen 640x480 buffer
-    // drawn first each frame, faded too while the table is up -- seen the frame before.)
-    static u64 rank_epoch = ~0ull;
-    const bool rank_bg = d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
-    if (rank_bg) rank_epoch = g_epoch;
-    const bool rank_up = rank_epoch != ~0ull && rank_epoch + 1 >= g_epoch;
-    const bool rank_under = rank_up && d.full_screen_2d && d.tex_used && d.tex[0].w == 640 && d.tex[0].h == 480;
-    // (and its bottom band, y 417-480 across the whole width, from the table's sprite sheet -- the rows are narrower)
-    const bool rank_band = rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
-                           d.bx1 >= float(d.surf.width) - 1.0f;
-    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || rank_bg || rank_under || rank_band)) {
-        // (the table's metal is bright to its edges, brighter at the left: longer fades, the left's longer still so
-        // both sides darken alike)
-        const bool rank = rank_bg || rank_under || rank_band;
-        const float band = (rank ? 96.0f : 32.0f) * float(g_scale), band_r = (rank ? 64.0f : 32.0f) * float(g_scale);
-        const float black = (rank ? 20.0f : 0.0f) * float(g_scale);  // (the table: its outer 20 pixels black, then the fade)
-        g_draw_ubo.clip_x[0] = float(side_w) + black + band;
-        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - black - band_r;
+    // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title)
+    // instead of a hard edge.
+    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map)) {
+        const float band = 32.0f * float(g_scale);
+        g_draw_ubo.clip_x[0] = float(side_w) + band;
+        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
         g_draw_ubo.clip_x[2] = band;
-        g_draw_ubo.clip_right = band_r;
         g_draw_ubo.clip_x[3] = 3.0f;  // (the colour to black, its alpha as it is)
     }
     if (red_piece) {  // (fading out by the middle of the bars)
@@ -3385,6 +3384,8 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         float umid = 0.0f;
         for (const Vertex& v : tris) umid += v.t[0][0] / float(tris.size());
         for (Vertex& v : soft_tris) v.t[0][0] = umid;
+    } else if (rank_ext) {
+        clip_in = -float(side_w / 2);  // (full brightness out to the bars' middle)
     } else if (soft_mode > 3.5f) {
         clip_in = kEdgeFade * float(g_scale), soft_px = clip_in;
         for (Vertex& v : soft_tris) {
