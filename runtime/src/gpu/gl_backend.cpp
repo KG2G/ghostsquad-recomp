@@ -3311,7 +3311,20 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // The IC card help (attract): a 4:3 picture blended over the demo's 3D and HUD -- black bars, not the demo at the sides.
     const bool card_help = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsCardHelp && d.bx0 <= 1.0f &&
                            d.bx1 >= float(d.surf.width) - 1.0f;
-    const std::vector<Vertex>& tv = red_piece ? map_tris : tris;
+    // (The IC card help ends half a pixel short of the 4:3 edges: a 1-pixel line of the demo showed around it. Its
+    // outer vertices go a pixel further out -- past the sides they fade to black like its edges.)
+    static std::vector<Vertex> help_tris;
+    if (card_help) {
+        help_tris = tris;
+        const float W = float(d.surf.width), H = float(d.surf.height);
+        for (Vertex& v : help_tris) {
+            if (v.x <= 1.0f) v.x = -1.0f;
+            else if (v.x >= W - 1.0f) v.x = W + 1.0f;
+            if (v.y <= 1.0f) v.y = -1.0f;
+            else if (v.y >= H - 1.0f) v.y = H + 1.0f;
+        }
+    }
+    const std::vector<Vertex>& tv = red_piece ? map_tris : card_help ? help_tris : tris;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
     const float W = float(d.surf.width), H = float(d.surf.height);
     const float zmax = d.surf.zeta_fmt == 1 ? 65535.0f : 16777215.0f;
