@@ -507,6 +507,13 @@ KEXPORT(NtCreateFile) {
 }
 
 // The last file reads, for crash reports (game file names only: no folders).
+// The last movie (.sfd) read: its end offset and the file's size (gsq::kernel::movie_read_fraction).
+std::atomic<u64> g_movie_read_end{0}, g_movie_read_size{0};
+double movie_read_fraction() {
+    const u64 size = g_movie_read_size.load(std::memory_order_relaxed);
+    return size ? double(g_movie_read_end.load(std::memory_order_relaxed)) / double(size) : 0.0;
+}
+
 namespace readlog {
 struct Read { double t0, t1; char name[40]; u64 off; u32 len, buf, got; bool unlocked; };
 std::mutex g_m;
@@ -560,6 +567,13 @@ KEXPORT(NtReadFile) {
     rec.t0 = log::uptime();
     std::snprintf(rec.name, sizeof rec.name, "%s", f->host.filename().string().c_str());
     rec.off = off, rec.len = a[6], rec.buf = a[5], rec.unlocked = unlock && a[6] >= 32768;
+    if (f->host.extension() == ".sfd") {  // (the renderer tells the attract movie's title part by this)
+        g_movie_read_end.store(off + a[6], std::memory_order_relaxed);
+        std::error_code ec;
+        g_movie_read_size.store(u64(std::filesystem::file_size(f->host, ec)), std::memory_order_relaxed);
+    }
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_READS") != nullptr; tr)  // (testing) each read as it happens
+        std::fprintf(stderr, "[read] %.2f s: %s @%llx len %x\n", rec.t0, rec.name, (unsigned long long)off, a[6]);
     if (unlock && a[6] >= 32768) {
         sched::Unlocked unlocked;
         n = do_read();
