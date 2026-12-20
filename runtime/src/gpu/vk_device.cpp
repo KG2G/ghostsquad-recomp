@@ -215,6 +215,10 @@ bool init(SDL_Window* window) {
     }
     dext.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
     if (has_ext(dexts, "VK_KHR_portability_subset")) dext.push_back("VK_KHR_portability_subset");
+    if (has_ext(dexts, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+        dext.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+        c.memory_budget = true;
+    }
     VkPhysicalDeviceCustomBorderColorFeaturesEXT cb{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT};
     VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
@@ -526,8 +530,8 @@ public:
         VKCHECK(vkCreateImage(dev_, &ci, nullptr, &im.img));
         VkMemoryRequirements mr;
         vkGetImageMemoryRequirements(dev_, im.img, &mr);
-        im.mem = alloc(mr, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        VKCHECK(vkBindImageMemory(dev_, im.img, im.mem, 0));
+        im.mem = image_mem(mr);
+        VKCHECK(vkBindImageMemory(dev_, im.img, im.mem.mem, im.mem.off));
         im.view = make_view(im, false);
         if (!im.depth) im.view_a1 = make_view(im, true);
         // Into GENERAL (depth: attachment-optimal) once, before anything uses it.
@@ -574,7 +578,7 @@ public:
             if (im.view) vkDestroyImageView(dev_, im.view, nullptr);
             if (im.view_a1) vkDestroyImageView(dev_, im.view_a1, nullptr);
             vkDestroyImage(dev_, im.img, nullptr);
-            vkFreeMemory(dev_, im.mem, nullptr);
+            free_mem(im.mem);
         });
         free_images_.push_back(t.id);
     }
@@ -981,17 +985,196 @@ public:
         // Our own timeline: the queue already runs our submissions in order.
     }
     void release(Sync) override {}
+    bool memory_low() override {
+        std::lock_guard lk(mem_m_);
+        const bool r = mem_low_;
+        mem_low_ = false;
+        return r;
+    }
     void flush() override {
         submit();
+        check_budget();
+        log_mem();
         save_pipeline_cache(false);
         shader_wait_.new_frame();
     }
 
 private:
     // ---------------------------------------------------------------- resources
+    // ---------------------------------------------------------------- image memory
+    // Images are placed in shared 64 MB blocks rather than one allocation each: drivers allow only so
+    // many allocations (Windows: often 4096), and each costs. Video memory first; when it is full,
+    // system memory (slower, but no crash) and the texture cache is told to drop unused textures.
+    struct MemBlock {
+        VkDeviceMemory mem = VK_NULL_HANDLE;
+        VkDeviceSize size = 0, used = 0;
+        u32 type = 0;
+        bool dedicated = false;                     // one big image: freed with it
+        std::map<VkDeviceSize, VkDeviceSize> free;  // offset -> size, coalesced
+    };
+    struct MemAlloc {
+        VkDeviceMemory mem = VK_NULL_HANDLE;
+        VkDeviceSize off = 0, size = 0;
+        MemBlock* block = nullptr;
+    };
+    static constexpr VkDeviceSize kBlockBytes = 64ull << 20, kDedicatedBytes = 16ull << 20;
+    std::vector<std::unique_ptr<MemBlock>> blocks_;
+    std::mutex mem_m_;
+    bool mem_low_ = false;
+    bool sysmem_logged_ = false;
+    u64 mem_check_ = 0;
+
+    bool block_take(MemBlock& b, VkDeviceSize size, VkDeviceSize align, MemAlloc& out) {
+        for (auto it = b.free.begin(); it != b.free.end(); ++it) {
+            const VkDeviceSize start = (it->first + align - 1) / align * align, end = it->first + it->second;
+            if (start + size > end) continue;
+            const VkDeviceSize f_off = it->first;
+            b.free.erase(it);
+            if (start > f_off) b.free[f_off] = start - f_off;
+            if (start + size < end) b.free[start + size] = end - (start + size);
+            b.used += size;
+            out = {b.mem, start, size, &b};
+            return true;
+        }
+        return false;
+    }
+    MemBlock* new_block(u32 type, VkDeviceSize size, bool dedicated) {
+        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        ai.allocationSize = size;
+        ai.memoryTypeIndex = type;
+        VkDeviceMemory m = VK_NULL_HANDLE;
+        static const long long fail_after = std::getenv("GSQUAD_VK_TEST_VRAM_FULL") ? std::atoll(std::getenv("GSQUAD_VK_TEST_VRAM_FULL")) : -1;
+        const bool vram = c_.mem.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+        if (fail_after >= 0 && vram) {  // (testing: video memory "full" after N blocks)
+            long long n = 0;
+            for (const auto& b : blocks_) n += b && (c_.mem.memoryTypes[b->type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+            if (n >= fail_after) return nullptr;
+        }
+        if (vkAllocateMemory(dev_, &ai, nullptr, &m) != VK_SUCCESS) return nullptr;
+        auto b = std::make_unique<MemBlock>();
+        b->mem = m;
+        b->size = size;
+        b->type = type;
+        b->dedicated = dedicated;
+        if (!dedicated) b->free[0] = size;
+        MemBlock* r = b.get();
+        for (auto& slot : blocks_)
+            if (!slot) { slot = std::move(b); return r; }
+        blocks_.push_back(std::move(b));
+        return r;
+    }
+    // Memory for an image: a free range in a block of a fitting type, else a new block; video memory
+    // types first, then the others the image allows.
+    MemAlloc image_mem(const VkMemoryRequirements& mr) {
+        std::lock_guard lk(mem_m_);
+        const VkDeviceSize align = std::max<VkDeviceSize>(mr.alignment, 256);
+        MemAlloc out;
+        for (int pass = 0; pass < 2; ++pass) {  // 0: video memory, 1: the rest (system memory)
+            for (u32 t = 0; t < c_.mem.memoryTypeCount; ++t) {
+                if (!(mr.memoryTypeBits >> t & 1)) continue;
+                const bool vram = c_.mem.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+                if (vram != (pass == 0)) continue;
+                if (mr.size >= kDedicatedBytes) {
+                    if (MemBlock* b = new_block(t, mr.size, true)) {
+                        b->used = mr.size;
+                        out = {b->mem, 0, mr.size, b};
+                    }
+                } else {
+                    for (auto& b : blocks_)
+                        if (b && !b->dedicated && b->type == t && b->size - b->used >= mr.size && block_take(*b, mr.size, align, out)) break;
+                    if (!out.mem) {
+                        // A smaller block when a full one doesn't fit any more.
+                        MemBlock* b = new_block(t, kBlockBytes, false);
+                        if (!b) b = new_block(t, std::max<VkDeviceSize>(4ull << 20, (mr.size + align) * 2), false);
+                        if (b) block_take(*b, mr.size, align, out);
+                    }
+                }
+                if (out.mem) break;
+            }
+            if (out.mem) {
+                if (pass == 1) {
+                    mem_low_ = true;
+                    if (!sysmem_logged_) {
+                        sysmem_logged_ = true;
+                        std::fprintf(stderr, "[vk] video memory full: textures go to system memory (slower), unused ones are dropped\n");
+                    }
+                }
+                return out;
+            }
+            mem_low_ = true;
+        }
+        std::fprintf(stderr, "[vk] out of memory for a %llu KB image (video and system memory)\n", (unsigned long long)(mr.size >> 10));
+        std::abort();
+    }
+    void free_mem(const MemAlloc& a) {
+        if (!a.block) return;
+        std::lock_guard lk(mem_m_);
+        MemBlock& b = *a.block;
+        b.used -= a.size;
+        if (!b.dedicated) {
+            auto it = b.free.emplace(a.off, a.size).first;
+            if (it != b.free.begin()) {  // join the range before
+                auto prev = std::prev(it);
+                if (prev->first + prev->second == it->first) {
+                    prev->second += it->second;
+                    b.free.erase(it);
+                    it = prev;
+                }
+            }
+            auto next = std::next(it);
+            if (next != b.free.end() && it->first + it->second == next->first) {
+                it->second += next->second;
+                b.free.erase(next);
+            }
+        }
+        if (b.used) return;
+        // Empty: dedicated and system-memory blocks go back; one video-memory block of a type is kept.
+        const bool vram = c_.mem.memoryTypes[b.type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+        if (!b.dedicated && vram) {
+            int empty = 0;
+            for (const auto& o : blocks_) empty += o && !o->dedicated && o->type == b.type && !o->used;
+            if (empty <= 1) return;
+        }
+        for (auto& slot : blocks_)
+            if (slot.get() == &b) {
+                vkFreeMemory(dev_, b.mem, nullptr);
+                slot.reset();
+                break;
+            }
+    }
+    // Video memory in use near the system's budget (checked now and then): drop unused textures early.
+    void check_budget() {
+        if (!c_.memory_budget || ++mem_check_ % 300) return;
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT bp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
+        VkPhysicalDeviceMemoryProperties2 mp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
+        mp.pNext = &bp;
+        vkGetPhysicalDeviceMemoryProperties2(c_.phys, &mp);
+        for (u32 h = 0; h < mp.memoryProperties.memoryHeapCount; ++h)
+            if ((mp.memoryProperties.memoryHeaps[h].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && bp.heapBudget[h] &&
+                bp.heapUsage[h] > bp.heapBudget[h] / 10 * 9) {
+                std::lock_guard lk(mem_m_);
+                mem_low_ = true;
+            }
+    }
+    void log_mem() {
+        static const bool log = std::getenv("GSQUAD_LOG_TEXTURES") != nullptr;
+        if (!log || mem_check_ % 600) return;
+        std::lock_guard lk(mem_m_);
+        VkDeviceSize vram = 0, sys = 0, used = 0;
+        int n = 0;
+        for (const auto& b : blocks_)
+            if (b) {
+                ++n;
+                used += b->used;
+                (c_.mem.memoryTypes[b->type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT ? vram : sys) += b->size;
+            }
+        std::fprintf(stderr, "[vk] image memory: %d allocations, %llu MB video + %llu MB system, %llu MB used\n", n,
+                     (unsigned long long)(vram >> 20), (unsigned long long)(sys >> 20), (unsigned long long)(used >> 20));
+    }
+
     struct Image {
         VkImage img = VK_NULL_HANDLE;
-        VkDeviceMemory mem = VK_NULL_HANDLE;
+        MemAlloc mem;
         VkImageView view = VK_NULL_HANDLE, view_a1 = VK_NULL_HANDLE;
         VkFormat fmt = VK_FORMAT_UNDEFINED;
         int w = 0, h = 0, levels = 1;

@@ -28,6 +28,7 @@ struct Context {
     bool occ_precise = false;         // occlusionQueryPrecise enabled (exact sample counts)
     bool swapchain = false;           // VK_KHR_swapchain enabled
     bool present_wait = false;        // VK_KHR_present_id + VK_KHR_present_wait (when pictures reach the screen)
+    bool memory_budget = false;       // VK_EXT_memory_budget (video memory in use vs. what the system grants)
     PFN_vkCmdPushDescriptorSetKHR push_descriptor = nullptr;
     VkSurfaceKHR surface = VK_NULL_HANDLE;  // the window's (if any)
 };

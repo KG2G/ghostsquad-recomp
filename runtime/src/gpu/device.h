@@ -230,6 +230,9 @@ public:
     virtual void gpu_wait(Sync s) = 0;        // later GPU work waits for `s` (then released)
     virtual void release(Sync s) = 0;         // no longer needed
     virtual void flush() = 0;                 // submit pending work (end of a guest frame)
+    // True once after video memory ran short (a texture had to go to system memory, or use is near
+    // the system's budget): the texture cache then drops what it hasn't used lately.
+    virtual bool memory_low() { return false; }
 };
 
 // A solid rectangle drawn over the window's picture (crosshairs): window pixels, top-left origin.
