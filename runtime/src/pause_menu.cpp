@@ -79,7 +79,7 @@ struct Category {
 };
 const Category kCategories[] = {
     {TRN("Graphics"), {"wide_hud", "movie_wide"}},
-    {TRN("Display"), {"fullscreen", "gamma", "contrast", "brightness", "vsync", "crosshair", "crosshair_style", "crosshair_color_p1", "crosshair_color_p2", "crosshair_size"}},
+    {TRN("Display"), {"fullscreen", "gamma", "contrast", "brightness", "vsync", "crosshair", "crosshair_style", "crosshair_size", "crosshair_color_p1", "crosshair_color_p2"}},
     {TRN("Sound"), {"volume", "music_volume", "sfx_volume"}},
     {TRN("Controls"), {"offscreen_reload", "pad_join", "p1_aim", "p1_pad", "p1_pad_mode", "p1_pad_sensitivity", "p1_pad_deadzone", "p1_pad_curve", "p1_gyro",
                   "p1_gyro_sensitivity", "p1_mouse_sensitivity", "p1_rumble", "p1_adaptive_triggers", "p2_aim", "p2_pad", "p2_pad_mode",
