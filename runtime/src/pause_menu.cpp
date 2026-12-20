@@ -379,7 +379,7 @@ void frame(SDL_Window* win) {
     std::string title = g_page == Page::kMain ? TR("PAUSED") : TR("OPTIONS");
     if (g_page == Page::kCategory) {
         title = TR(kCategories[g_cat].title);
-        if (i18n::language() != "japanese")
+        if (std::strcmp(i18n::language(), "japanese") != 0)
             for (char& ch : title) ch = char(std::toupper(static_cast<unsigned char>(ch)));  // (ASCII only: accented letters stay)
     }
     ImGui::TextColored(ImVec4(0.95f, 0.25f, 0.25f, 1.0f), "%s", title.c_str());
