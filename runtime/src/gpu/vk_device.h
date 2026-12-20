@@ -42,6 +42,8 @@ uint32_t memory_type(uint32_t bits, VkMemoryPropertyFlags flags);
 
 // The device's image for a texture handle and the GPU thread's timeline semaphore.
 VkImage image_of(Tex t);
+// The image behind t if it has size w x h (else null: the id was reused for another texture).
+VkImage image_sized(Tex t, int w, int h);
 // Timeline semaphores: device Syncs carry the semaphore in the top bit (0: GPU thread's,
 // 1: the presenter's) and the value below it.
 constexpr uint64_t kPresenterBit = 1ull << 63;
