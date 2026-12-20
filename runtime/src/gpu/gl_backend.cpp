@@ -1631,6 +1631,7 @@ u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was l
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsRankingBackground = 0x0a814f855fff6808ull;
 constexpr u64 kGsRankingSheet = 0x09183bfcac68a8d8ull;  // the score table's sprite sheet (rows, bottom band)
+constexpr u64 kGsTitleLetters = 0xa026b7cacae8023aull;  // the sprite-built title's GHOST SQUAD letters (zoom in)
 constexpr u64 kGsCardHelp = 0x1ffa9e60cd17aa9eull;  // "How to use your IC card" (attract): blended over the demo's 3D
 constexpr u64 kGsTitleMap = 0x065f32849fbb0d75ull;  // the title screen's world map (the sprite-built title after a demo)  // THE TOP OF GHOST SQUAD (the score table) behind its rows
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
@@ -2928,6 +2929,7 @@ void map_title_fill(const DrawState& d, const std::vector<Vertex>& tris) {
     // while it moves). Other full-screen 512x512 pictures (the game-over static) have no red line in the title band:
     // a row is only carried on where there is red at both sample columns.
     if (d.tex[0].w != 512 || d.tex[0].h != 512) return;
+    if (g_draw_tex0_hash == kGsTitleLetters) return;  // (the title's zooming letters: as big, not a map -- they reach across the bars)
     const int side_w = (g_cur_gw - g_cur_native_w * g_scale) / 2;
     if (side_w <= 0) return;
     float qx0 = 1e9f, qx1 = -1e9f, qy0 = 1e9f, qy1 = -1e9f, qu0 = 0, qu1 = 0, qv0 = 0, qv1 = 0;
@@ -3245,6 +3247,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     const float ext = (1.0f / g_cur_wide - 1.0f) * float(d.surf.width) * 0.5f + 2.0f;  // a side bar's width (+ a little)
     auto black_bars = [&] {
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        if (static const bool tb = std::getenv("GSQUAD_TRACE_BLACKBARS") != nullptr; tb)
+            std::fprintf(stderr, "[blackbars] epoch %llu tex %016llx box %.0f,%.0f-%.0f,%.0f\n", (unsigned long long)g_epoch,
+                         (unsigned long long)g_draw_tex0_hash, d.bx0, d.by0, d.bx1, d.by1);
         if (side_w > 0)
             for (int side = 0; side < 2; ++side)
                 g_dev->clear(side ? g_cur_gw - side_w : 0, 0, side_w, g_cur_gh, true, 0xF, black, false, 0.0f, false, 0);
@@ -3338,6 +3343,20 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // across the side bars.)
     const bool card_band = card_help_w && !card_help;
     if (card_band) edge_copy(0), edge_copy(1);
+    if (static const char* ta = std::getenv("GSQUAD_TRACE_AFTER_BAND"); ta) {  // (testing: draw traces N frames after the band)
+        static u64 band_last = ~0ull, done = ~0ull;
+        if (card_band) band_last = g_epoch;
+        else if (band_last != ~0ull && done != g_epoch)
+            for (const char* p = ta; *p;) {
+                char* e = nullptr;
+                const unsigned long n = std::strtoul(p, &e, 10);
+                if (g_epoch == band_last + n) {
+                    request_draw_trace("work/drawtrace/b" + std::to_string(n)), done = g_epoch;
+                    break;
+                }
+                p = e && *e == ',' ? e + 1 : "";
+            }
+    }
     // (The IC card help ends half a pixel short of the 4:3 edges: a 1-pixel line of the demo showed around it. Its
     // outer vertices go a pixel further out -- past the sides they fade to black like its edges.)
     static std::vector<Vertex> help_tris;
@@ -3351,6 +3370,11 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
             else if (v.y >= H - 1.0f) v.y = H + 1.0f;
         }
     }
+    if (static const bool tw = std::getenv("GSQUAD_TRACE_WIDE2D") != nullptr;  // (testing: flat 2D draws past the 4:3 edges)
+        tw && d.flat2d && (d.bx0 < -16.0f || d.bx1 > float(d.surf.width) + 16.0f))
+        std::fprintf(stderr, "[wide2d] epoch %llu: tex %016llx %ux%u blend %d box %.0f,%.0f-%.0f,%.0f target %ux%u\n",
+                     (unsigned long long)g_epoch, (unsigned long long)g_draw_tex0_hash, d.tex[0].w, d.tex[0].h, int(d.blend),
+                     d.bx0, d.by0, d.bx1, d.by1, d.surf.width, d.surf.height);
     const std::vector<Vertex>& tv = red_piece ? map_tris : card_help ? help_tris : tris;
     // Vertices: screen space -> clip space (keeping w for perspective-correct interpolation)
     const float W = float(d.surf.width), H = float(d.surf.height);
@@ -3390,13 +3414,19 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     g_draw_ubo.hud_base = 0;  // vertex ids start at 0 in this draw's own slice
     const float saved_wide = g_draw_ubo.wide;
     const dev::RasterState saved_rs = g_dc.rs;
-    if ((movie && movie_zoom) || red_piece) {  // the full width (not kept to the 4:3 part)
-        if (!red_piece) g_draw_ubo.wide = -1.0f;
+    // The sprite-built title's GHOST SQUAD letters zoom in from larger than the screen: in widescreen they reach across
+    // the side bars instead of being cut at the 4:3 edge.
+    static u64 title_map_epoch = ~0ull;
+    if (title_map) title_map_epoch = g_epoch;
+    const bool title_letters = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsTitleLetters && title_map_epoch == g_epoch;
+    if ((movie && movie_zoom) || red_piece || title_letters) {  // the full width (not kept to the 4:3 part)
+        if (!red_piece && !title_letters) g_draw_ubo.wide = -1.0f;
         g_dc.rs.scissor = true;
         g_dc.rs.sx = 0, g_dc.rs.sy = 0, g_dc.rs.sw = g_cur_gw, g_dc.rs.sh = g_cur_gh;
     }
     float saved_clip_x[4];
     std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
+    if (title_letters) g_draw_ubo.clip_x[2] = 0.0f;  // (no edge fade either)
     // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title)
     // instead of a hard edge.
     // (The IC card help likewise, over 48 pixels: its wall is bright to the right edge; the title over 64, bright too.)
