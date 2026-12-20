@@ -35,6 +35,7 @@ namespace gsq::gpu { extern std::atomic<bool> g_fast_stop; }
 #include <unordered_map>
 #include <unordered_set>
 
+namespace gsq::kernel { double movie_read_fraction(); }
 namespace gsq::gpu::pgraph::glb {
 
 using namespace detail;
@@ -1627,6 +1628,8 @@ constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull, kGsPanelAtlas2 = 0xdf57be6d3
 constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
 u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was last drawn in
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
+constexpr u64 kGsRankingBackground = 0x0a814f855fff6808ull;
+constexpr u64 kGsTitleMap = 0x065f32849fbb0d75ull;  // the title screen's world map (the sprite-built title after a demo)  // THE TOP OF GHOST SQUAD (the score table) behind its rows
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
 u64 g_gs_life_epoch = ~0ull;
 bool gs_hud(const DrawState& d) {
@@ -3160,7 +3163,18 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     const bool movie = g_cur_wide < 1.0f && d.full_screen_2d && d.surf.width == 640 && d.surf.height == 480 && d.tex_used &&
                        ((d.tex[0].w == 640 && d.tex[0].h == 480 && (g_draw_tex0_hash != 0 || !rendered_texture(d.tex[0]))) ||
                         (d.tex[0].w == 512 && d.tex[0].h == 512 && d.tex[0].linear));
-    const bool movie_zoom = movie_zoom_set && d.tex[0].w == 640;  // (the attract video; the briefings keep their titles)
+    if (static const bool tm = std::getenv("GSQUAD_TRACE_MOVIE") != nullptr; tm && movie && g_epoch % 20 == 0)  // (testing)
+        std::fprintf(stderr, "[movie] frame %llu: read %.4f of the file\n", (unsigned long long)g_epoch, gsq::kernel::movie_read_fraction());
+    // The attract movie's last part is the title screen (the logo over the world map, PRESS START): one file with the
+    // video before it, told apart by how far the game has read it (the title's white flash starts at ~91 %: frame ~596,
+    // the green GHOST SQUAD letters before it ~84-90 %). It keeps its 4:3 shape (zoomed, its washed-out outer columns
+    // filled the sides) with black bars, its edges fading into them.
+    const bool movie_title = movie && d.tex[0].w == 640 && gsq::kernel::movie_read_fraction() >= 0.905;
+    const bool movie_zoom = movie_zoom_set && d.tex[0].w == 640 && !movie_title;  // (the attract video; the briefings keep their titles)
+    // The title screen shown again after a demo is built from sprites, not the movie: the world map over a white layer
+    // (the game's white clear colour in the side bars). Black bars and the edge fade, like the movie's title.
+    const bool title_map = g_cur_wide < 1.0f && d.flat2d && g_draw_tex0_hash == kGsTitleMap && d.bx0 <= 1.0f &&
+                           d.bx1 >= float(d.surf.width) - 1.0f;
     const float movie_y = movie && movie_zoom ? 1.0f / g_cur_wide : 1.0f;
     // Ghost Squad's mission select in widescreen: black side bars (cleared at the world map behind the panels, the
     // first picture each frame; see soft_tris), and its red lines and the red band at the bottom reach the screen edges: a line
@@ -3321,6 +3335,16 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     }
     float saved_clip_x[4];
     std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
+    // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title,
+    // the score table's metal background) instead of a hard edge.
+    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map ||
+                       (d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f))) {
+        const float band = 32.0f * float(g_scale);
+        g_draw_ubo.clip_x[0] = float(side_w) + band;
+        g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
+        g_draw_ubo.clip_x[2] = band;
+        g_draw_ubo.clip_x[3] = 3.0f;  // (the colour to black, its alpha as it is)
+    }
     if (red_piece) {  // (fading out by the middle of the bars)
         g_draw_ubo.clip_x[0] = float(side_w);
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale);
@@ -3388,7 +3412,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     g_draw_ubo.wide = saved_wide;
     g_dc.rs = saved_rs;
     if (extend) edge_extend(extend, d.by0, d.by1, true);
-    if (movie && !movie_zoom && !fading_bars) black_bars();
+    if ((movie && !movie_zoom && !fading_bars) || title_map) black_bars();
     if (movie && movie_zoom && movie_bars_set) {  // (the cinema bars: the picture's height to half its width)
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         const int bar = std::max(0, (g_cur_gh - g_cur_gw / 2) / 2);
