@@ -1,4 +1,5 @@
 #include "io/cards.h"
+#include "i18n.h"
 
 #include <algorithm>
 #include <atomic>
@@ -177,10 +178,10 @@ std::vector<Info> list() {
 }
 
 std::string label(const std::string& value) {
-    if (value.empty()) return "None";
-    if (value == "new") return "New card";
+    if (value.empty()) return TR("None");
+    if (value == "new") return TR("New card");
     const auto d = load_file(fs::path(folder()) / value);
-    return d.size() == kCardSize ? label_of(d, value) : value + " (missing)";
+    return d.size() == kCardSize ? label_of(d, value) : value + TR(" (missing)");
 }
 
 std::string selected(int p) {

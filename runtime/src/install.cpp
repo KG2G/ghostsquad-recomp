@@ -1,5 +1,6 @@
 #include "platform.h"
 #include "install.h"
+#include "i18n.h"
 #include "privacy.h"
 #include "settings.h"
 
@@ -533,14 +534,14 @@ bool run(const Files& files) {
         if (t.crypt(0x85E813540F0AB405ull, true) != 0x0123456789ABCDEFull) return fail("internal error: DES self-test failed");
     }
     // 1. PIC data
-    set_status("Checking " + file_name(files.pic), 0.0f);
+    set_status(TR("Checking ") + file_name(files.pic), 0.0f);
     std::vector<u8> pic;
     std::string err;
     if (!read_pic(files.pic, pic, err)) return fail(err);
     if (const std::string s = sha1_of(pic.data(), pic.size()); s != kPicSha1)
         return fail(std::string(kPicName) + " has SHA-1 " + s + ", expected " + kPicSha1 + " (wrong or bad dump)");
     // 2. Disc
-    set_status("Checking " + file_name(files.chd), 0.01f);
+    set_status(TR("Checking ") + file_name(files.chd), 0.01f);
     Disc disc;
     if (!open_disc(files.chd, disc, err)) return fail(err);
     auto iso = iso_root(disc);
@@ -589,13 +590,13 @@ bool run(const Files& files) {
                 for (int b = 0; b < 8; ++b) buf[i + b] = u8(v >> (8 * b));
             }
             out.write(reinterpret_cast<const char*>(buf.data()), std::streamsize(n));
-            set_status("Building the game (" + std::to_string((off + n) * 100 / gf.size) + "%)",
+            set_status(TR("Building the game (") + std::to_string((off + n) * 100 / gf.size) + "%)",
                        0.02f + 0.68f * float(off + n) / float(gf.size));
         }
         if (!out) return fail("write error: " + img);
     }
     // 4. Unpack FATX into work/fs.new, check the executable, swap in
-    set_status("Unpacking files", 0.7f);
+    set_status(TR("Unpacking files"), 0.7f);
     const fs::path tmp = "work/fs.new";
     std::error_code ec;
     fs::remove_all(tmp, ec);
@@ -606,7 +607,7 @@ bool run(const Files& files) {
         u64 done = 0;
         if (!fx.extract(fx.root, tmp, done)) return fail("couldn't write the game files (disk full or no permission?)");
     }
-    set_status("Verifying", 0.97f);
+    set_status(TR("Verifying"), 0.97f);
     {
         const std::string s = sha1_file((tmp / kXbeName).string());
         std::fprintf(stderr, "[install] %s SHA-1 %s\n", kXbeName, s.c_str());
@@ -620,7 +621,7 @@ bool run(const Files& files) {
     fs::remove_all("work/fs.old", ec);
     // The decrypted disc image (~460 MiB) was only needed to unpack it: the game runs from work/fs.
     fs::remove(img, ec);
-    set_status("Game files installed", 1.0f);
+    set_status(TR("Game files installed"), 1.0f);
     g_progress.state = 2;
     return true;
 }

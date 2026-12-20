@@ -1,4 +1,5 @@
 #include "io/input.h"
+#include "i18n.h"
 #include "netplay.h"
 
 #include <algorithm>
@@ -41,9 +42,9 @@ namespace gsq::io::input {
 
 const char* const kActions[kActionCount] = {"trigger", "reload", "pedal", "change", "start", "coin",
                                             "up",      "down",   "left",  "right",  "rapid", "recenter"};
-const char* const kActionLabels[kActionCount] = {"Trigger", "Reload", "Change (shot selector)", "Action", "Start",
-                                                 "Insert coin", "Aim up", "Aim down", "Aim left", "Aim right",
-                                                 "Turbo button", "Recenter (gyro)"};
+const char* const kActionLabels[kActionCount] = {TRN("Trigger"), TRN("Reload"), TRN("Change (shot selector)"), TRN("Action"),
+                                                 TRN("Start"), TRN("Insert coin"), TRN("Aim up"), TRN("Aim down"),
+                                                 TRN("Aim left"), TRN("Aim right"), TRN("Turbo button"), TRN("Recenter (gyro)")};
 constexpr int kRapid = 10, kRecenter = 11;
 constexpr int kButtons = 6;  // actions 0-5 are cabinet buttons; 6-9 move the aim
 
@@ -1842,18 +1843,19 @@ int raw_device_press(const std::string& aim) {
 }
 const char* device_button_name(int n) { return n >= 0 && n < int(std::size(kDevButtons)) ? kDevButtons[n] : nullptr; }
 
+// (Labels in English: the launcher translates them when it shows them, launcher.cpp device_label.)
 std::vector<Device> aim_devices() {
-    std::vector<Device> d = {{"mouse", "System mouse"}, {"pad_left", "Gamepad (left stick)"},
-                             {"pad", "Gamepad (right stick)"}, {"keys", "Keyboard / buttons (Aim up/down/left/right)"}};
-    for (const std::string& n : raw_device_names()) d.push_back({"raw:" + n, n + " (raw)"});
-    for (const auto& j : joystick_list()) d.push_back({"joy:" + j.second, j.second + " (joystick, absolute)"});
+    std::vector<Device> d = {{"mouse", TRN("System mouse")}, {"pad_left", TRN("Gamepad (left stick)")},
+                             {"pad", TRN("Gamepad (right stick)")}, {"keys", TRN("Keyboard / buttons (Aim up/down/left/right)")}};
+    for (const std::string& n : raw_device_names()) d.push_back({"raw:" + n, n + TRN(" (raw)")});
+    for (const auto& j : joystick_list()) d.push_back({"joy:" + j.second, j.second + TRN(" (joystick, absolute)")});
 #ifdef __linux__
-    for (const WiiDev& w : scan_wii()) d.push_back({"raw:" + w.name, w.name + " (IR pointer, sensor bar)"});
+    for (const WiiDev& w : scan_wii()) d.push_back({"raw:" + w.name, w.name + TRN(" (IR pointer, sensor bar)")});
 #endif
 #ifdef _WIN32
-    for (const WinWii& w : scan_wii_win()) d.push_back({"raw:" + w.name, w.name + " (IR pointer, sensor bar; experimental)"});
+    for (const WinWii& w : scan_wii_win()) d.push_back({"raw:" + w.name, w.name + TRN(" (IR pointer, sensor bar; experimental)")});
 #endif
-    d.push_back({"none", "None (player off)"});  // always last, after the separate devices too
+    d.push_back({"none", TRN("None (player off)")});  // always last, after the separate devices too
     return d;
 }
 

@@ -33,7 +33,8 @@ recompiled from.
   fire, fast-forward.
 - **The cabinet**: free play, coins, the full test menu (settings kept like the cabinet's battery-backed memory),
   difficulty presets, English or Japanese.
-- **Launcher** with game file install, settings and an update check; a pause menu in the game.
+- **Launcher** with game file install, settings and an update check; a pause menu in the game. Both in English,
+  German, French, Spanish, Italian or Japanese.
 
 ## System requirements
 
@@ -77,7 +78,8 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
 - **Sound**: sound on / off, master volume, music volume and sound effects volume.
 - **Game**: free play, a difficulty preset (Very easy to Very hard, or Custom: the test menu's enemy (Easy / Normal /
   Hard) and life (1-7 blocks, one per normal hit) settings), attract mode sound, language (English / Japanese); they apply while playing and leave the test menu's
-  own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier).
+  own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier). Menu language:
+  the launcher's and the pause menu's (System: the computer's; English, Deutsch, Français, Español, Italiano, 日本語).
 - **Cheats**: infinite ammo (the earned firing modes' rounds too), infinite life, all mission levels (Lv. 1-16),
   all weapons, all costumes (a card keeps only what its player really earned), turbo fire (hold the trigger, or a
   Turbo button), fast-forward while a key is held (Tab by default).
@@ -141,6 +143,7 @@ step 2 done).
 * **Claude (Anthropic)**: the recompiler, the runtime and most of the code
 * **Sega**: the original game. Please support official releases.
 * **Libraries**: SDL3, libepoxy, shaderc, Zydis, Dear ImGui, miniz, libchdr, volk, stb_image and SMAA
+* **Font**: Noto Sans CJK JP (Google / Adobe; SIL Open Font License 1.1, [third_party/fonts/OFL.txt](third_party/fonts/OFL.txt)), cut down to the Japanese menus' characters
 
 ## License
 
@@ -150,7 +153,7 @@ to make money, is not allowed. When you pass it on, include the licence (or its 
 
 That covers this project's source only. Ghost Squad belongs to Sega (you supply your own dump;
 nothing of the game is in this repository), and the third-party libraries keep their own licences
-(all permissive: MIT, BSD, zlib, Apache 2.0, public domain).
+(all permissive: MIT, BSD, zlib, Apache 2.0, public domain; the font: SIL OFL 1.1).
 
 Ghost Squad is a trademark of Sega. This project contains no Sega code or data; it only works
 with a dump you supply.

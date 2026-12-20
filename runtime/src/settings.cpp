@@ -343,6 +343,13 @@ const std::vector<Option> kOptions = {
     {"skip_launcher", nullptr, "Launcher", "Launcher at start",
      "Skip it: the game starts straight away. Turn it back on in the pause menu's Options, or start the program "
      "with --launcher.", {{"0", "Show"}, {"1", "Skip it"}}, "0"},
+    // The launcher's and the pause menu's language (i18n.h). The languages' own names: not translated.
+    {"language", "GSQUAD_LANGUAGE", "Launcher", "Menu language",
+     "The language of the launcher and the pause menu (the game's own text stays in English). System: the "
+     "computer's language when it is one of these, else English.",
+     {{"system", "System"}, {"english", "English"}, {"german", "Deutsch"}, {"french", "Fran\xC3\xA7" "ais"},
+      {"spanish", "Espa\xC3\xB1ol"}, {"italian", "Italiano"}, {"japanese", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E"}},
+     "system"},
 };
 
 std::string trim(const std::string& s) {
