@@ -1,4 +1,5 @@
 #include "gpu/grade.h"
+#include "i18n.h"
 #include "pause_menu.h"
 #include "netplay.h"
 #include "gpu/crosshair_image.h"
@@ -77,14 +78,14 @@ struct Category {
     std::vector<const char*> keys;
 };
 const Category kCategories[] = {
-    {"Graphics", {"wide_hud", "movie_wide"}},
-    {"Display", {"fullscreen", "gamma", "contrast", "brightness", "vsync", "crosshair", "crosshair_style", "crosshair_color_p1", "crosshair_color_p2", "crosshair_size"}},
-    {"Sound", {"volume", "music_volume", "sfx_volume"}},
-    {"Controls", {"offscreen_reload", "pad_join", "p1_aim", "p1_pad", "p1_pad_mode", "p1_pad_sensitivity", "p1_pad_deadzone", "p1_pad_curve", "p1_gyro",
+    {TRN("Graphics"), {"wide_hud", "movie_wide"}},
+    {TRN("Display"), {"fullscreen", "gamma", "contrast", "brightness", "vsync", "crosshair", "crosshair_style", "crosshair_color_p1", "crosshair_color_p2", "crosshair_size"}},
+    {TRN("Sound"), {"volume", "music_volume", "sfx_volume"}},
+    {TRN("Controls"), {"offscreen_reload", "pad_join", "p1_aim", "p1_pad", "p1_pad_mode", "p1_pad_sensitivity", "p1_pad_deadzone", "p1_pad_curve", "p1_gyro",
                   "p1_gyro_sensitivity", "p1_mouse_sensitivity", "p1_rumble", "p1_adaptive_triggers", "p2_aim", "p2_pad", "p2_pad_mode",
                   "p2_pad_sensitivity", "p2_pad_deadzone", "p2_pad_curve", "p2_gyro", "p2_gyro_sensitivity",
                   "p2_mouse_sensitivity", "p2_rumble", "p2_adaptive_triggers"}},
-    {"IC cards", {"card_p1", "card_p2"}},  // (only with the IC cards option on: cards_on())
+    {TRN("IC cards"), {"card_p1", "card_p2"}},  // (only with the IC cards option on: cards_on())
 };
 bool cards_on() { const char* e = std::getenv("GSQUAD_IC_CARDS"); return e && !std::strcmp(e, "1"); }
 
@@ -133,6 +134,7 @@ void ensure(int w, int h, float scale) {
     io.BackendRendererName = "ghostsquad";
     io.ConfigInputTrickleEventQueue = false;  // a click arriving with a mouse move counts at once, not a frame later
     io.FontGlobalScale = 1.25f * scale;
+    i18n::add_fonts();
     style(scale);
     g_w = w;
     g_h = h;
@@ -368,22 +370,24 @@ void frame(SDL_Window* win) {
     const Uint64 now = SDL_GetTicksNS();
     io.DeltaTime = g_last_ns ? std::clamp(float(now - g_last_ns) / 1e9f, 0.001f, 0.1f) : 1.0f / 60.0f;
     g_last_ns = now;
+    i18n::set_language(settings::get("language"));
     ImGui::NewFrame();
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("pause", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::SetWindowFontScale(1.6f);
-    std::string title = g_page == Page::kMain ? "PAUSED" : "OPTIONS";
+    std::string title = g_page == Page::kMain ? TR("PAUSED") : TR("OPTIONS");
     if (g_page == Page::kCategory) {
-        title = kCategories[g_cat].title;
-        for (char& ch : title) ch = char(std::toupper(static_cast<unsigned char>(ch)));
+        title = TR(kCategories[g_cat].title);
+        if (i18n::language() != "japanese")
+            for (char& ch : title) ch = char(std::toupper(static_cast<unsigned char>(ch)));  // (ASCII only: accented letters stay)
     }
     ImGui::TextColored(ImVec4(0.95f, 0.25f, 0.25f, 1.0f), "%s", title.c_str());
     if (netplay::in_game()) {  // (netplay) who paused: both PCs agree once the games are frozen
         const int s = netplay::sync_paused_by(), by = s >= 0 ? s : g_np_by;
         if (by >= 0) {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.95f, 0.25f, 0.25f, 1.0f), "by %s", netplay::player_label(by).c_str());
+            ImGui::TextColored(ImVec4(0.95f, 0.25f, 0.25f, 1.0f), TR("by %s"), netplay::player_label(by).c_str());
         }
     }
     ImGui::SetWindowFontScale(1.0f);
@@ -395,20 +399,20 @@ void frame(SDL_Window* win) {
     const float list_before = g_list_h;  // (the rows' height this frame was laid out with)
     if (g_page == Page::kMain) {
         if (g_focus_first) ImGui::SetKeyboardFocusHere(), ImGui::SetNavCursorVisible(true), g_focus_first = false;
-        if (ImGui::Button("Resume", ImVec2(bw, 0))) close();
-        if (ImGui::Button("Options", ImVec2(bw, 0))) {
+        if (ImGui::Button(TR("Resume"), ImVec2(bw, 0))) close();
+        if (ImGui::Button(TR("Options"), ImVec2(bw, 0))) {
             g_page = Page::kOptions;
             g_focus_first = true;
         }
         ImGui::Spacing();
-        if (ImGui::Button("Exit to launcher", ImVec2(bw, 0))) g_to_launcher = true;
-        if (ImGui::Button("Exit to desktop", ImVec2(bw, 0))) g_exit = true;
+        if (ImGui::Button(TR("Exit to launcher"), ImVec2(bw, 0))) g_to_launcher = true;
+        if (ImGui::Button(TR("Exit to desktop"), ImVec2(bw, 0))) g_exit = true;
     } else if (g_page == Page::kOptions) {
         if (g_focus_first) ImGui::SetKeyboardFocusHere(), ImGui::SetNavCursorVisible(true), g_focus_first = false;
         for (int c = 0; c < int(std::size(kCategories)); ++c) {
             if (!std::strcmp(kCategories[c].title, "IC cards") && !cards_on()) continue;
             if (g_focus_cat && c == g_cat) ImGui::SetKeyboardFocusHere(), ImGui::SetNavCursorVisible(true), g_focus_cat = false;
-            if (ImGui::Button(kCategories[c].title, ImVec2(bw, 0))) {
+            if (ImGui::Button(TR(kCategories[c].title), ImVec2(bw, 0))) {
                 g_page = Page::kCategory;
                 g_cat = c;
                 g_focus_first = true;
@@ -421,15 +425,15 @@ void frame(SDL_Window* win) {
             const std::string cur = settings::get(o->key);
             const char* cur_label = cur.c_str();
             for (const auto& c : o->choices)
-                if (cur == c.value) cur_label = c.label;
+                if (cur == c.value) cur_label = TR(c.label);
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(o->label);
+            ImGui::TextUnformatted(TR(o->label));
             ImGui::SameLine(bw * 0.48f);
             ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo("##skip_launcher", cur_label)) {
                 for (const auto& c : o->choices) {
                     const bool sel = cur == c.value;
-                    if (ImGui::Selectable(c.label, sel) && !sel) {
+                    if (ImGui::Selectable(TR(c.label), sel) && !sel) {
                         settings::set(o->key, c.value);
                         if (g_saving) settings::save();
                     }
@@ -439,7 +443,7 @@ void frame(SDL_Window* win) {
             }
         }
         ImGui::Spacing();
-        if (ImGui::Button("Back", ImVec2(bw, 0))) back();
+        if (ImGui::Button(TR("Back"), ImVec2(bw, 0))) back();
     } else {
         const float label_w = bw * 0.48f;
         bool first = g_focus_first;
@@ -470,7 +474,7 @@ void frame(SDL_Window* win) {
             const settings::Option* o = find_option(key);
             if (!o || settings::crosshair_row_hidden(key)) continue;  // (as in the launcher)
             // A player's stick settings: only while they aim with a gamepad stick (the aim speed also for keys).
-            std::string label = o->label;
+            std::string label = TR(o->label);
             // A player's aiming device and gamepad (changed live: io::input::set_aim); the gamepad not for None.
             const bool dev_row = (!std::strncmp(key, "p1_", 3) || !std::strncmp(key, "p2_", 3)) &&
                                  (!std::strcmp(key + 2, "_aim") || !std::strcmp(key + 2, "_pad"));
@@ -499,16 +503,16 @@ void frame(SDL_Window* win) {
                 ImGui::Spacing();
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(float((rgb >> 16) & 255) / 255.0f, float((rgb >> 8) & 255) / 255.0f,
                                                             float(rgb & 255) / 255.0f, 1.0f));
-                ImGui::SeparatorText(pl ? "Player 2" : "Player 1");
+                ImGui::SeparatorText(pl ? TR("Player 2") : TR("Player 1"));
                 ImGui::PopStyleColor();
             }
             std::string cur = settings::get(key);
             if (!std::strcmp(key, "fullscreen")) cur = gpu::fullscreen_on() ? "1" : "0";  // (F11 may have switched)
             std::vector<std::pair<std::string, std::string>> choices;  // value, label
-            for (const auto& c : o->choices) choices.emplace_back(c.value, c.label);
+            for (const auto& c : o->choices) choices.emplace_back(c.value, TR(c.label));
             const bool card_row = !std::strncmp(key, "card_p", 6);
             if (card_row) {  // (each player's card: None, the cards in the folder, New card; changed live)
-                label = key[6] == '1' ? "Card (player 1)" : "Card (player 2)";
+                label = key[6] == '1' ? TR("Card (player 1)") : TR("Card (player 2)");
                 choices = {{"", io::cards::label("")}};
                 const std::string other = settings::get(key[6] == '1' ? "card_p2" : "card_p1");
                 for (const auto& c : io::cards::list())
@@ -516,21 +520,21 @@ void frame(SDL_Window* win) {
                 choices.emplace_back("new", io::cards::label("new"));
             } else if (dev_row && key[3] == 'a') {
                 // The simple devices; a separate mouse / light gun / Wiimote / joystick only the one the player started with.
-                label = "Aiming device";
-                choices = {{"mouse", "System mouse"}, {"pad_left", "Gamepad (left stick)"}, {"pad", "Gamepad (right stick)"},
-                           {"keys", "Keyboard / buttons"}};
+                label = TR("Aiming device");
+                choices = {{"mouse", TR("System mouse")}, {"pad_left", TR("Gamepad (left stick)")}, {"pad", TR("Gamepad (right stick)")},
+                           {"keys", TR("Keyboard / buttons")}};
                 const std::string start = io::input::start_aim(key[1] - '1');
                 if (start.rfind("raw:", 0) == 0) choices.emplace_back(start, start.substr(4));
-                else if (start.rfind("joy:", 0) == 0) choices.emplace_back(start, start.substr(4) + " (joystick)");
-                choices.emplace_back("none", "None (player off)");
+                else if (start.rfind("joy:", 0) == 0) choices.emplace_back(start, start.substr(4) + TR(" (joystick)"));
+                choices.emplace_back("none", TR("None (player off)"));
             } else if (dev_row) {
-                label = "Gamepad";
+                label = TR("Gamepad");
                 for (int n = 1; n <= 5; ++n) {
                     const int slot = n % 5;
                     const std::string name = io::input::gamepad_name(slot);
-                    choices.emplace_back(std::to_string(slot), slot == 0 ? std::string("None")
-                                                                         : "Gamepad " + std::to_string(slot) +
-                                                                               (name.empty() ? " (not connected)" : " - " + name));
+                    choices.emplace_back(std::to_string(slot), slot == 0 ? std::string(TR("None"))
+                                                                         : TR("Gamepad ") + std::to_string(slot) +
+                                                                               (name.empty() ? TR(" (not connected)") : " - " + name));
                 }
             }
             std::string cur_label = cur;
@@ -568,8 +572,8 @@ void frame(SDL_Window* win) {
             if (dev_row && key[3] == 'p' && settings::players_share_pad()) {  // (both players on one gamepad)
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s",
-                                   key[1] == '1' ? "This gamepad is also selected for player 2."
-                                                 : "This gamepad is also selected for player 1: player 1's rumble and adaptive trigger settings are used for it.");
+                                   key[1] == '1' ? TR("This gamepad is also selected for player 2.")
+                                                 : TR("This gamepad is also selected for player 1: player 1's rumble and adaptive trigger settings are used for it."));
                 ImGui::PopTextWrapPos();
             }
         }
@@ -583,7 +587,7 @@ void frame(SDL_Window* win) {
             !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
             (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp)))
             ImGui::SetKeyboardFocusHere();
-        if (ImGui::Button("Back", ImVec2(bw, 0))) back();
+        if (ImGui::Button(TR("Back"), ImVec2(bw, 0))) back();
         const bool on_back = ImGui::IsItemFocused() && GImGui->NavCursorVisible;  // (by keys / gamepad, not a click)
         g_back_focused = on_back;
         // The panel asks for room for every row; the window's height caps it (then the rows scroll).

@@ -20,6 +20,7 @@ add_library(gsq_runtime STATIC
   src/memory.cpp
   src/settings.cpp
   src/launcher.cpp
+  src/i18n.cpp
   src/updater.cpp
   src/install.cpp
   src/dispatch.cpp
@@ -107,6 +108,21 @@ while(GSQUAD_SMAA_POS LESS GSQUAD_SMAA_LEN)
 endwhile()
 string(APPEND GSQUAD_SMAA_INC ";\n")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/smaa/smaa_hlsl.inc "${GSQUAD_SMAA_INC}")
+# Menu languages (i18n.cpp): the Japanese font subset (tools/jp_font_gen.py) embedded as bytes.
+set(GSQUAD_JP_FONT ${PROJECT_SOURCE_DIR}/third_party/fonts/NotoSansJP-subset.ttf)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GSQUAD_JP_FONT})
+if(EXISTS ${GSQUAD_JP_FONT})
+  file(READ ${GSQUAD_JP_FONT} GSQUAD_JP_HEX HEX)
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," GSQUAD_JP_HEX "${GSQUAD_JP_HEX}")
+  string(REGEX REPLACE "(0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,0x..,)" "\\1\n" GSQUAD_JP_HEX "${GSQUAD_JP_HEX}")
+else()
+  message(WARNING "ghostsquad: ${GSQUAD_JP_FONT} missing - Japanese menus without their characters")
+  set(GSQUAD_JP_HEX "0")
+endif()
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/i18n/font_jp.inc.new
+     "// Generated from third_party/fonts/NotoSansJP-subset.ttf (runtime/CMakeLists.txt).\nalignas(4) const unsigned char kJapaneseFont[] = {\n${GSQUAD_JP_HEX}};\n")
+configure_file(${CMAKE_CURRENT_BINARY_DIR}/i18n/font_jp.inc.new ${CMAKE_CURRENT_BINARY_DIR}/i18n/font_jp.inc COPYONLY)  # (unchanged: no rebuild)
+target_include_directories(gsq_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/i18n)
 target_sources(gsq_runtime PRIVATE src/gpu/smaa.cpp src/gpu/grade.cpp src/gpu/crosshair_image.cpp src/pause.cpp src/pause_menu.cpp)
 target_include_directories(gsq_runtime PRIVATE ${stb_SOURCE_DIR})
 target_include_directories(gsq_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/smaa ${smaa_SOURCE_DIR}/Textures)
