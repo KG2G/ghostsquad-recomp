@@ -331,9 +331,12 @@ void shot_fired(Cpu& c) {
     }
     if (ram_addr(c.eax))  // (the first-person gun's kick: the player whose weapon it is)
         for (int p = 0; p < 2; ++p)
-            if (const uint32_t sl = rd<uint32_t>(c.eax + 0x20); ram_addr(task_data(3)) && sl >= task_data(3) + uint32_t(p) * kWeaponsStride + 0x3C &&
-                                                                 sl < task_data(3) + uint32_t(p + 1) * kWeaponsStride)
+            if (const uint32_t sl = rd<uint32_t>(c.eax + 0x20); ram_addr(task_data(3)) && sl >= task_data(3) + uint32_t(p) * kWeaponsStride + 0x18 &&
+                                                                 sl < task_data(3) + uint32_t(p + 1) * kWeaponsStride) {
                 g_gun_kick_vb[p].store(g_vblanks.load(std::memory_order_relaxed), std::memory_order_relaxed);
+                static const bool trace_kick = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
+                if (trace_kick) std::fprintf(stderr, "[gun] P%d shot (kick) at vblank %lu\n", p + 1, g_vblanks.load(std::memory_order_relaxed));
+            }
     if (!ammo || !ram_addr(c.eax)) return;
     const uint32_t slot = rd<uint32_t>(c.eax + 0x20), d = task_data(3);
     if (!ram_addr(slot) || !ram_addr(d)) return;
@@ -740,7 +743,8 @@ void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args) {
 void gun_follow(int p, uint32_t model) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
-        K v{0.08f, 0.06f, 0.25f, -0.15f, 0.10f, 0.10f};  // (small moves: the gun stays on its player's side)
+        // (Small moves: the gun stays on its player's side. Turns: -y is toward the right, +x lifts the muzzle.)
+        K v{0.08f, 0.06f, -0.25f, 0.15f, 0.08f, 0.12f};
         if (const char* e = std::getenv("GSQUAD_TEST_GUN_AIM"))
             std::sscanf(e, "%f,%f,%f,%f,%f,%f", &v.px, &v.py, &v.yaw, &v.pitch, &v.kz, &v.kp);
         return v;
@@ -748,8 +752,21 @@ void gun_follow(int p, uint32_t model) {
     float x = 320, y = 240;
     game_aim(p, x, y);
     const float ax = std::clamp((x - 320.0f) / 320.0f, -1.2f, 1.2f), ay = std::clamp((240.0f - y) / 240.0f, -1.0f, 1.0f);
-    const unsigned long since = g_vblanks.load(std::memory_order_relaxed) - g_gun_kick_vb[p].load(std::memory_order_relaxed);
-    const float kick = since < 6 ? float(6 - since) / 6.0f : 0.0f;
+    // Recoil: each shot adds to a target the kick eases toward (about two frames up) while the target settles back
+    // (a few frames), so single shots give a quick jolt and a smooth return, and automatic fire a steady, capped
+    // push that shakes a little with each round.
+    struct Recoil { float target = 0, kick = 0; unsigned long seen = 0; };
+    static Recoil rc[kMaxPlayers];
+    Recoil& r = rc[p];
+    const unsigned long shot = g_gun_kick_vb[p].load(std::memory_order_relaxed);
+    if (shot != r.seen) {
+        r.seen = shot;
+        r.target = std::min(r.target + 1.0f, 1.4f);
+    }
+    r.kick += (r.target - r.kick) * 0.55f;
+    r.target *= 0.72f;
+    if (r.target < 0.002f && r.kick < 0.002f) r.target = r.kick = 0;
+    const float kick = r.kick;
     // GSQUAD_TEST_GUN_BASE_FILE=file (test): lines of 6 numbers (position x y z, rotation x y z) added to the pose,
     // one line per second from vblank GSQUAD_TEST_GUN_BASE_FROM.
     static const std::vector<std::array<float, 7>> base = [] {
@@ -814,7 +831,7 @@ void gun_follow(int p, uint32_t model) {
             }
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
-    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py, B[2] - kick * k.kz},
+    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.02f, B[2] - kick * k.kz},
                 d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw, side * B[5]};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
