@@ -30,7 +30,8 @@ namespace gsq {
 
 void request_scene_skip() {}
 
-std::atomic<unsigned long> g_vblanks{0};  // per_vblank calls (for logs)
+std::atomic<unsigned long> g_vblanks{0};
+std::atomic<unsigned long> g_gun_kick_vb[2];  // a player's last shot (the first-person gun's kick, gun_matrix)  // per_vblank calls (for logs)
 
 // ---- The players (RAM map; see also game_state.cpp).
 // 0x465A20 + p*0x1AC: player record. +0x08 state byte (0 not playing, 2 playing, 8 continue), +0x20 / +0x22 life
@@ -326,6 +327,11 @@ void shot_fired(Cpu& c) {
                      rd<int32_t>(c.eax + 8), sl, ram_addr(sl) ? rd<int32_t>(sl + 0x0C) : -1, ram_addr(sl) ? rd<uint32_t>(sl) : 0, d3,
                      player_weapon(0), player_weapon(1), player_state(0), player_state(1));
     }
+    if (ram_addr(c.eax))  // (the first-person gun's kick: the player whose weapon it is)
+        for (int p = 0; p < 2; ++p)
+            if (const uint32_t sl = rd<uint32_t>(c.eax + 0x20); ram_addr(task_data(3)) && sl >= task_data(3) + uint32_t(p) * kWeaponsStride + 0x3C &&
+                                                                 sl < task_data(3) + uint32_t(p + 1) * kWeaponsStride)
+                g_gun_kick_vb[p].store(g_vblanks.load(std::memory_order_relaxed), std::memory_order_relaxed);
     if (!ammo || !ram_addr(c.eax)) return;
     const uint32_t slot = rd<uint32_t>(c.eax + 0x20), d = task_data(3);
     if (!ram_addr(slot) || !ram_addr(d)) return;
@@ -404,6 +410,8 @@ bool card_record_copy(Cpu& c) {
 }
 }  // namespace
 
+void gun_pose(int p, uint32_t model, uint32_t src);
+extern std::atomic<uint32_t> g_gun_src;
 void per_vblank() {
     const unsigned long vb = g_vblanks.fetch_add(1, std::memory_order_relaxed) + 1;
     game::progress_tick(vb);
@@ -445,6 +453,19 @@ void per_vblank() {
                              kernel::ps::dump_threads().c_str());
             p = *end ? end + 1 : end;
         }
+    // GSQUAD_TEST_GUN_SHOW=1 (test): player 1's first-person model (player object +0xE0, shown by the reload,
+    // fn_0009de60: fn_000c2b70 flag 0x4000 hidden / 0x2000 shown) kept shown.
+    if (static const bool gun = std::getenv("GSQUAD_TEST_GUN_SHOW") != nullptr; gun) {
+        const uint32_t obj = player_object(0);
+        const uint32_t m = ram_addr(obj) ? rd<uint32_t>(obj + 0xE0) : 0;
+        if (ram_addr(m)) {
+            const uint32_t f = rd<uint32_t>(m);
+            if (vb % 60 == 0) std::fprintf(stderr, "[gun] vblank %lu model %08x flags %08x state %u\n", vb, m, f, rd<uint32_t>(obj + 0x1B0));
+            wr<uint32_t>(m, (f & ~0x4000u) | 0x2000u);
+            const uint32_t src = g_gun_src.load() ? g_gun_src.load() : 0x446190u;
+            if (rd<uint32_t>(obj + 0x1B0) == 0 && gameplay_active()) gun_pose(0, m, src);
+        }
+    }
     // GSQUAD_RAM_POKE=ADDR=VAL@VBLANK[+],... (hex address, decimal value): write a guest byte at that
     // vblank, or every vblank from it with '+'.
     struct Poke { uint32_t addr; uint8_t val; unsigned long from; bool keep; };
@@ -712,12 +733,83 @@ void usb_td_walk_guard(const Cpu& c) {
     }
 }
 
+// fn_000c1be0(model, matrix): a model's world matrix (copied to model +0x340; 0: identity). Each frame the player
+// update (fn_0009de60) passes the camera's for the player's first-person gun model (player object +0xE0), shown only
+// while reloading. GSQUAD_TEST_GUN_SHOW (test): that matrix turned toward the aim and kicked by shots, written to
+// +0x340 here with the copy's source pointed at it.
+std::atomic<uint32_t> g_gun_src{0};  // the matrix the reload passes (the camera's, for the gun model)
+void gun_pose(int p, uint32_t model, uint32_t src);
+void gun_matrix(Cpu& c) {
+    static const bool on = std::getenv("GSQUAD_TEST_GUN_SHOW") != nullptr;
+    if (!on) return;
+    const uint32_t model = rd<uint32_t>(c.esp + 4), src = rd<uint32_t>(c.esp + 8);
+    if (!ram_addr(model) || !ram_addr(src)) return;
+    for (int i = 0; i < kMaxPlayers; ++i)
+        if (const uint32_t o = player_object(i); o && rd<uint32_t>(o + 0xE0) == model) g_gun_src.store(src);
+}
+// Player p's first-person gun model posed from the camera's matrix `src` (written to model +0x340, which its bones
+// read; the game itself only sets it while reloading).
+void gun_pose(int p, uint32_t model, uint32_t src) {
+    // The pose: base rotation (pitch, yaw, roll, radians) about the pivot q, an offset t, the aim's turn at the
+    // picture's edge (yaw, pitch) and the kick (back along z). GSQUAD_TEST_GUN_POSE=12 numbers, or
+    // GSQUAD_TEST_GUN_POSE_FILE=file: a line of them each, one per second from GSQUAD_TEST_GUN_POSE_FROM (vblank).
+    struct Pose { float bp, by, br, qx, qy, qz, tx, ty, tz, ky, kp, kick; };
+    static const std::vector<Pose> poses = [] {
+        std::vector<Pose> v;
+        auto parse = [&](const char* l) {
+            Pose q{};
+            if (std::sscanf(l, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &q.bp, &q.by, &q.br, &q.qx, &q.qy, &q.qz, &q.tx, &q.ty,
+                            &q.tz, &q.ky, &q.kp, &q.kick) == 12) v.push_back(q);
+        };
+        if (const char* e = std::getenv("GSQUAD_TEST_GUN_POSE")) parse(e);
+        if (const char* f = std::getenv("GSQUAD_TEST_GUN_POSE_FILE"))
+            if (std::FILE* fp = std::fopen(f, "r")) {
+                char line[512];
+                while (std::fgets(line, sizeof line, fp)) parse(line);
+                std::fclose(fp);
+            }
+        if (v.empty()) v.push_back({0, 0, 0, 0, 0, 0, 0, 0, 0, 0.25f, 0.18f, 0.08f});
+        return v;
+    }();
+    static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_POSE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_POSE_FROM"), nullptr, 10) : 0;
+    const unsigned long now = g_vblanks.load(std::memory_order_relaxed);
+    const Pose& P = poses[now < from ? 0 : ((now - from) / 60) % poses.size()];
+    float x = 320, y = 240;
+    game_aim(p, x, y);
+    const float ax = std::clamp((x - 320.0f) / 320.0f, -1.5f, 1.5f), ay = std::clamp((240.0f - y) / 240.0f, -1.0f, 1.0f);
+    const unsigned long since = now - g_gun_kick_vb[p].load(std::memory_order_relaxed);
+    const float kick = since < 8 ? float(8 - since) / 8.0f : 0.0f;
+    auto rx = [](float a, float m[3][3]) { const float c = std::cos(a), s = std::sin(a); float r[3][3] = {{1, 0, 0}, {0, c, s}, {0, -s, c}}; std::memcpy(m, r, sizeof r); };
+    auto ry = [](float a, float m[3][3]) { const float c = std::cos(a), s = std::sin(a); float r[3][3] = {{c, 0, -s}, {0, 1, 0}, {s, 0, c}}; std::memcpy(m, r, sizeof r); };
+    auto rz = [](float a, float m[3][3]) { const float c = std::cos(a), s = std::sin(a); float r[3][3] = {{c, s, 0}, {-s, c, 0}, {0, 0, 1}}; std::memcpy(m, r, sizeof r); };
+    auto mul = [](const float a[3][3], const float b[3][3], float o[3][3]) {
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) o[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+    };
+    // Row vectors (D3D): v' = v * L * M; L = T(-q) * Rz Rx Ry (base) * Rx Ry (aim, kick) * T(q + t + kick).
+    float A[3][3], B[3][3], C[3][3], R[3][3], T1[3][3], T2[3][3];
+    rz(P.br, A), rx(P.bp, B), mul(A, B, T1), ry(P.by, C), mul(T1, C, T2);
+    rx(ay * P.kp + kick * 0.05f, A), ry(ax * P.ky, B), mul(A, B, T1), mul(T2, T1, R);
+    const float q[3] = {P.qx, P.qy, P.qz};
+    float t[3];
+    for (int j = 0; j < 3; ++j) t[j] = q[j] - (q[0] * R[0][j] + q[1] * R[1][j] + q[2] * R[2][j]);
+    t[0] += P.tx, t[1] += P.ty, t[2] += P.tz - kick * P.kick;
+    float L[4][4] = {{R[0][0], R[0][1], R[0][2], 0}, {R[1][0], R[1][1], R[1][2], 0}, {R[2][0], R[2][1], R[2][2], 0},
+                     {t[0], t[1], t[2], 1}};
+    float M[4][4], O[4][4];
+    for (int i = 0; i < 16; ++i) M[i / 4][i % 4] = rd<float>(src + uint32_t(i) * 4);
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j) O[i][j] = L[i][0] * M[0][j] + L[i][1] * M[1][j] + L[i][2] * M[2][j] + L[i][3] * M[3][j];
+    for (int i = 0; i < 16; ++i) wr<float>(model + 0x340 + uint32_t(i) * 4, O[i / 4][i % 4]);
+}
+
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x002034c4: usb_td_walk_guard(c); return false;
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0001b850: shot_fired(c); return false;
+        case 0x000c1be0: gun_matrix(c); return false;
         case 0x0002bec0: card_forget(c); return false;
         case 0x00082210: return wide_aim(c);
         case 0x0007f110: return mission_max_level(c);
