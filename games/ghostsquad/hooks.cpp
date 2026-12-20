@@ -2,6 +2,8 @@
 // Game options, cheats, outputs; developer tools (RAM poke / watch / dump, game debug prints).
 #include <algorithm>
 #include <iterator>
+#include <initializer_list>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -410,8 +412,6 @@ bool card_record_copy(Cpu& c) {
 }
 }  // namespace
 
-void gun_pose(int p, uint32_t model, uint32_t src);
-extern std::atomic<uint32_t> g_gun_src;
 void per_vblank() {
     const unsigned long vb = g_vblanks.fetch_add(1, std::memory_order_relaxed) + 1;
     game::progress_tick(vb);
@@ -453,19 +453,6 @@ void per_vblank() {
                              kernel::ps::dump_threads().c_str());
             p = *end ? end + 1 : end;
         }
-    // GSQUAD_TEST_GUN_SHOW=1 (test): player 1's first-person model (player object +0xE0, shown by the reload,
-    // fn_0009de60: fn_000c2b70 flag 0x4000 hidden / 0x2000 shown) kept shown.
-    if (static const bool gun = std::getenv("GSQUAD_TEST_GUN_SHOW") != nullptr; gun) {
-        const uint32_t obj = player_object(0);
-        const uint32_t m = ram_addr(obj) ? rd<uint32_t>(obj + 0xE0) : 0;
-        if (ram_addr(m)) {
-            const uint32_t f = rd<uint32_t>(m);
-            if (vb % 60 == 0) std::fprintf(stderr, "[gun] vblank %lu model %08x flags %08x state %u\n", vb, m, f, rd<uint32_t>(obj + 0x1B0));
-            wr<uint32_t>(m, (f & ~0x4000u) | 0x2000u);
-            const uint32_t src = g_gun_src.load() ? g_gun_src.load() : 0x446190u;
-            if (rd<uint32_t>(obj + 0x1B0) == 0 && gameplay_active()) gun_pose(0, m, src);
-        }
-    }
     // GSQUAD_RAM_POKE=ADDR=VAL@VBLANK[+],... (hex address, decimal value): write a guest byte at that
     // vblank, or every vblank from it with '+'.
     struct Poke { uint32_t addr; uint8_t val; unsigned long from; bool keep; };
@@ -733,74 +720,172 @@ void usb_td_walk_guard(const Cpu& c) {
     }
 }
 
-// fn_000c1be0(model, matrix): a model's world matrix (copied to model +0x340; 0: identity). Each frame the player
-// update (fn_0009de60) passes the camera's for the player's first-person gun model (player object +0xE0), shown only
-// while reloading. GSQUAD_TEST_GUN_SHOW (test): that matrix turned toward the aim and kicked by shots, written to
-// +0x340 here with the copy's source pointed at it.
-std::atomic<uint32_t> g_gun_src{0};  // the matrix the reload passes (the camera's, for the gun model)
-void gun_pose(int p, uint32_t model, uint32_t src);
-void gun_matrix(Cpu& c) {
-    static const bool on = std::getenv("GSQUAD_TEST_GUN_SHOW") != nullptr;
-    if (!on) return;
-    const uint32_t model = rd<uint32_t>(c.esp + 4), src = rd<uint32_t>(c.esp + 8);
-    if (!ram_addr(model) || !ram_addr(src)) return;
-    for (int i = 0; i < kMaxPlayers; ++i)
-        if (const uint32_t o = player_object(i); o && rd<uint32_t>(o + 0xE0) == model) g_gun_src.store(src);
+// A guest function called from a hook (cdecl; arguments left to right), the registers kept as they were.
+void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args) {
+    const Cpu saved = c;
+    for (auto it = args.end(); it != args.begin();) push32(c, *--it);
+    call_indirect(c, fn, 0);
+    c = saved;
 }
-// Player p's first-person gun model posed from the camera's matrix `src` (written to model +0x340, which its bones
-// read; the game itself only sets it while reloading).
-void gun_pose(int p, uint32_t model, uint32_t src) {
-    // The pose: base rotation (pitch, yaw, roll, radians) about the pivot q, an offset t, the aim's turn at the
-    // picture's edge (yaw, pitch) and the kick (back along z). GSQUAD_TEST_GUN_POSE=12 numbers, or
-    // GSQUAD_TEST_GUN_POSE_FILE=file: a line of them each, one per second from GSQUAD_TEST_GUN_POSE_FROM (vblank).
-    struct Pose { float bp, by, br, qx, qy, qz, tx, ty, tz, ky, kp, kick; };
-    static const std::vector<Pose> poses = [] {
-        std::vector<Pose> v;
-        auto parse = [&](const char* l) {
-            Pose q{};
-            if (std::sscanf(l, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &q.bp, &q.by, &q.br, &q.qx, &q.qy, &q.qz, &q.tx, &q.ty,
-                            &q.tz, &q.ky, &q.kp, &q.kick) == 12) v.push_back(q);
-        };
-        if (const char* e = std::getenv("GSQUAD_TEST_GUN_POSE")) parse(e);
-        if (const char* f = std::getenv("GSQUAD_TEST_GUN_POSE_FILE"))
-            if (std::FILE* fp = std::fopen(f, "r")) {
-                char line[512];
-                while (std::fgets(line, sizeof line, fp)) parse(line);
-                std::fclose(fp);
-            }
-        if (v.empty()) v.push_back({0, 0, 0, 0, 0, 0, 0, 0, 0, 0.25f, 0.18f, 0.08f});
+
+// The first-person gun (GSQUAD_TEST_GUN_SHOW, test). The player update fn_0009de60(record) runs the reload's view of
+// the gun (player object +0xF4 of the record; its +0x1B0 the step, +0xE0 the gun model): 1 shows the model, starts
+// the reload motion and picks the weapon's mesh, 2 slides it up (+0xF8 frames), 3 waits for the motion's end, 4
+// slides it down, 5 hides it; 1-4 place it before the camera every frame (fn_000c1be0, fn_000c3810 position,
+// fn_000c3840 rotation). Here, while the player plays and isn't reloading: the gun brought up once (steps 1, 2) and
+// then held in step 3 with its motion stopped (speed 0) -- the step only set for the update's call, the game
+// itself sees 0 (not reloading) as before. A reload takes over as usual; the gun comes back up after it.
+// The held gun turned toward the aim and kicked by shots: the position (+0x2A4, copy +0x2F8; camera space, y up)
+// and rotation (+0x2C8, copy +0x304; radians) the update just set. GSQUAD_TEST_GUN_AIM=px,py,yaw,pitch,kick_z,kick_pitch.
+void gun_follow(int p, uint32_t model) {
+    struct K { float px, py, yaw, pitch, kz, kp; };
+    static const K k = [] {
+        K v{0.08f, 0.06f, 0.25f, -0.15f, 0.10f, 0.10f};  // (small moves: the gun stays on its player's side)
+        if (const char* e = std::getenv("GSQUAD_TEST_GUN_AIM"))
+            std::sscanf(e, "%f,%f,%f,%f,%f,%f", &v.px, &v.py, &v.yaw, &v.pitch, &v.kz, &v.kp);
         return v;
     }();
-    static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_POSE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_POSE_FROM"), nullptr, 10) : 0;
-    const unsigned long now = g_vblanks.load(std::memory_order_relaxed);
-    const Pose& P = poses[now < from ? 0 : ((now - from) / 60) % poses.size()];
     float x = 320, y = 240;
     game_aim(p, x, y);
-    const float ax = std::clamp((x - 320.0f) / 320.0f, -1.5f, 1.5f), ay = std::clamp((240.0f - y) / 240.0f, -1.0f, 1.0f);
-    const unsigned long since = now - g_gun_kick_vb[p].load(std::memory_order_relaxed);
-    const float kick = since < 8 ? float(8 - since) / 8.0f : 0.0f;
-    auto rx = [](float a, float m[3][3]) { const float c = std::cos(a), s = std::sin(a); float r[3][3] = {{1, 0, 0}, {0, c, s}, {0, -s, c}}; std::memcpy(m, r, sizeof r); };
-    auto ry = [](float a, float m[3][3]) { const float c = std::cos(a), s = std::sin(a); float r[3][3] = {{c, 0, -s}, {0, 1, 0}, {s, 0, c}}; std::memcpy(m, r, sizeof r); };
-    auto rz = [](float a, float m[3][3]) { const float c = std::cos(a), s = std::sin(a); float r[3][3] = {{c, s, 0}, {-s, c, 0}, {0, 0, 1}}; std::memcpy(m, r, sizeof r); };
-    auto mul = [](const float a[3][3], const float b[3][3], float o[3][3]) {
-        for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j) o[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
-    };
-    // Row vectors (D3D): v' = v * L * M; L = T(-q) * Rz Rx Ry (base) * Rx Ry (aim, kick) * T(q + t + kick).
-    float A[3][3], B[3][3], C[3][3], R[3][3], T1[3][3], T2[3][3];
-    rz(P.br, A), rx(P.bp, B), mul(A, B, T1), ry(P.by, C), mul(T1, C, T2);
-    rx(ay * P.kp + kick * 0.05f, A), ry(ax * P.ky, B), mul(A, B, T1), mul(T2, T1, R);
-    const float q[3] = {P.qx, P.qy, P.qz};
-    float t[3];
-    for (int j = 0; j < 3; ++j) t[j] = q[j] - (q[0] * R[0][j] + q[1] * R[1][j] + q[2] * R[2][j]);
-    t[0] += P.tx, t[1] += P.ty, t[2] += P.tz - kick * P.kick;
-    float L[4][4] = {{R[0][0], R[0][1], R[0][2], 0}, {R[1][0], R[1][1], R[1][2], 0}, {R[2][0], R[2][1], R[2][2], 0},
-                     {t[0], t[1], t[2], 1}};
-    float M[4][4], O[4][4];
-    for (int i = 0; i < 16; ++i) M[i / 4][i % 4] = rd<float>(src + uint32_t(i) * 4);
-    for (int i = 0; i < 4; ++i)
-        for (int j = 0; j < 4; ++j) O[i][j] = L[i][0] * M[0][j] + L[i][1] * M[1][j] + L[i][2] * M[2][j] + L[i][3] * M[3][j];
-    for (int i = 0; i < 16; ++i) wr<float>(model + 0x340 + uint32_t(i) * 4, O[i / 4][i % 4]);
+    const float ax = std::clamp((x - 320.0f) / 320.0f, -1.2f, 1.2f), ay = std::clamp((240.0f - y) / 240.0f, -1.0f, 1.0f);
+    const unsigned long since = g_vblanks.load(std::memory_order_relaxed) - g_gun_kick_vb[p].load(std::memory_order_relaxed);
+    const float kick = since < 6 ? float(6 - since) / 6.0f : 0.0f;
+    // GSQUAD_TEST_GUN_BASE_FILE=file (test): lines of 6 numbers (position x y z, rotation x y z) added to the pose,
+    // one line per second from vblank GSQUAD_TEST_GUN_BASE_FROM.
+    static const std::vector<std::array<float, 6>> base = [] {
+        std::vector<std::array<float, 6>> v;
+        if (const char* f = std::getenv("GSQUAD_TEST_GUN_BASE_FILE"))
+            if (std::FILE* fp = std::fopen(f, "r")) {
+                char line[256];
+                std::array<float, 6> b{};
+                while (std::fgets(line, sizeof line, fp))
+                    if (std::sscanf(line, "%f %f %f %f %f %f", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) v.push_back(b);
+                std::fclose(fp);
+            }
+        if (v.empty()) v.push_back({0, 0.05f, 0, -0.15f, -0.40f, 0});  // (player 1's; mirrored for player 2)
+        return v;
+    }();
+    static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_BASE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_BASE_FROM"), nullptr, 10) : 0;
+    const unsigned long now = g_vblanks.load(std::memory_order_relaxed);
+    const auto& B = base[now < from ? 0 : ((now - from) / 60) % base.size()];
+    // GSQUAD_TEST_GUN_TIME_STEP=n (test): the held reload motion's clock (+0x14, +0x18 of both its tracks; 0..89)
+    // put at n * (second since GSQUAD_TEST_GUN_BASE_FROM), a picture each (gunpose_NN).
+    static const int tstep = std::getenv("GSQUAD_TEST_GUN_TIME_STEP") ? std::atoi(std::getenv("GSQUAD_TEST_GUN_TIME_STEP")) : 0;
+    if (tstep > 0 && now >= from) {
+        const float t = float(((now - from) / 60) * unsigned(tstep) % 90);
+        const int32_t an = rd<int32_t>(model + 0xA88);
+        const uint32_t set = an >= 0 ? rd<uint32_t>(0x46764C) + uint32_t(an) * 0xCE0 : 0;
+        for (uint32_t k2 : {8u, 12u}) {
+            const int32_t tr = set ? rd<int32_t>(set + k2) : -1;
+            const uint32_t tt = tr >= 0 ? rd<uint32_t>(0x46763C) + uint32_t(tr) * 0xFC : 0;
+            if (ram_addr(tt)) wr<float>(tt + 0x14, t), wr<float>(tt + 0x18, t);
+        }
+        if ((now - from) % 60 == 40 && (now - from) / 60 < 12) {
+            char name[32];
+            std::snprintf(name, sizeof name, "gunpose_%02lu", (now - from) / 60);
+            io::request_shot(name);
+        }
+    }
+    if (std::getenv("GSQUAD_TEST_GUN_BASE_FILE") && now >= from && (now - from) % 60 == 40 && (now - from) / 60 < base.size()) {
+        char name[32];
+        std::snprintf(name, sizeof name, "gunpose_%02lu", (now - from) / 60);
+        io::request_shot(name);
+    }
+    // Player 2's gun: player 1's place and turn mirrored onto the right half. (The game's own puts it near the middle:
+    // per weapon kind a table of position (0x2B6860, 0x2B6830, 0x2B6800) and rotation (0x18 before) per player, 12
+    // bytes each; the entry used is found by its x.)
+    if (p == 1)
+        for (uint32_t tab : {0x2B6860u, 0x2B6830u, 0x2B6800u})
+            if (rd<float>(tab + 12) - rd<float>(0x2B67DC) == rd<float>(model + 0x2A4)) {
+                const uint32_t rot = tab - 0x18;
+                // (The game takes 0x2B67DC off the table's position.)
+                const float pos1[3] = {-(rd<float>(tab) - rd<float>(0x2B67DC)), rd<float>(model + 0x2A8), rd<float>(tab + 8) - rd<float>(0x2B67E4)},
+                            rot1[3] = {rd<float>(rot), -rd<float>(rot + 4), -rd<float>(rot + 8)};
+                for (uint32_t b : {0x2A4u, 0x2F8u})
+                    for (uint32_t i = 0; i < 3; ++i) wr<float>(model + b + i * 4, pos1[i]);
+                for (uint32_t b : {0x2C8u, 0x304u})
+                    for (uint32_t i = 0; i < 3; ++i) wr<float>(model + b + i * 4, rot1[i]);
+                break;
+            }
+    // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
+    const float side = p == 0 ? 1.0f : -1.0f;
+    const float d_pos[3] = {side * B[0] + ax * k.px, B[1] + ay * k.py, B[2] - kick * k.kz},
+                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw, side * B[5]};
+    for (uint32_t base : {0x2A4u, 0x2F8u})
+        for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
+    for (uint32_t base : {0x2C8u, 0x304u})
+        for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_rot[i]);
+}
+struct GunView { int step = 0; uint32_t weapon = 0, model = 0; };
+GunView g_gun[kMaxPlayers];
+bool g_gun_in_call = false;
+bool gun_update(Cpu& c) {
+    static const bool on = std::getenv("GSQUAD_TEST_GUN_SHOW") != nullptr;
+    if (!on || g_gun_in_call) return false;
+    const uint32_t rec = rd<uint32_t>(c.esp + 4);
+    if (!ram_addr(rec)) return false;
+    const uint32_t obj = rd<uint32_t>(rec + 0xF4);
+    if (!ram_addr(obj)) return false;
+    int p = -1;
+    for (int i = 0; i < kMaxPlayers; ++i)
+        if (player_object(i) == obj) p = i;
+    const uint32_t model = rd<uint32_t>(obj + 0xE0);
+    if (p < 0 || !ram_addr(model)) return false;
+    GunView& g = g_gun[p];
+    static const bool trace0 = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
+    if (trace0 && g_vblanks.load(std::memory_order_relaxed) % 120 == 1)
+        std::fprintf(stderr, "[gun] P%d update: reload step %u, game %d, player %d, view step %d\n", p + 1, rd<uint32_t>(obj + 0x1B0),
+                     rd<int32_t>(0x458460), player_state(p), g.step);
+    if (trace0 && rd<uint32_t>(obj + 0x1B0) != 0) {  // (the reload motion's track, to find its clock)
+        const int32_t an = rd<int32_t>(model + 0xA88);
+        const uint32_t set = an >= 0 ? rd<uint32_t>(0x46764C) + uint32_t(an) * 0xCE0 : 0;
+        const int32_t tr = set ? rd<int32_t>(set + 8) : -1;
+        const uint32_t t = tr >= 0 ? rd<uint32_t>(0x46763C) + uint32_t(tr) * 0xFC : 0;
+        if (ram_addr(t)) {
+            std::fprintf(stderr, "[gun] track %d:", tr);
+            for (uint32_t o = 0; o < 0x40; o += 4) std::fprintf(stderr, " %x=%g", o, rd<float>(t + o));
+            std::fprintf(stderr, " | step %u\n", rd<uint32_t>(obj + 0x1B0));
+        }
+    }
+    if (rd<uint32_t>(obj + 0x1B0) != 0) {  // the game's own reload
+        g.step = 0;
+        return false;
+    }
+    if (!gameplay_active() || player_state(p) != 2) {
+        if (g.step) guest_call(c, 0x000c2b70, {model, 1});  // hidden
+        g.step = 0;
+        return false;
+    }
+    const uint32_t w = player_weapon(p);
+    // Another gun, or hidden meanwhile (the mission's start hides it): brought up again.
+    if (g.step && (w != g.weapon || model != g.model || (rd<uint32_t>(model) & 0x4000))) g.step = 0;
+    if (!g.step) g = {1, w, model};
+    const int step = g.step;
+    wr<uint32_t>(obj + 0x1B0, uint32_t(step));
+    g_gun_in_call = true;
+    guest_call(c, 0x0009de60, {rec});
+    g_gun_in_call = false;
+    const uint32_t after = rd<uint32_t>(obj + 0x1B0);
+    if (step == 1 && after) guest_call(c, 0x000c13e0, {model, 0});  // the motion stopped where it starts
+    static const bool trace_pos = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
+    if (trace_pos && after && g_vblanks.load(std::memory_order_relaxed) % 240 < 2)
+        std::fprintf(stderr, "[gun] P%d obj+8 %u game pos %.3f %.3f %.3f rot %.3f %.3f %.3f\n", p + 1, rd<uint32_t>(obj + 8), rd<float>(model + 0x2A4),
+                     rd<float>(model + 0x2A8), rd<float>(model + 0x2AC), rd<float>(model + 0x2C8), rd<float>(model + 0x2CC), rd<float>(model + 0x2D0));
+    if (after) gun_follow(p, model);
+    if (trace_pos && after && g_vblanks.load(std::memory_order_relaxed) % 240 < 2)
+        std::fprintf(stderr, "[gun] P%d final pos %.3f %.3f %.3f rot %.3f %.3f %.3f\n", p + 1, rd<float>(model + 0x2A4), rd<float>(model + 0x2A8),
+                     rd<float>(model + 0x2AC), rd<float>(model + 0x2C8), rd<float>(model + 0x2CC), rd<float>(model + 0x2D0));
+    // 0: the update put it away itself (fn_000220f0 at its start: the player not in control, e.g. a camera
+    // scene) -- tried again next time. Past 3 (the motion ended after all): held at 3.
+    g.step = after == 0 ? 0 : after <= 3 ? int(after) : 3;
+    wr<uint32_t>(obj + 0x1B0, 0);
+    static const bool trace = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
+    if (trace && step != g.step) std::fprintf(stderr, "[gun] P%d step %d -> %d (weapon %08x, model %08x flags %08x)\n", p + 1, step, g.step, w, model, rd<uint32_t>(model));
+    if (trace && g_vblanks.load(std::memory_order_relaxed) % 120 == 0)
+        std::fprintf(stderr, "[gun] P%d pos %.3f %.3f %.3f rot %.3f %.3f %.3f\n", p + 1, rd<float>(model + 0x2A4), rd<float>(model + 0x2A8),
+                     rd<float>(model + 0x2AC), rd<float>(model + 0x2C8), rd<float>(model + 0x2CC), rd<float>(model + 0x2D0));
+    c.esp += 4;  // (returned)
+    return true;
 }
 
 bool guest_hook(Cpu& c, uint32_t entry) {
@@ -809,7 +894,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0001b850: shot_fired(c); return false;
-        case 0x000c1be0: gun_matrix(c); return false;
+        case 0x0009de60: return gun_update(c);
         case 0x0002bec0: card_forget(c); return false;
         case 0x00082210: return wide_aim(c);
         case 0x0007f110: return mission_max_level(c);
