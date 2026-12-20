@@ -1629,6 +1629,7 @@ constexpr u64 kGsCardBackground = 0x258a30ea293b85a6ull;
 u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was last drawn in
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsRankingBackground = 0x0a814f855fff6808ull;
+constexpr u64 kGsRankingSheet = 0x09183bfcac68a8d8ull;  // the score table's sprite sheet (rows, bottom band)
 constexpr u64 kGsTitleMap = 0x065f32849fbb0d75ull;  // the title screen's world map (the sprite-built title after a demo)  // THE TOP OF GHOST SQUAD (the score table) behind its rows
 constexpr u64 kGsTutorialBanner = 0xe6d51e644fc7bffeull, kGsTutorialNotes = 0xa23942c5f5756af0ull;
 u64 g_gs_life_epoch = ~0ull;
@@ -3337,8 +3338,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     std::memcpy(saved_clip_x, g_draw_ubo.clip_x, sizeof saved_clip_x);
     // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title,
     // the score table's metal background) instead of a hard edge.
-    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map ||
-                       (d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f))) {
+    // (The score table's background lets the layer under it show through at the bottom: a full-screen 640x480 buffer
+    // drawn first each frame, faded too while the table is up -- seen the frame before.)
+    static u64 rank_epoch = ~0ull;
+    const bool rank_bg = d.flat2d && g_draw_tex0_hash == kGsRankingBackground && d.bx0 <= 1.0f && d.bx1 >= float(d.surf.width) - 1.0f;
+    if (rank_bg) rank_epoch = g_epoch;
+    const bool rank_up = rank_epoch != ~0ull && rank_epoch + 1 >= g_epoch;
+    const bool rank_under = rank_up && d.full_screen_2d && d.tex_used && d.tex[0].w == 640 && d.tex[0].h == 480;
+    // (and its bottom band, y 417-480 across the whole width, from the table's sprite sheet -- the rows are narrower)
+    const bool rank_band = rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
+                           d.bx1 >= float(d.surf.width) - 1.0f;
+    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || rank_bg || rank_under || rank_band)) {
         const float band = 32.0f * float(g_scale);
         g_draw_ubo.clip_x[0] = float(side_w) + band;
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
