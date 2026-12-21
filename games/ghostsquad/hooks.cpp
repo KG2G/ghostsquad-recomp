@@ -27,6 +27,7 @@
 #include "det.h"
 #include "io/outputs.h"
 #include "gpu/gl_backend.h"
+#include "settings.h"
 
 namespace gsq {
 
@@ -724,7 +725,7 @@ void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args) {
     c = saved;
 }
 
-// The first-person gun (GSQUAD_TEST_GUN_SHOW, test). The player update fn_0009de60(record) runs the reload's view of
+// The first-person gun (option show_gun). The player update fn_0009de60(record) runs the reload's view of
 // the gun (player object +0xF4 of the record; its +0x1B0 the step, +0xE0 the gun model): 1 shows the model, starts
 // the reload motion and picks the weapon's mesh, 2 slides it up (+0xF8 frames), 3 waits for the motion's end, 4
 // slides it down, 5 hides it; 1-4 place it before the camera every frame (fn_000c1be0, fn_000c3810 position,
@@ -885,8 +886,19 @@ void gun_set_y(uint32_t model, float y) { wr<float>(model + 0x2A8, y), wr<float>
 GunView g_gun[kMaxPlayers];
 bool g_gun_in_call = false;
 bool gun_update(Cpu& c) {
-    static const bool on = std::getenv("GSQUAD_TEST_GUN_SHOW") != nullptr;
-    if (!on || g_gun_in_call) return false;
+    if (g_gun_in_call) return false;
+    // Launcher / pause menu option show_gun (GSQUAD_SHOW_GUN): 0 off, both, p1, p2 (read each time: the pause menu
+    // can switch it).
+    const std::string opt = settings::get("show_gun");
+    if (opt.empty() || opt == "0") {
+        for (int i = 0; i < kMaxPlayers; ++i)
+            if (g_gun[i].step) {  // (switched off while shown: put away by the game's update, as when not in control)
+                const uint32_t o = player_object(i);
+                if (ram_addr(o) && rd<uint32_t>(o + 0x1B0) == 0 && ram_addr(rd<uint32_t>(o + 0xE0))) guest_call(c, 0x000c2b70, {rd<uint32_t>(o + 0xE0), 1});
+                g_gun[i].step = 0, g_gun[i].held = false;
+            }
+        return false;
+    }
     const uint32_t rec = rd<uint32_t>(c.esp + 4);
     if (!ram_addr(rec)) return false;
     const uint32_t obj = rd<uint32_t>(rec + 0xF4);
@@ -912,6 +924,8 @@ bool gun_update(Cpu& c) {
             std::fprintf(stderr, " | step %u\n", rd<uint32_t>(obj + 0x1B0));
         }
     }
+    const bool wanted = opt == "both" || (opt == "p1" && p == 0) || (opt == "p2" && p == 1);
+    if (!wanted && !g.step) return false;  // (this player's gun not shown: the game's own reload view as it is)
     if (rd<uint32_t>(obj + 0x1B0) != 0) {  // the game's own reload: run as it is, then put where the held gun is
         g.step = 0;
         g_gun_in_call = true;
@@ -939,7 +953,7 @@ bool gun_update(Cpu& c) {
     // sniper rifles players pick (class 4), which keep the gun shown.
     const uint32_t wp = player_weapon(p), wprm = wp ? rd<uint32_t>(wp) : 0;
     const bool sniper = ram_addr(wprm) && rd<int32_t>(wprm + 0x60) == 8;
-    if (!gameplay_active() || player_state(p) != 2 || sniper) {
+    if (!gameplay_active() || player_state(p) != 2 || sniper || !wanted) {
         if (g.step) guest_call(c, 0x000c2b70, {model, 1});  // hidden
         g.step = 0;
         g.held = false;
