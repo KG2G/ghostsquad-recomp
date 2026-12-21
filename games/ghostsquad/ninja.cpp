@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 3;
+constexpr int kVersion = 5;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -213,6 +213,13 @@ struct NN {
                 l.nrm.push_back({int8_t(b.u8(P(ptr[1]) + 3 * j)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 1)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 2)) / 64.0f});
             for (int j = 0; j < cnt[3]; ++j)
                 l.uv.push_back({int16_t(b.be16(P(ptr[3]) + 4 * j)) / 256.0f, int16_t(b.be16(P(ptr[3]) + 4 * j + 2)) / 256.0f});
+            if (std::getenv("GSQUAD_TRACE_NINJA")) {
+                int mn = 1 << 30, mx = -(1 << 30);
+                for (int j = 0; j < cnt[3]; ++j)
+                    for (int h = 0; h < 2; ++h) { const int v = int16_t(b.be16(P(ptr[3]) + 4 * j + 2 * h)); mn = std::min(mn, v); mx = std::max(mx, v); }
+                std::fprintf(stderr, "[ninja] list %u kinds %u %u %u %u %u %u %u counts %u %u %u %u %u %u %u uv raw %d..%d\n", i, kind[0], kind[1], kind[2], kind[3], kind[4], kind[5], kind[6],
+                             cnt[0], cnt[1], cnt[2], cnt[3], cnt[4], cnt[5], cnt[6], mn, mx);
+            }
             if (kind[5] == 8) {
                 for (int j = 0; j < cnt[6]; ++j) {
                     const uint16_t c = b.be16(P(ptr[6]) + 4 * j), f = b.be16(P(ptr[6]) + 4 * j + 2);
@@ -539,6 +546,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     for (uint32_t i = 0; i < n; ++i) offs[i] = ov.le32(0x10 + 4 * i);
     offs[n] = ov.le32(0xc);  // the name table follows the objects
     auto objv = [&](uint32_t i) { return ov.sub(offs[i], offs[i + 1] - offs[i]); };
+    auto obj_name = [&](uint32_t i) {
+        std::string nm;
+        for (size_t sn = ov.le32(offs[n] + 4 * size_t(i)); ov.u8(sn); ++sn) nm += char(ov.u8(sn));
+        return nm;
+    };
     Templates t;
     {
         const View o0 = objv(0), o7 = objv(7);
@@ -585,14 +597,41 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? texture(names[size_t(mats[i].diffuse)]) : -1;
             const int s = mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
             texmap[int(i)] = {std::max(d, 0), s};
+            if (std::getenv("GSQUAD_TRACE_NINJA"))
+                std::fprintf(stderr, "[ninja] model %zu mat %zu diffuse %d (%s) -> %d spec %d -> %d\n", k, i, mats[i].diffuse,
+                             mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? names[size_t(mats[i].diffuse)].c_str() : "-", d, mats[i].spec, s);
         }
-        // This model's parts (+ the shared hands for the first one); the others leave the hands out.
+        // This model's parts and its hands (each model has its own hand objects; ones already made are left).
         std::vector<Part> parts = models[k].parts;
         std::set<int> skip;
-        for (const auto& h : models[k].hands) {
-            if (k == 0) parts.push_back(h);
-            else skip.insert(a2w(h.bones.at(0)));
-        }
+        for (const auto& h : models[k].hands) parts.push_back(h);
+        if (std::getenv("GSQUAD_TRACE_NINJA") && k == 0)
+            for (const auto& q : parts) {
+                std::fprintf(stderr, "[ninja] part %u %s bones", q.obj & 0xffff, obj_name(q.obj & 0xffff).c_str());
+                for (int bb : q.bones) std::fprintf(stderr, " %d(w%d)", bb, a2w(bb));
+                std::fprintf(stderr, "\n");
+            }
+        // Each enemy's own hands (teki_grl_NN_j_te_l / _r, NN = k + 1, picked by the game outside the part lists):
+        // the same bones as the shared hands of that side.
+        if (k < 8)
+            for (const char* side : {"_j_te_l", "_j_te_r"}) {
+                char want[40];
+                std::snprintf(want, sizeof want, "teki_grl_%02zu%s", k + 1, side);
+                const Part* like = nullptr;
+                for (const auto& h : models[k].hands) {
+                    const std::string hn = obj_name(h.obj & 0xffff);
+                    if (hn.size() >= 7 && hn.compare(hn.size() - 7, 7, side) == 0) { like = &h; break; }
+                }
+                if (!like) continue;
+                for (uint32_t i = 0; i < n; ++i)
+                    if (obj_name(i) == want) {
+                        bool have = false;
+                        for (const auto& q : parts) have = have || (q.obj & 0xffff) == i;
+                        if (!have) parts.push_back(Part{(setid << 16) | i, like->bones});
+                    }
+            }
+        if (std::getenv("GSQUAD_TRACE_NINJA"))
+            for (const auto& h : models[k].hands) std::fprintf(stderr, "[ninja] model %zu hand object %u\n", k, h.obj & 0xffff);
         std::map<int, std::vector<size_t>> self;  // (several parts can share a bone: the hand variants)
         std::map<int, std::vector<size_t>> member;
         std::vector<std::vector<int>> bones(parts.size());
@@ -602,6 +641,16 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             for (int w : bones[i]) member[w].push_back(i);
         }
         auto parent = [&](int b) { const auto it = wpar.find(b); return it == wpar.end() ? -1 : it->second; };
+        // Steps between two bones through the skeleton (via their nearest shared ancestor).
+        auto bone_distance = [&](int a, int b) {
+            std::map<int, int> up;
+            for (int x = a, d = 0, guard = 0; x >= 0 && guard < 64; x = parent(x), ++d, ++guard) up.emplace(x, d);
+            for (int x = b, d = 0, guard = 0; x >= 0 && guard < 64; x = parent(x), ++d, ++guard)
+                if (const auto it = up.find(x); it != up.end()) return it->second + d;
+            return 1 << 20;
+        };
+        if (std::getenv("GSQUAD_TRACE_NINJA") && k == 0)
+            for (const auto& [c, pp] : wpar) std::fprintf(stderr, "[ninja] wii bone %d parent %d\n", c, pp);
         std::vector<std::vector<OutTri>> per(parts.size());
         for (const Tri& tri : nn.triangles()) {
             std::vector<std::pair<int, float>> tot;
@@ -633,11 +682,16 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 std::memcpy(ov2.nrm, v.nrm, 12);
                 std::memcpy(ov2.uv, v.uv, 8);
                 ov2.sw.assign(bl.size(), 0.0f);
+                // A bone the part can't use goes to the part's bone nearest it in the skeleton (up or down the
+                // chain: a forearm vertex in a hand part follows the forearm, not the hand -- else it stretched).
                 for (const auto& [m, x] : v.w) {
-                    int b = m;
-                    for (int guard = 0; b >= 0 && std::find(bl.begin(), bl.end(), b) == bl.end() && guard < 64; ++guard) b = parent(b);
-                    const auto it = std::find(bl.begin(), bl.end(), b);
-                    ov2.sw[it == bl.end() ? 0 : size_t(it - bl.begin())] += x;
+                    size_t best = 0;
+                    int best_d = 1 << 30;
+                    for (size_t q = 0; q < bl.size(); ++q) {
+                        const int dd = bone_distance(m, bl[q]);
+                        if (dd < best_d) best_d = dd, best = q;
+                    }
+                    ov2.sw[best] += x;
                 }
                 float s = 0;
                 for (float x : ov2.sw) s += x;
@@ -666,7 +720,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     for (uint32_t i = 0; i < n; ++i) {
         set32(out, 0x10 + 4 * size_t(i), uint32_t(out.size()));
         if (const auto f = fresh.find(i); f != fresh.end()) out.insert(out.end(), f->second.begin(), f->second.end());
-        else { const View o = objv(i); out.insert(out.end(), o.p, o.p + o.n); }
+        else {
+            const View o = objv(i);
+            out.insert(out.end(), o.p, o.p + o.n);
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] kept arcade object %u %s\n", i, obj_name(i).c_str());
+        }
         align(out, 4);
     }
     std::vector<uint32_t> noffs;
