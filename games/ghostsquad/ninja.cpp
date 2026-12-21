@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 5;
+constexpr int kVersion = 7;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -102,18 +102,35 @@ std::vector<Part> part_list(const Xbe& x, uint32_t va, uint32_t stride, uint32_t
     }
     return r;
 }
-// The guerrilla set's 12 models (GRL_01..08, GRL_LOW_01/04/05/07): descriptors of 0x24 bytes.
-std::vector<Model> guerrilla_models(const Xbe& x) {
-    std::vector<Model> r;
-    for (uint32_t k = 0; k < 12; ++k) {
-        const uint32_t d = 0x2cd024 + 0x24 * k;
-        Model m;
-        m.parts = part_list(x, uint32_t(x.at(d + 4)), 0x20, 0);
-        if (const uint32_t h = uint32_t(x.at(d + 8))) m.hands = part_list(x, h, 0x24, 4);
-        if (m.parts.empty() || (m.parts[0].obj >> 16) != 32) throw Bad("unexpected program file");
-        r.push_back(std::move(m));
-    }
-    return r;
+// An enemy model's descriptor (0x24 bytes, in the program's table 0x2cc64c..): +4 its part list, +8 its hand list.
+Model model_at(const Xbe& x, uint32_t d, uint32_t setid) {
+    Model m;
+    m.parts = part_list(x, uint32_t(x.at(d + 4)), 0x20, 0);
+    if (const uint32_t h = uint32_t(x.at(d + 8))) m.hands = part_list(x, h, 0x24, 4);
+    if (m.parts.empty() || (m.parts[0].obj >> 16) != setid) throw Bad("unexpected program file");
+    return m;
+}
+// The enemy sets converted: each model = a Wii set entry and the arcade descriptor it replaces (the bosses, hostages
+// and other people are left as they are).
+struct SetSpec {
+    const char* name;  // objset_chr_<name>.gos / texset_chr_<name>.gts / mdl_chr_<name>.bin / tex_chr_<name>.bin
+    uint32_t setid;
+    std::vector<std::pair<int, uint32_t>> models;  // (Wii entry, arcade descriptor)
+};
+const std::vector<SetSpec>& set_specs() {
+    static const std::vector<SetSpec> v = [] {
+        std::vector<SetSpec> r;
+        SetSpec g{"guerrilla", 32, {}};
+        for (int k = 0; k < 12; ++k) g.models.push_back({k, 0x2cd024u + 0x24u * uint32_t(k)});  // GRL_01..08, GRL_LOW_01/04/05/07
+        r.push_back(g);
+        r.push_back({"heisi", 26, {{0, 0x2ccf70}, {1, 0x2ccf94}}});                 // KEI_HEISI_B/C -> asigaru
+        r.push_back({"swat", 27, {{0, 0x2ccfb8}, {1, 0x2ccfdc}, {2, 0x2cd000}}});  // SWAT_RED, KEI_SWAT_C(_RED) -> jyounin, kunoichi
+        r.push_back({"kurofuku", 30, {{0, 0x2cd1d4}, {1, 0x2cd1f8}}});             // KUROFUKU_A/B -> asigaru
+        r.push_back({"zimon", 33, {{3, 0x2ccf28}, {4, 0x2ccf4c}}});                // HEISI_B/C -> kunoichi
+        r.push_back({"stage3", 50, {{1, 0x2cd510}}});                              // CHU_BOSS -> jyounin
+        return r;
+    }();
+    return v;
 }
 
 // Arcade skeleton bone -> the Wii models' matrix.
@@ -479,7 +496,41 @@ Bytes cmpr_to_dxt1(int w, int h, View src) {
             }
     return dst;
 }
-struct Tex { std::string name; int w, h; Bytes px; bool alpha = false; };
+// GameCube RGB5A3 (4x4 tiles of big-endian texels: bit 15 set = RGB555, else A3 RGB444) -> A8R8G8B8 swizzled
+// (Morton order, as the arcade's swizzled textures).
+Bytes rgb5a3_to_argb(int w, int h, View src, bool& alpha) {
+    Bytes dst(size_t(w) * size_t(h) * 4);
+    auto morton = [](uint32_t x, uint32_t y, uint32_t w2, uint32_t h2) {
+        uint32_t r = 0, bit = 0;
+        for (uint32_t m = 1; m < w2 || m < h2; m <<= 1) {
+            if (m < w2) r |= (x & m ? 1u : 0u) << bit++;
+            if (m < h2) r |= (y & m ? 1u : 0u) << bit++;
+        }
+        return r;
+    };
+    alpha = false;
+    size_t p = 0;
+    for (int ty = 0; ty < h; ty += 4)
+        for (int tx = 0; tx < w; tx += 4)
+            for (int y = 0; y < 4; ++y)
+                for (int x = 0; x < 4; ++x, p += 2) {
+                    const uint16_t c = src.be16(p);
+                    uint8_t r, g, b, a;
+                    if (c & 0x8000) {
+                        r = uint8_t(((c >> 10) & 31) * 255 / 31), g = uint8_t(((c >> 5) & 31) * 255 / 31), b = uint8_t((c & 31) * 255 / 31), a = 255;
+                    } else {
+                        a = uint8_t(((c >> 12) & 7) * 255 / 7), r = uint8_t(((c >> 8) & 15) * 17), g = uint8_t(((c >> 4) & 15) * 17), b = uint8_t((c & 15) * 17);
+                    }
+                    if (a < 255) alpha = true;
+                    const uint32_t px = uint32_t(tx + x), py = uint32_t(ty + y);
+                    if (px >= uint32_t(w) || py >= uint32_t(h)) continue;
+                    uint8_t* o = dst.data() + size_t(morton(px, py, uint32_t(w), uint32_t(h))) * 4;
+                    o[0] = b, o[1] = g, o[2] = r, o[3] = a;
+                }
+    return dst;
+}
+// A converted texture: DXT1 (colour format 0x0c) or A8R8G8B8 swizzled (0x06).
+struct Tex { std::string name; int w, h; Bytes px; bool alpha = false; uint32_t cfmt = 0x0c; };
 // A DXT1 texture with transparent texels (a 3-colour block using index 3).
 bool has_alpha(const Bytes& px) {
     for (size_t o = 0; o + 8 <= px.size(); o += 8) {
@@ -491,14 +542,23 @@ bool has_alpha(const Bytes& px) {
     return false;
 }
 
-Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig) {
+// The texture pack: the arcade pack's own textures first, as they were (objects left as they were still use them by
+// index), then the converted ones (ids of their own, past the arcade's).
+Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t setid) {
     const View ov{orig.data(), orig.size()};
-    const uint32_t n = uint32_t(texs.size());
-    const uint32_t hdr = 0x800;
-    if (12 + 20 * n + 4 > hdr) throw Bad("too many textures");
-    Bytes data, res;
+    const uint32_t on = ov.le32(4), xpr = ov.le32(8), ids = ov.le32(0x10), nms = ov.le32(0x14);
+    if (ov.le32(xpr) != 0x30525058) throw Bad("unexpected arcade file");  // "XPR0"
+    const uint32_t ototal = ov.le32(xpr + 4), ohdr = ov.le32(xpr + 8);
+    if (ohdr > ototal || on > 4096) throw Bad("unexpected arcade file");
+    const uint32_t n = on + uint32_t(texs.size());
+    uint32_t hdr = 0x800;
+    while (12 + 20 * n + 4 > hdr) hdr += 0x800;
+    Bytes data(ov.p + xpr + ohdr, ov.p + xpr + ototal), res;
+    ov.need(xpr + 12, 20 * size_t(on));
+    res.insert(res.end(), ov.p + xpr + 12, ov.p + xpr + 12 + 20 * size_t(on));
+    align(data, 0x80);
     for (const auto& t : texs) {
-        const uint32_t fmt = 0x2a | 0x0c << 8 | 1 << 16 | uint32_t(std::log2(t.w)) << 20 | uint32_t(std::log2(t.h)) << 24;
+        const uint32_t fmt = 0x2a | t.cfmt << 8 | 1 << 16 | uint32_t(std::log2(t.w)) << 20 | uint32_t(std::log2(t.h)) << 24;
         for (uint32_t v : {0x00040001u, uint32_t(data.size()), 0u, fmt, 0u}) put32(res, v);
         data.insert(data.end(), t.px.begin(), t.px.end());
         align(data, 0x80);
@@ -514,16 +574,20 @@ Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig) {
     put32(out, ~0u);
     while (out.size() < 0x20 + hdr) out.push_back(0xad);
     out.insert(out.end(), data.begin(), data.end());
-    const uint32_t on = ov.le32(4), ids = ov.le32(0x10);
     const uint32_t p1 = uint32_t(out.size());
     for (uint32_t i = 0; i < n; ++i) put32(out, 20 * i);
     const uint32_t p2 = uint32_t(out.size());
-    for (uint32_t i = 0; i < n; ++i) put32(out, ov.le32(ids + 4 * (i % on)));  // the original's texture ids
+    for (uint32_t i = 0; i < on; ++i) put32(out, ov.le32(ids + 4 * i));
+    for (uint32_t i = 0; i < texs.size(); ++i) put32(out, 0x10000u + setid * 0x400u + i);
     const uint32_t p3 = uint32_t(out.size());
     Bytes names;
     for (uint32_t i = 0; i < n; ++i) {
         put32(out, 4 * n + uint32_t(names.size()));
-        for (char c : texs[i].name) names.push_back(uint8_t(std::toupper(uint8_t(c))));
+        if (i < on) {
+            for (size_t q = nms + ov.le32(nms + 4 * i); ov.u8(q); ++q) names.push_back(ov.u8(q));
+        } else {
+            for (char c : texs[i - on].name) names.push_back(uint8_t(std::toupper(uint8_t(c))));
+        }
         names.push_back(0);
     }
     out.insert(out.end(), names.begin(), names.end());
@@ -535,9 +599,12 @@ Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig) {
 }
 
 // One enemy set: Wii models gos (12 entries, the same order as `models`) + textures gts -> arcade mdl/tex.
-void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const char* gos, const char* gts,
-                 const char* mdl, const char* tex, uint32_t setid) {
-    const auto models = guerrilla_models(xbe);
+void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const SetSpec& spec) {
+    const std::string gos = std::string("objset_chr_") + spec.name + ".gos", gts = std::string("texset_chr_") + spec.name + ".gts",
+                      mdl = std::string("mdl_chr_") + spec.name + ".bin", tex = std::string("tex_chr_") + spec.name + ".bin";
+    const uint32_t setid = spec.setid;
+    std::vector<Model> models;
+    for (const auto& [wi, d] : spec.models) models.push_back(model_at(xbe, d, setid));
     const Bytes orig = read_file(media / mdl), origtex = read_file(media / tex);
     const View ov{orig.data(), orig.size()};
     const uint32_t n = ov.le32(4);
@@ -560,7 +627,8 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     }
     const Bytes gosb = read_file(wii / "mdl" / "ninja" / gos), gtsb = read_file(wii / "tex" / "ninja" / gts);
     const auto wmodels = set_entries(gosb);
-    if (wmodels.size() != models.size()) throw Bad("unexpected Wii file");
+    for (const auto& [wi, d] : spec.models)
+        if (wi < 0 || size_t(wi) >= wmodels.size()) throw Bad("unexpected Wii file");
     std::map<std::string, View> tset;
     for (const auto& [unused, v] : set_entries(gtsb)) {  // (a texture entry: u32 size, then its name)
         std::string name;
@@ -569,25 +637,33 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     }
     std::vector<Tex> texs;
     std::map<std::string, int> texidx;
+    const uint32_t tbase = View{origtex.data(), origtex.size()}.le32(4);  // (the arcade pack's own textures come first)
     auto texture = [&](const std::string& file) -> int {
         std::string key = file;
         if (key.size() > 4 && key.compare(key.size() - 4, 4, ".gvr") == 0) key.resize(key.size() - 4);
         const auto it = tset.find(key);
         if (it == tset.end()) return -1;
-        if (const auto f = texidx.find(key); f != texidx.end()) return f->second;
+        if (const auto f = texidx.find(key); f != texidx.end()) return f->second;  // (indices past the arcade's own)
         const View e = it->second;
         size_t g = 0;
         while (g + 16 <= e.n && std::memcmp(e.p + g, "GVRT", 4)) g += 4;
         if (g + 16 > e.n) throw Bad("damaged Wii texture");
         const int fmt = e.u8(g + 11), w = e.be16(g + 12), h = e.be16(g + 14);
-        if (fmt != 0xe || w < 8 || h < 8 || w > 1024 || h > 1024) throw Bad("unsupported Wii texture");
-        texs.push_back({key, w, h, cmpr_to_dxt1(w, h, e.sub(g + 16, size_t(w) * size_t(h) / 2))});
-        texs.back().alpha = has_alpha(texs.back().px);
-        return texidx[key] = int(texs.size()) - 1;
+        if ((fmt != 0xe && fmt != 5) || w < 8 || h < 8 || w > 1024 || h > 1024 || (w & (w - 1)) || (h & (h - 1)))
+            throw Bad("unsupported Wii texture (format " + std::to_string(fmt) + ")");
+        if (fmt == 0xe) {
+            texs.push_back({key, w, h, cmpr_to_dxt1(w, h, e.sub(g + 16, size_t(w) * size_t(h) / 2))});
+            texs.back().alpha = has_alpha(texs.back().px);
+        } else {
+            bool a = false;
+            Bytes px = rgb5a3_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 2), a);
+            texs.push_back({key, w, h, std::move(px), a, 0x06});
+        }
+        return texidx[key] = int(tbase + texs.size()) - 1;
     };
     std::map<uint32_t, Bytes> fresh;
     for (size_t k = 0; k < models.size(); ++k) {
-        const View mv = wmodels[k].second;
+        const View mv = wmodels[size_t(spec.models[k].first)].second;
         const NN nn(mv.sub(0x40, mv.n - 0x40));  // (after the entry's name header)
         const auto wpar = nn.parents();
         const auto names = nn.tex_names();
@@ -596,7 +672,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         for (size_t i = 0; i < mats.size(); ++i) {
             const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? texture(names[size_t(mats[i].diffuse)]) : -1;
             const int s = mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
-            texmap[int(i)] = {std::max(d, 0), s};
+            texmap[int(i)] = {d >= 0 ? d : int(tbase), s};
             if (std::getenv("GSQUAD_TRACE_NINJA"))
                 std::fprintf(stderr, "[ninja] model %zu mat %zu diffuse %d (%s) -> %d spec %d -> %d\n", k, i, mats[i].diffuse,
                              mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? names[size_t(mats[i].diffuse)].c_str() : "-", d, mats[i].spec, s);
@@ -611,12 +687,14 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 for (int bb : q.bones) std::fprintf(stderr, " %d(w%d)", bb, a2w(bb));
                 std::fprintf(stderr, "\n");
             }
-        // Each enemy's own hands (teki_grl_NN_j_te_l / _r, NN = k + 1, picked by the game outside the part lists):
-        // the same bones as the shared hands of that side.
-        if (k < 8)
+        // Each enemy's own hands (<its parts' prefix>_j_te_l / _r, e.g. teki_grl_02_j_te_l, picked by the game outside
+        // the part lists): the same bones as the shared hands of that side.
+        std::string prefix = obj_name(models[k].parts[0].obj & 0xffff);
+        if (const size_t cut = prefix.find("_j_"); cut != std::string::npos) prefix.resize(cut);
+        else prefix.clear();
+        if (!prefix.empty())
             for (const char* side : {"_j_te_l", "_j_te_r"}) {
-                char want[40];
-                std::snprintf(want, sizeof want, "teki_grl_%02zu%s", k + 1, side);
+                const std::string want = prefix + side;
                 const Part* like = nullptr;
                 for (const auto& h : models[k].hands) {
                     const std::string hn = obj_name(h.obj & 0xffff);
@@ -662,6 +740,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             if (tot.empty()) continue;
             const int d = std::max_element(tot.begin(), tot.end(), [](auto& a, auto& b) { return a.second < b.second; })->first;
             if (skip.count(d)) continue;
+            if (const char* dm = std::getenv("GSQUAD_NINJA_DROP_MAT"); dm && std::atoi(dm) == tri.mat) continue;  // (test)
             std::vector<size_t> targets;
             for (int b = d, guard = 0; b >= 0 && targets.empty() && guard < 64; ++guard) {
                 if (const auto s = self.find(b); s != self.end()) targets = s->second;
@@ -673,7 +752,8 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             // (the Wii model's second mesh group is its skinned meshes, not see-through ones: the arcade's
             // transparent pass only for textures with transparent texels)
             const auto tm = texmap.find(tri.mat);
-            const bool alpha = tm != texmap.end() && size_t(tm->second.first) < texs.size() && texs[size_t(tm->second.first)].alpha;
+            const bool alpha = tm != texmap.end() && tm->second.first >= int(tbase) && size_t(tm->second.first - int(tbase)) < texs.size() &&
+                               texs[size_t(tm->second.first - int(tbase))].alpha;
             OutTri o{alpha ? 1 : 0, tri.mat, {}};
             for (int c = 0; c < 3; ++c) {
                 const Vtx& v = tri.v[c];
@@ -736,11 +816,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     align(out, 4);
     set32(out, 0xc, uint32_t(out.size()));
     for (uint32_t v : noffs) put32(out, v);
-    const Bytes tp = write_texpack(texs, origtex);
-    for (const auto& [name, data] : {std::pair<const char*, const Bytes*>{mdl, &out}, std::pair<const char*, const Bytes*>{tex, &tp}}) {
-        std::ofstream f(dir / name, std::ios::binary);
+    const Bytes tp = write_texpack(texs, origtex, setid);
+    for (const auto& [name, data] : {std::pair<const std::string*, const Bytes*>{&mdl, &out}, std::pair<const std::string*, const Bytes*>{&tex, &tp}}) {
+        std::ofstream f(dir / *name, std::ios::binary);
         f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
-        if (!f) throw Bad(std::string("can't write ") + name);
+        if (!f) throw Bad("can't write " + *name);
     }
 }
 
@@ -757,7 +837,18 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
     fs::create_directories(tmp, ec);
     try {
         const Xbe x(xbe);
-        convert_set(wii, media, x, tmp, "objset_chr_guerrilla.gos", "texset_chr_guerrilla.gts", "mdl_chr_guerrilla.bin", "tex_chr_guerrilla.bin", 32);
+        // A set that fails is left out (its enemies stay the arcade's); the others go on.
+        int made = 0;
+        for (const SetSpec& spec : set_specs()) {
+            try {
+                convert_set(wii, media, x, tmp, spec);
+                ++made;
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "[ninja] %s: not converted (%s)\n", spec.name, e.what());
+                for (const char* pre : {"mdl_chr_", "tex_chr_"}) fs::remove(tmp / (std::string(pre) + spec.name + ".bin"), ec);
+            }
+        }
+        if (!made) throw Bad("no enemy set converted");
         std::ofstream(tmp / "version.txt") << kVersion << '\n';
     } catch (const std::exception& e) {
         fs::remove_all(tmp, ec);
