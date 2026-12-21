@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 13;
+constexpr int kVersion = 14;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -664,8 +664,28 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     };
     Templates t;
     {
-        const View o0 = objv(0), o7 = objv(7);
-        for (int k = 0; k < 22; ++k) t.opaque[size_t(k)] = o0.le32(o0.le32(0x1c) + 4 * size_t(k)), t.transl[size_t(k)] = o7.le32(o7.le32(0x1c) + 4 * size_t(k));
+        // Opaque: object 0's first material. See-through: the first see-through subset's material of an object
+        // that has one (a face's: hair, lashes), else object 7's (as before; opaque in every set seen).
+        const View o0 = objv(0);
+        for (int k = 0; k < 22; ++k) t.opaque[size_t(k)] = o0.le32(o0.le32(0x1c) + 4 * size_t(k));
+        size_t tm = 0;
+        View to = objv(std::min<uint32_t>(7, n - 1));
+        for (uint32_t i = 0; i < n; ++i) {
+            const View o = objv(i);
+            if (!(o.le32(0x34) & 2)) continue;
+            const int32_t tr0 = int32_t(o.le32(o.le32(0xc) + 8));  // (the first see-through subset)
+            if (tr0 < 0) continue;
+            const uint32_t mat = o.le32(o.le32(0x10) + 32 * uint32_t(tr0) + 4);
+            to = o;
+            tm = mat;
+            break;
+        }
+        for (int k = 0; k < 22; ++k) t.transl[size_t(k)] = to.le32(to.le32(0x1c) + 88 * tm + 4 * size_t(k));
+        if (std::getenv("GSQUAD_TRACE_NINJA")) {
+            std::fprintf(stderr, "[ninja] %s see-through material:", spec.name);
+            for (uint32_t v : t.transl) std::fprintf(stderr, " %x", v);
+            std::fprintf(stderr, "\n");
+        }
         const View l = o0.sub(o0.le32(0x20), 0x44);
         t.light.assign(l.p, l.p + 0x44);
     }
@@ -774,8 +794,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 if (const auto it = up.find(x); it != up.end()) return it->second + d;
             return 1 << 20;
         };
-        if (std::getenv("GSQUAD_TRACE_NINJA") && k == 0)
-            for (const auto& [c, pp] : wpar) std::fprintf(stderr, "[ninja] wii bone %d parent %d\n", c, pp);
+        if (std::getenv("GSQUAD_TRACE_NINJA_SKEL")) {
+            std::fprintf(stderr, "[ninja] %s model %zu skeleton:", spec.name, k);
+            for (const auto& [c, pp] : wpar) std::fprintf(stderr, " %d<%d", c, pp);
+            std::fprintf(stderr, "\n");
+        }
         std::vector<std::vector<OutTri>> per(parts.size());
         const std::vector<Tri> all = nn.triangles();
         std::vector<std::vector<std::pair<const Tri*, int>>> raw(parts.size());  // (triangle, its main bone)
