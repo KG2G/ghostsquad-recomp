@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 10;
+constexpr int kVersion = 11;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -197,6 +197,11 @@ struct NN {
         for (uint32_t i = 0; i < nMat; ++i) {
             const size_t m = P(b.be32(P(pMat) + 8 * i + 4));
             r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29))});
+            if (std::getenv("GSQUAD_TRACE_NINJA_MAT")) {
+                std::fprintf(stderr, "[ninja] mat %u type %08x:", i, b.be32(P(pMat) + 8 * i));
+                for (int k = 0; k < 32; ++k) std::fprintf(stderr, " %08x", b.be32(m + 4 * size_t(k)));
+                std::fprintf(stderr, "\n");
+            }
         }
         return r;
     }
@@ -854,7 +859,14 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                     std::fclose(f);
                 }
             }
+            // The Wii draws its characters without back-face culling (open cloth: hakama, hood edges, sleeves): the
+            // other side too, its normal turned round (else the inside of the cloth showed the scene through it).
+            OutTri back = o;
+            std::swap(back.v[1], back.v[2]);
+            for (auto& vv : back.v)
+                for (float& c : vv.nrm) c = -c;
             per[part].push_back(std::move(o));
+            per[part].push_back(std::move(back));
             }
         for (size_t i = 0; i < parts.size(); ++i) {
             const uint32_t obj = parts[i].obj;
