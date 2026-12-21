@@ -48,6 +48,10 @@ void set_single_shot_weapon(int p, bool single);
 // Player p's trigger as the game sees it (held / not; scripts and netplay included).
 bool trigger_down(int p);
 bool single_shot_weapon(int p);  // (the Turbo fire cheat's Turbo button)
+// Turbo pulls every that many polls (2 of them pressed; default and least 4): longer for a gun that refuses quicker
+// pulls (a refused pull plays the out-of-ammo click).
+void set_turbo_period(int p, int polls);
+int turbo_period(int p);
 // The weapon cheat takes the Change weapon button over (hooks.cpp): the game doesn't see it then.
 void set_change_taken(int p, bool taken);
 bool change_taken(int p);
