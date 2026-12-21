@@ -935,19 +935,33 @@ es: Japonés
 it: Giapponese
 ja: 日本語
 
-= Ninja mode (Wii)
-de: Ninja-Modus (Wii)
-fr: Mode Ninja (Wii)
-es: Modo Ninja (Wii)
-it: Modalità Ninja (Wii)
-ja: 忍者モード (Wii)
+= Wii mode
+de: Wii-Modus
+fr: Mode Wii
+es: Modo Wii
+it: Modalità Wii
+ja: Wiiモード
 
-= The Wii version's Ninja mode: its enemies, bosses, props and voice lines, converted from your own Wii files (import them on the Game files page first; without them everything stays as in the arcade).
-de: Der Ninja-Modus der Wii-Version: seine Gegner, Bosse, Gegenstände und Sprachzeilen, umgewandelt aus deinen eigenen Wii-Dateien (zuerst auf der Seite Spieldateien importieren; ohne sie bleibt alles wie in der Arcade-Version).
-fr: Le mode Ninja de la version Wii : ses ennemis, boss, objets et répliques, convertis depuis vos propres fichiers Wii (importez-les d'abord sur la page Fichiers du jeu ; sans eux, tout reste comme dans l'arcade).
-es: El modo Ninja de la versión de Wii: sus enemigos, jefes, objetos y frases, convertidos de tus propios archivos de Wii (impórtalos antes en la página Archivos del juego; sin ellos todo queda como en el arcade).
-it: La modalità Ninja della versione Wii: nemici, boss, oggetti e battute, convertiti dai tuoi file Wii (importali prima nella pagina File di gioco; senza di essi tutto resta come nell'arcade).
-ja: Wii版の忍者モード。敵・ボス・小物・セリフを自分のWiiのファイルから変換します (先に「ゲームファイル」ページでインポートしてください。ない場合はすべてアーケード版のままです)。
+= Ninja
+de: Ninja
+fr: Ninja
+es: Ninja
+it: Ninja
+ja: 忍者
+
+= Paradise
+de: Paradise
+fr: Paradise
+es: Paradise
+it: Paradise
+ja: パラダイス
+
+= The Wii version's Ninja or Paradise mode: its enemies, bosses, props and voice lines, converted from your own Wii files (import them on the Game files page first; without them everything stays as in the arcade).
+de: Der Ninja- oder Paradise-Modus der Wii-Version: seine Gegner, Bosse, Gegenstände und Sprachzeilen, umgewandelt aus deinen eigenen Wii-Dateien (zuerst auf der Seite Spieldateien importieren; ohne sie bleibt alles wie in der Arcade-Version).
+fr: Le mode Ninja ou Paradise de la version Wii : ses ennemis, boss, objets et répliques, convertis depuis vos propres fichiers Wii (importez-les d'abord sur la page Fichiers du jeu ; sans eux, tout reste comme dans l'arcade).
+es: El modo Ninja o Paradise de la versión de Wii: sus enemigos, jefes, objetos y frases, convertidos de tus propios archivos de Wii (impórtalos antes en la página Archivos del juego; sin ellos todo queda como en el arcade).
+it: La modalità Ninja o Paradise della versione Wii: nemici, boss, oggetti e battute, convertiti dai tuoi file Wii (importali prima nella pagina File di gioco; senza di essi tutto resta come nell'arcade).
+ja: Wii版の忍者モードまたはパラダイスモード。敵・ボス・小物・セリフを自分のWiiのファイルから変換します (先に「ゲームファイル」ページでインポートしてください。ない場合はすべてアーケード版のままです)。
 
 = IC cards
 de: IC-Karten
