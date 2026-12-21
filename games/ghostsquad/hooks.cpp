@@ -737,7 +737,7 @@ void gun_follow(int p, uint32_t model) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
         // (Small moves: the gun stays on its player's side. Turns: -y is toward the right, +x lifts the muzzle.)
-        K v{0.08f, 0.06f, -0.25f, 0.15f, 0.30f, 0.30f};  // (kick: user saw none at 0.08 / 0.12)
+        K v{0.035f, 0.06f, -0.12f, 0.15f, 0.08f, 0.08f};  // (user: less sideways travel, subtle kick)
         if (const char* e = std::getenv("GSQUAD_TEST_GUN_AIM"))
             std::sscanf(e, "%f,%f,%f,%f,%f,%f", &v.px, &v.py, &v.yaw, &v.pitch, &v.kz, &v.kp);
         return v;
@@ -754,7 +754,7 @@ void gun_follow(int p, uint32_t model) {
     const unsigned long shot = g_gun_kick_vb[p].load(std::memory_order_relaxed);
     if (shot != r.seen) {
         r.seen = shot;
-        r.target = std::min(r.target + 1.0f, 1.2f);
+        r.target = std::min(r.target + 1.0f, 1.0f);
         static const bool trace_k = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
         if (trace_k) std::fprintf(stderr, "[gun] P%d shot at vblank %lu: kick\n", p + 1, shot);
     }
@@ -836,7 +836,7 @@ void gun_follow(int p, uint32_t model) {
             }
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
-    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.02f, B[2] - kick * k.kz},
+    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.006f, B[2] - kick * k.kz},
                 d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw, side * B[5]};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
