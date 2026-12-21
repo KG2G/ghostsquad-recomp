@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 12;
+constexpr int kVersion = 13;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -239,6 +239,19 @@ struct NN {
                 ptr[k] = b.be32(d + 8 * k + 4);
             }
             List& l = r[i];
+            if (std::getenv("GSQUAD_TRACE_NINJA_VL")) {
+                std::fprintf(stderr, "[ninja] vlist %u:", i);
+                for (int k = 0; k < 7; ++k) std::fprintf(stderr, " %u/%u", kind[k], cnt[k]);
+                if (kind[5] == 1) {
+                    std::fprintf(stderr, " w:");
+                    for (int j = 0; j < cnt[5] && j < 24; ++j) std::fprintf(stderr, " %08x", b.be32(P(ptr[5]) + 4 * size_t(j)));
+                }
+                if (cnt[6]) {
+                    std::fprintf(stderr, " s6:");
+                    for (int j = 0; j < cnt[6] && j < 12; ++j) std::fprintf(stderr, " %08x", b.be32(P(ptr[6]) + 4 * size_t(j)));
+                }
+                std::fprintf(stderr, "\n");
+            }
             for (int j = 0; j < cnt[0]; ++j) l.pos.push_back({b.bef(P(ptr[0]) + 12 * j), b.bef(P(ptr[0]) + 12 * j + 4), b.bef(P(ptr[0]) + 12 * j + 8)});
             for (int j = 0; j < cnt[1]; ++j)
                 l.nrm.push_back({int8_t(b.u8(P(ptr[1]) + 3 * j)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 1)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 2)) / 64.0f});
@@ -266,9 +279,18 @@ struct NN {
                     }
                     l.w.push_back(std::move(ws));
                 }
-            } else if (kind[5] == 1) {
-                for (int j = 0; j < cnt[5]; ++j)
-                    l.w.push_back({{b.u8(P(ptr[5]) + 4 * j), b.be16(P(ptr[5]) + 4 * j + 2) / 16384.0f}});
+            } else if (kind[5] == 1) {  // per vertex: u8 bone a, u8 bone b, u16 a's weight (b gets the rest)
+                for (int j = 0; j < cnt[5]; ++j) {
+                    const size_t o = P(ptr[5]) + 4 * size_t(j);
+                    const int ma = b.u8(o), mb = b.u8(o + 1);
+                    const float wa = std::min(1.0f, b.be16(o + 2) / 16384.0f);
+                    std::vector<std::pair<int, float>> ws{{ma, wa}};
+                    if (wa < 1.0f) {
+                        if (mb == ma) ws[0].second = 1.0f;
+                        else ws.emplace_back(mb, 1.0f - wa);
+                    }
+                    l.w.push_back(std::move(ws));
+                }
             }
         }
         return r;
@@ -861,7 +883,12 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 if (f) {
                     std::fprintf(f, "%u %d", parts[part].obj & 0xffff, tri.mat);
                     for (const auto& vv : o.v) std::fprintf(f, " %g %g %g", vv.pos[0], vv.pos[1], vv.pos[2]);
-                    std::fprintf(f, " %d\n", d);
+                    std::fprintf(f, " %d", d);
+                    for (const auto& vv : tri.v) {
+                        std::fprintf(f, " |");
+                        for (const auto& [m, x] : vv.w) std::fprintf(f, " %d:%.2f", m, x);
+                    }
+                    std::fprintf(f, "\n");
                     std::fclose(f);
                 }
             }
