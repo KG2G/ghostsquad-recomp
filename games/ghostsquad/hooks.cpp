@@ -737,7 +737,7 @@ void gun_follow(int p, uint32_t model, bool reloading) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
         // (Small moves: the gun stays on its player's side. Turns: -y is toward the right, +x lifts the muzzle.)
-        K v{0.035f, 0.06f, -0.12f, 0.15f, 0.06f, 0.05f};  // (user: less sideways travel, subtle kick toward the camera)
+        K v{0.035f, 0.06f, -0.12f, 0.15f, 0.035f, 0.03f};  // (user: less sideways travel, subtle kick toward the camera)
         if (const char* e = std::getenv("GSQUAD_TEST_GUN_AIM"))
             std::sscanf(e, "%f,%f,%f,%f,%f,%f", &v.px, &v.py, &v.yaw, &v.pitch, &v.kz, &v.kp);
         return v;
