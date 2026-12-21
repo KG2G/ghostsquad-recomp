@@ -272,9 +272,11 @@ bool to_host(const std::string& path, fs::path& out) {
     }();
     if (!overlay.empty() && d->partition == 0 && d->raw.empty()) {
         const std::string l = lower(rest);
-        if (l.rfind("\\media\\", 0) == 0 && l.find('\\', 7) == std::string::npos) {
+        // (and "\media\voice\x": the Ninja voice lines)
+        const bool voice = l.rfind("\\media\\voice\\", 0) == 0 && l.find('\\', 13) == std::string::npos;
+        if (l.rfind("\\media\\", 0) == 0 && (voice || l.find('\\', 7) == std::string::npos)) {
             std::error_code ec;
-            const fs::path alt = fs::path(overlay) / l.substr(7);
+            const fs::path alt = voice ? fs::path(overlay) / "voice" / l.substr(13) : fs::path(overlay) / l.substr(7);
             if (fs::is_regular_file(alt, ec)) {
                 out = alt;
                 ninja::patch_program();  // (the converted models' bone lists; the program is loaded by now)
