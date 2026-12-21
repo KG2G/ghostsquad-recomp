@@ -39,6 +39,9 @@ bool watching_game_cursor();
 // Widescreen: whether texture `t` is read from a widened render target (pgraph then
 // computes screen bounds for bigger draws too, to recognise screen distortion effects).
 bool samples_wide_target(const detail::Texture& t);
+// A texture changed on purpose (a mode's converted sprites added into an atlas) keeps the original's place in the
+// texture rules (wide HUD etc., which go by content hash): now / orig = the n texture bytes as changed / as shipped.
+void alias_texture(const u8* now, const u8* orig, size_t n);
 // Widescreen HUD: the next GPU-path draw's triangles as 640x480 screen bounds
 // {x0, y0, x1, y1} with their corner vertices (3 per triangle, relative to the draw's
 // lowest index) and its vertex count; empty: no per-triangle data.

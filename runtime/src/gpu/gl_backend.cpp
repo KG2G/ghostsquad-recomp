@@ -1567,6 +1567,9 @@ int zone_side(float x0, float y0, float x1, float y1) {
 // Per-vertex sides for the draw being set up (GPU path: from pgraph; CPU path: here),
 // read by the vertex shader from an SSBO at gl_VertexID - uHudBase.
 u64 g_draw_tex0_hash = 0;  // content hash of stage 0's texture for the draw being set up
+// alias_texture(): changed texture hash -> the shipped texture's (few; set once from the game thread)
+std::array<std::atomic<u64>, 8> g_alias_from{}, g_alias_to{};
+std::atomic<int> g_aliases{0};
 constexpr u64 kGsSelectMap = 0x10e46eb4af818925ull;  // Ghost Squad's mission select background
 // Per-vertex sides for the draw being set up, read by the vertex shader from an SSBO at
 // gl_VertexID - uHudBase.
@@ -2028,6 +2031,12 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         const Texture& t = d.tex[i];
         bool alpha_one = false;
         dev::Tex tex = texture_for(t, &tex_wide[i], i == 0 ? &g_draw_tex0_hash : nullptr, &alpha_one);
+        if (i == 0)
+            for (int k = 0, n = g_aliases.load(std::memory_order_acquire); k < n; ++k)
+                if (g_alias_from[size_t(k)].load(std::memory_order_relaxed) == g_draw_tex0_hash) {
+                    g_draw_tex0_hash = g_alias_to[size_t(k)].load(std::memory_order_relaxed);
+                    break;
+                }
         // Sampling the target being drawn into (water distortion re-reads the picture): GPUs
         // leave that undefined (tile-shaped garbage on NVIDIA). Sample a copy of it instead,
         // as the hardware reads what was there before the draw.
@@ -4531,6 +4540,16 @@ void display_done(int slot, dev::Sync fence) {
     if (slot < 0 || slot >= kSlots) { g_dev->release(fence); return; }
     g_dev->release(g_slots[slot].read_fence);
     g_slots[slot].read_fence = fence;
+}
+
+void alias_texture(const u8* now, const u8* orig, size_t n) {
+    static std::mutex m;
+    std::lock_guard<std::mutex> lock(m);
+    const int k = g_aliases.load(std::memory_order_relaxed);
+    if (k >= int(g_alias_from.size())) return;
+    g_alias_from[size_t(k)].store(hash_bytes(now, n), std::memory_order_relaxed);
+    g_alias_to[size_t(k)].store(hash_bytes(orig, n), std::memory_order_relaxed);
+    g_aliases.store(k + 1, std::memory_order_release);
 }
 
 u64 sparse_ram_hash(u32 base, u32 bytes) { return sparse_hash(ram(base & (mem::kRamSize - 1)), bytes); }
