@@ -111,7 +111,7 @@ const std::vector<Option> kOptions = {
     {"crosshair_image_p2", "GSQUAD_CROSSHAIR_IMAGE_P2", "Display", "", "", {}, ""},
     {"show_gun", "GSQUAD_SHOW_GUN", "Display", "Show the gun",
      "Each player's gun held in view in their own corner of the picture: it follows the aim, kicks back on each "
-     "shot and stays up through reloads. Hidden in the sniper sections.",
+     "shot and stays up through reloads.",
      {{"0", "Off"}, {"both", "Both players"}, {"p1", "Player 1 only"}, {"p2", "Player 2 only"}}, "0"},
     {"sinden_border", "GSQUAD_SINDEN_BORDER", "Display", "Sinden lightgun border",
      "A white border at the screen's edges for Sinden lightguns (their camera finds the screen by it), "
