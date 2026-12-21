@@ -24,18 +24,22 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
 
 #include <cstdio>
 
+namespace gsq {
+extern uint8_t* g_mem;
+}
 namespace gsq::ninja {
 namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 9;
+constexpr int kVersion = 10;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -87,7 +91,7 @@ struct Xbe {
         throw Bad("unexpected program file");
     }
 };
-struct Part { uint32_t obj; std::vector<int> bones; };
+struct Part { uint32_t obj; std::vector<int> bones; uint32_t entry = 0; };  // (entry: its list entry in the program)
 // Enemy model k's parts: the always-drawn list, then the hand list (shared by several models).
 struct Model { std::vector<Part> parts, hands; };
 
@@ -96,7 +100,7 @@ std::vector<Part> part_list(const Xbe& x, uint32_t va, uint32_t stride, uint32_t
     for (int i = 0; i < 64; ++i, va += stride) {
         const int32_t obj = x.at(va + skip + 8), cnt = x.at(va + skip + 12);
         if (obj == -2 || cnt < 0 || cnt > 4) break;
-        Part p{uint32_t(obj), {}};
+        Part p{uint32_t(obj), {}, va + skip};
         for (int k = 0; k < cnt; ++k) p.bones.push_back(x.at(va + skip + 16 + 4 * k));
         r.push_back(std::move(p));
     }
@@ -140,6 +144,11 @@ int a2w(int a) {
     const auto it = m.find(a);
     if (it == m.end()) throw Bad("unexpected program file");
     return it->second;
+}
+int w2a(int w) {
+    for (int a = 0; a <= 20; ++a)
+        if (a != 4 && a != 5 && a2w(a) == w) return a;
+    throw Bad("unexpected Wii model");
 }
 
 // ---- Wii NN models ---------------------------------------------------------------------------------
@@ -599,7 +608,9 @@ Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t se
 }
 
 // One enemy set: Wii models gos (12 entries, the same order as `models`) + textures gts -> arcade mdl/tex.
-void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const SetSpec& spec) {
+// patches: program part list entry -> its new bones (arcade ids), for patch_program.
+void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const SetSpec& spec,
+                 std::map<uint32_t, std::vector<int>>& patches) {
     const std::string gos = std::string("objset_chr_") + spec.name + ".gos", gts = std::string("texset_chr_") + spec.name + ".gts",
                       mdl = std::string("mdl_chr_") + spec.name + ".bin", tex = std::string("tex_chr_") + spec.name + ".bin";
     const uint32_t setid = spec.setid;
@@ -664,6 +675,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         return texidx[key] = int(tbase + texs.size()) - 1;
     };
     std::map<uint32_t, Bytes> fresh;
+    std::map<uint32_t, std::vector<int>> made_bones;  // object -> its bones (Wii matrices), once made
     for (size_t k = 0; k < models.size(); ++k) {
         const View mv = wmodels[size_t(spec.models[k].first)].second;
         const NN nn(mv.sub(0x40, mv.n - 0x40));  // (after the entry's name header)
@@ -732,7 +744,9 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         if (std::getenv("GSQUAD_TRACE_NINJA") && k == 0)
             for (const auto& [c, pp] : wpar) std::fprintf(stderr, "[ninja] wii bone %d parent %d\n", c, pp);
         std::vector<std::vector<OutTri>> per(parts.size());
-        for (const Tri& tri : nn.triangles()) {
+        const std::vector<Tri> all = nn.triangles();
+        std::vector<std::vector<std::pair<const Tri*, int>>> raw(parts.size());  // (triangle, its main bone)
+        for (const Tri& tri : all) {
             std::vector<std::pair<int, float>> tot;
             for (const Vtx& v : tri.v)
                 for (const auto& [m, x] : v.w) {
@@ -766,7 +780,38 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                     if (bones[i][0] == bones[best][0] && bones[i] == bones[best]) targets.push_back(i);
             }
             (void)self;
-            for (const size_t part : targets) {
+            for (const size_t part : targets) raw[part].push_back({&tri, d});
+        }
+        // Each body part's bones (the program's part list, up to 4: its own first) become the ones its Wii triangles
+        // lean on most: the arcade's lists don't fit the Wii's skinning (a shoulder blended over chest, collar and
+        // upper arm pulled away from the body). The hand parts keep theirs (the game picks the hand objects
+        // outside the lists). The program's lists are changed to match when the files are used (patch_program).
+        const size_t nmain = models[k].parts.size();
+        for (size_t i = 0; i < nmain; ++i) {
+            const uint32_t o = parts[i].obj & 0xffff;
+            if (const auto f = made_bones.find(o); f != made_bones.end()) { bones[i] = f->second; continue; }
+            std::map<int, float> wsum;
+            for (const auto& [tp, dd] : raw[i])
+                for (const Vtx& v : tp->v)
+                    for (const auto& [m, x] : v.w) wsum[m] += x;
+            std::vector<std::pair<float, int>> order;
+            for (const auto& [m, x] : wsum)
+                if (m != bones[i][0] && x > 0.05f) order.push_back({x, m});
+            std::sort(order.begin(), order.end(), std::greater<>());
+            std::vector<int> nb{bones[i][0]};
+            for (size_t q = 0; q < order.size() && nb.size() < 4; ++q) nb.push_back(order[q].second);
+            bones[i] = nb;
+            made_bones[o] = nb;
+        }
+        for (size_t i = 0; i < nmain; ++i)
+            if (parts[i].entry) {
+                std::vector<int> ab;
+                for (int w : bones[i]) ab.push_back(w2a(w));
+                patches[parts[i].entry] = ab;
+            }
+        for (size_t part = 0; part < parts.size(); ++part)
+            for (const auto& [tp, d] : raw[part]) {
+            const Tri& tri = *tp;
             const auto& bl = bones[part];
             // (the Wii model's second mesh group is its skinned meshes, not see-through ones: the arcade's
             // transparent pass only for textures with transparent texels)
@@ -811,7 +856,6 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             }
             per[part].push_back(std::move(o));
             }
-        }
         for (size_t i = 0; i < parts.size(); ++i) {
             const uint32_t obj = parts[i].obj;
             if ((obj >> 16) != setid || (obj & 0xffff) >= n || fresh.count(obj & 0xffff)) continue;
@@ -870,9 +914,12 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         const Xbe x(xbe);
         // A set that fails is left out (its enemies stay the arcade's); the others go on.
         int made = 0;
+        std::map<uint32_t, std::vector<int>> patches;
         for (const SetSpec& spec : set_specs()) {
             try {
-                convert_set(wii, media, x, tmp, spec);
+                std::map<uint32_t, std::vector<int>> p;
+                convert_set(wii, media, x, tmp, spec, p);
+                patches.insert(p.begin(), p.end());
                 ++made;
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[ninja] %s: not converted (%s)\n", spec.name, e.what());
@@ -880,6 +927,15 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
             }
         }
         if (!made) throw Bad("no enemy set converted");
+        {
+            std::ofstream f(tmp / "bones.txt");  // (entry address, the bones: patch_program)
+            for (const auto& [e, b] : patches) {
+                f << e;
+                for (int a : b) f << ' ' << a;
+                f << '\n';
+            }
+            if (!f) throw Bad("can't write bones.txt");
+        }
         std::ofstream(tmp / "version.txt") << kVersion << '\n';
     } catch (const std::exception& e) {
         fs::remove_all(tmp, ec);
@@ -890,6 +946,31 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
     fs::rename(tmp, out, ec);
     if (ec && error) *error = ec.message();
     return !ec;
+}
+
+void patch_program() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        const fs::path dir = overlay_dir();
+        if (dir.empty()) return;
+        std::ifstream f(dir / "bones.txt");
+        std::string line;
+        int n = 0;
+        while (std::getline(f, line)) {
+            std::istringstream ss(line);
+            uint32_t e = 0;
+            std::vector<uint32_t> b;
+            ss >> e;
+            for (int a; ss >> a;) b.push_back(uint32_t(a));
+            // (a part list entry: +8 object, +12 bone count, +16 the bones; in the program's data, RAM)
+            if (b.empty() || b.size() > 4 || e < 0x10000 || e >= 0x800000) continue;
+            const uint32_t cnt = uint32_t(b.size());
+            std::memcpy(g_mem + e + 12, &cnt, 4);
+            std::memcpy(g_mem + e + 16, b.data(), 4 * b.size());
+            ++n;
+        }
+        std::fprintf(stderr, "[ninja] %d part bone lists set\n", n);
+    });
 }
 
 fs::path overlay_dir() {
