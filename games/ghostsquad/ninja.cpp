@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 7;
+constexpr int kVersion = 8;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -654,10 +654,12 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         if (fmt == 0xe) {
             texs.push_back({key, w, h, cmpr_to_dxt1(w, h, e.sub(g + 16, size_t(w) * size_t(h) / 2))});
             texs.back().alpha = has_alpha(texs.back().px);
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] texture %s %dx%d fmt %d alpha %d\n", key.c_str(), w, h, fmt, int(texs.back().alpha));
         } else {
             bool a = false;
             Bytes px = rgb5a3_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 2), a);
             texs.push_back({key, w, h, std::move(px), a, 0x06});
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] texture %s %dx%d fmt %d alpha %d\n", key.c_str(), w, h, fmt, int(a));
         }
         return texidx[key] = int(tbase + texs.size()) - 1;
     };
@@ -778,6 +780,8 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 if (s <= 0) s = 1;
                 for (float& x : ov2.sw) x /= s;
             }
+            // (the Wii's front faces wind the other way round from the arcade's: else the inside is drawn)
+            std::swap(o.v[1], o.v[2]);
             per[part].push_back(std::move(o));
             }
         }
