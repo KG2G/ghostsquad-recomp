@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 14;
+constexpr int kVersion = 15;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -202,6 +202,23 @@ struct NN {
                 for (int k = 0; k < 32; ++k) std::fprintf(stderr, " %08x", b.be32(m + 4 * size_t(k)));
                 std::fprintf(stderr, "\n");
             }
+        }
+        return r;
+    }
+    // Matrix -> its joint's bind-pose position (the inverse bind matrix's translation turned round), when the
+    // bind pose has no rotation (true of every model seen); empty otherwise.
+    std::map<int, std::array<float, 3>> joints() const {
+        std::map<int, std::array<float, 3>> r;
+        for (uint32_t i = 0; i < nNode; ++i) {
+            const size_t o = P(pNode) + 0x80 * i;
+            const int mtx = int16_t(b.be16(o + 4));
+            if (mtx < 0) continue;
+            float m[16];
+            for (int k = 0; k < 16; ++k) m[k] = b.bef(o + 48 + 4 * size_t(k));
+            for (int rr = 0; rr < 3; ++rr)
+                for (int cc = 0; cc < 3; ++cc)
+                    if (std::fabs(m[rr * 4 + cc] - (rr == cc ? 1.0f : 0.0f)) > 1e-3f) return {};
+            r[mtx] = {-m[3], -m[7], -m[11]};
         }
         return r;
     }
@@ -643,7 +660,7 @@ Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t se
 // One enemy set: Wii models gos (12 entries, the same order as `models`) + textures gts -> arcade mdl/tex.
 // patches: program part list entry -> its new bones (arcade ids), for patch_program.
 void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const SetSpec& spec,
-                 std::map<uint32_t, std::vector<int>>& patches) {
+                 std::map<uint32_t, std::vector<int>>& patches, const std::map<int, std::array<float, 3>>& ref) {
     const std::string gos = std::string("objset_chr_") + spec.name + ".gos", gts = std::string("texset_chr_") + spec.name + ".gts",
                       mdl = std::string("mdl_chr_") + spec.name + ".bin", tex = std::string("tex_chr_") + spec.name + ".bin";
     const uint32_t setid = spec.setid;
@@ -800,7 +817,31 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             std::fprintf(stderr, "\n");
         }
         std::vector<std::vector<OutTri>> per(parts.size());
-        const std::vector<Tri> all = nn.triangles();
+        std::vector<Tri> all = nn.triangles();
+        // A model on a skeleton of other proportions (the kunoichi: smaller, narrower) is fitted onto the arcade's
+        // (the male models' = ref): scaled to its hip height, then each vertex moved by its bones' remaining joint
+        // offsets (weighted). The arcade animates the arcade skeleton: else her joints bent at the wrong places
+        // (hands off the gun, shoulders out).
+        if (const auto mine = nn.joints(); !ref.empty() && mine.size() == ref.size() && mine.count(0) && mine.at(0)[1] > 0.1f) {
+            const float sc = ref.at(0)[1] / mine.at(0)[1];
+            float worst = 0;
+            for (const auto& [m, pj] : mine)
+                for (int c = 0; c < 3; ++c) worst = std::max(worst, std::fabs(ref.at(m)[size_t(c)] - pj[size_t(c)]));
+            if (worst > 1e-3f) {
+                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu fitted (scale %.3f)\n", spec.name, k, sc);
+                for (Tri& tri : all)
+                    for (Vtx& v : tri.v) {
+                        float d[3] = {0, 0, 0}, tw = 0;
+                        for (const auto& [m, x] : v.w) {
+                            const auto a = ref.find(m), bj = mine.find(m);
+                            if (a == ref.end() || bj == mine.end()) continue;
+                            for (int c = 0; c < 3; ++c) d[c] += x * (a->second[size_t(c)] - sc * bj->second[size_t(c)]);
+                            tw += x;
+                        }
+                        for (int c = 0; c < 3; ++c) v.pos[c] = v.pos[c] * sc + (tw > 0 ? d[c] / tw : 0.0f);
+                    }
+            }
+        }
         std::vector<std::vector<std::pair<const Tri*, int>>> raw(parts.size());  // (triangle, its main bone)
         for (const Tri& tri : all) {
             std::vector<std::pair<int, float>> tot;
@@ -983,10 +1024,18 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         // A set that fails is left out (its enemies stay the arcade's); the others go on.
         int made = 0;
         std::map<uint32_t, std::vector<int>> patches;
+        // The arcade skeleton's proportions: the Wii guerrilla set's first model (the same joints as the arcade's).
+        std::map<int, std::array<float, 3>> ref;
+        try {
+            const Bytes g = read_file(wii / "mdl" / "ninja" / "objset_chr_guerrilla.gos");
+            const auto ge = set_entries(g);
+            if (!ge.empty()) ref = NN(ge[0].second.sub(0x40, ge[0].second.n - 0x40)).joints();
+        } catch (const std::exception&) {
+        }
         for (const SetSpec& spec : set_specs()) {
             try {
                 std::map<uint32_t, std::vector<int>> p;
-                convert_set(wii, media, x, tmp, spec, p);
+                convert_set(wii, media, x, tmp, spec, p, ref);
                 patches.insert(p.begin(), p.end());
                 ++made;
             } catch (const std::exception& e) {
