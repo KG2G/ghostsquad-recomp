@@ -35,7 +35,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 8;
+constexpr int kVersion = 9;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -743,12 +743,29 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             const int d = std::max_element(tot.begin(), tot.end(), [](auto& a, auto& b) { return a.second < b.second; })->first;
             if (skip.count(d)) continue;
             if (const char* dm = std::getenv("GSQUAD_NINJA_DROP_MAT"); dm && std::atoi(dm) == tri.mat) continue;  // (test)
+            // The part that carries most of the triangle's weight among the parts using its main bone (or the
+            // nearest ancestor some part uses); its own-bone twins too (the hand variants). A first-found part could
+            // carry little of it (an upper-arm triangle in the forearm part: the shoulder stretched).
             std::vector<size_t> targets;
             for (int b = d, guard = 0; b >= 0 && targets.empty() && guard < 64; ++guard) {
-                if (const auto s = self.find(b); s != self.end()) targets = s->second;
-                else if (const auto mb = member.find(b); mb != member.end() && !mb->second.empty()) targets = {mb->second[0]};
-                else b = parent(b);
+                const auto mb = member.find(b);
+                if (mb == member.end() || mb->second.empty()) { b = parent(b); continue; }
+                auto cover = [&](size_t i) {
+                    float c = 0;
+                    for (const auto& [m, x] : tot)
+                        if (std::find(bones[i].begin(), bones[i].end(), m) != bones[i].end()) c += x;
+                    return c;
+                };
+                size_t best = mb->second[0];
+                float bc = -1;
+                for (size_t i : mb->second) {
+                    const float c = cover(i) + (bones[i][0] == b ? 1e-3f : 0.0f);
+                    if (c > bc) bc = c, best = i;
+                }
+                for (size_t i : mb->second)
+                    if (bones[i][0] == bones[best][0] && bones[i] == bones[best]) targets.push_back(i);
             }
+            (void)self;
             for (const size_t part : targets) {
             const auto& bl = bones[part];
             // (the Wii model's second mesh group is its skinned meshes, not see-through ones: the arcade's
@@ -774,6 +791,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                         if (dd < best_d) best_d = dd, best = q;
                     }
                     ov2.sw[best] += x;
+                    if (best_d > 0 && std::getenv("GSQUAD_TRACE_NINJA_W")) std::fprintf(stderr, "[ninja] w %s part %u bone %d -> %d dist %d weight %.2f\n", spec.name, parts[part].obj & 0xffff, m, bl[best], best_d, x);
                 }
                 float s = 0;
                 for (float x : ov2.sw) s += x;
@@ -782,6 +800,15 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             }
             // (the Wii's front faces wind the other way round from the arcade's: else the inside is drawn)
             std::swap(o.v[1], o.v[2]);
+            if (const char* od = std::getenv("GSQUAD_NINJA_OBJ")) {  // (test: the triangles per part, bind pose)
+                std::FILE* f = std::fopen((std::string(od) + "/" + spec.name + "_" + std::to_string(k) + ".txt").c_str(), "a");
+                if (f) {
+                    std::fprintf(f, "%u %d", parts[part].obj & 0xffff, tri.mat);
+                    for (const auto& vv : o.v) std::fprintf(f, " %g %g %g", vv.pos[0], vv.pos[1], vv.pos[2]);
+                    std::fprintf(f, " %d\n", d);
+                    std::fclose(f);
+                }
+            }
             per[part].push_back(std::move(o));
             }
         }
@@ -807,7 +834,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         else {
             const View o = objv(i);
             out.insert(out.end(), o.p, o.p + o.n);
-            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] kept arcade object %u %s\n", i, obj_name(i).c_str());
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] kept arcade object %s %u %s\n", spec.name, i, obj_name(i).c_str());
         }
         align(out, 4);
     }
