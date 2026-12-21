@@ -1,4 +1,4 @@
-// Ninja mode (ninja.h): the Wii version's Ninja enemies, converted from the player's own files.
+// Ninja mode (ninja.h): the Wii version's Ninja enemies, props and voice lines, converted from the player's own files.
 //
 // Wii side (big-endian): media sets (.gos "gos1": count u16 @8, offsets u32 @0xC; an entry = 0x40 name header + an
 // NN model file) and texture sets (.gts "gts1", same layout; an entry = name + GVRT texture, GameCube CMPR). An NN
@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <memory>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -39,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 18;
+constexpr int kVersion = 20;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -114,8 +116,7 @@ Model model_at(const Xbe& x, uint32_t d, uint32_t setid) {
     if (m.parts.empty() || (m.parts[0].obj >> 16) != setid) throw Bad("unexpected program file");
     return m;
 }
-// The enemy sets converted: each model = a Wii set entry and the arcade descriptor it replaces (the bosses, hostages
-// and other people are left as they are).
+// The enemy sets converted: each model = a Wii set entry and the arcade descriptor it replaces.
 struct SetSpec {
     const char* name;  // objset_chr_<name>.gos / texset_chr_<name>.gts / mdl_chr_<name>.bin / tex_chr_<name>.bin
     uint32_t setid;
@@ -168,7 +169,7 @@ struct Vtx {
     float pos[3], nrm[3], uv[2];
     std::vector<std::pair<int, float>> w;  // (matrix, weight)
 };
-struct Tri { int pass, mat; Vtx v[3]; };
+struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; };  // (mesh: its vertex list)
 struct Mat { int diffuse = -1, spec = -1; };  // indices into the model's texture names
 struct NN {
     View b;
@@ -190,7 +191,7 @@ struct NN {
         nPrim = b.be32(obj + 32); pPrim = b.be32(obj + 36);
         nNode = b.be32(obj + 40); pNode = b.be32(obj + 48);
         nSub = b.be32(obj + 56); pSub = b.be32(obj + 60);
-        if (nMat > 256 || nVtx > 256 || nPrim > 1024 || nNode > 256 || nSub > 16) throw Bad("damaged Wii model");
+        if (nMat > 1024 || nVtx > 2048 || nPrim > 4096 || nNode > 1024 || nSub > 16) throw Bad("damaged Wii model");
     }
     std::vector<std::string> tex_names() const {
         const size_t hdr = P(b.be32(0x28));
@@ -231,6 +232,18 @@ struct NN {
                 for (int cc = 0; cc < 3; ++cc)
                     if (std::fabs(m[rr * 4 + cc] - (rr == cc ? 1.0f : 0.0f)) > 1e-3f) return {};
             r[mtx] = {-m[3], -m[7], -m[11]};
+        }
+        return r;
+    }
+    // The nodes: matrix (-1 none), parent node, type, inverse bind matrix (row-major, translation in 3/7/11).
+    struct Node { int mtx, parent; uint32_t type; std::array<float, 16> inv; };
+    std::vector<Node> node_list() const {
+        std::vector<Node> r;
+        for (uint32_t i = 0; i < nNode; ++i) {
+            const size_t o = P(pNode) + 0x80 * i;
+            Node nd{int16_t(b.be16(o + 4)), int16_t(b.be16(o + 6)), b.be32(o), {}};
+            for (int k = 0; k < 16; ++k) nd.inv[size_t(k)] = b.bef(o + 48 + 4 * size_t(k));
+            r.push_back(nd);
         }
         return r;
     }
@@ -281,7 +294,14 @@ struct NN {
                 }
                 std::fprintf(stderr, "\n");
             }
-            for (int j = 0; j < cnt[0]; ++j) l.pos.push_back({b.bef(P(ptr[0]) + 12 * j), b.bef(P(ptr[0]) + 12 * j + 4), b.bef(P(ptr[0]) + 12 * j + 8)});
+            // (positions: kind 1 = f32; else s16 with 2 * kind - 4 fraction bits: the stage props)
+            if (kind[0] == 1)
+                for (int j = 0; j < cnt[0]; ++j) l.pos.push_back({b.bef(P(ptr[0]) + 12 * j), b.bef(P(ptr[0]) + 12 * j + 4), b.bef(P(ptr[0]) + 12 * j + 8)});
+            else if (kind[0] >= 3 && kind[0] <= 11) {
+                const float sc = 1.0f / float(1 << (2 * kind[0] - 4));
+                for (int j = 0; j < cnt[0]; ++j)
+                    l.pos.push_back({int16_t(b.be16(P(ptr[0]) + 6 * j)) * sc, int16_t(b.be16(P(ptr[0]) + 6 * j + 2)) * sc, int16_t(b.be16(P(ptr[0]) + 6 * j + 4)) * sc});
+            } else if (cnt[0]) throw Bad("unsupported Wii model");
             for (int j = 0; j < cnt[1]; ++j)
                 l.nrm.push_back({int8_t(b.u8(P(ptr[1]) + 3 * j)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 1)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 2)) / 64.0f});
             for (int j = 0; j < cnt[3]; ++j)
@@ -388,7 +408,7 @@ struct NN {
                 if (vl >= ls.size() || pr >= nPrim) throw Bad("damaged Wii model");
                 const List& l = ls[vl];
                 for (const auto& t : prim(pr)) {
-                    Tri tri{type == 0x201 ? 1 : 0, mat, {}};
+                    Tri tri{type == 0x201 ? 1 : 0, mat, {}, !l.uv.empty(), int(vl)};
                     for (int c = 0; c < 3; ++c) {
                         const auto [pi, ni, ti] = t[c];
                         if (pi < 0 || size_t(pi) >= l.pos.size()) throw Bad("damaged Wii model");
@@ -1034,6 +1054,615 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     }
 }
 
+// ---- stage props and the common objects (oso / common / effect sets) ---------------------------------
+// The Wii Ninja mode's props: dolls for the breakable bottles, boxes, cups and lights, a kite in place of the
+// mission 1 helicopter, toads for the jet skis, painted boats... Each arcade object is one node's mesh of a Wii model
+// in that node's space (the arcade's prop tables pick and move them); which one is found by comparing every arcade
+// object's bounds with the NORMAL Wii model's node meshes (the same geometry). A Ninja model built on the same
+// nodes gives each object its own node's mesh; one built differently (the dolls, the kite) is put whole in place of
+// the intact object (and its "after" mesh in place of the arcade's), its other objects left empty.
+
+// GameCube RGBA8 (4x4 tiles: 16 AR pairs, then 16 GB pairs, big-endian) -> A8R8G8B8 swizzled.
+Bytes rgba8_to_argb(int w, int h, View src, bool& alpha) {
+    Bytes dst(size_t(w) * size_t(h) * 4);
+    auto morton = [](uint32_t x, uint32_t y, uint32_t w2, uint32_t h2) {
+        uint32_t r = 0, bit = 0;
+        for (uint32_t m = 1; m < w2 || m < h2; m <<= 1) {
+            if (m < w2) r |= (x & m ? 1u : 0u) << bit++;
+            if (m < h2) r |= (y & m ? 1u : 0u) << bit++;
+        }
+        return r;
+    };
+    alpha = false;
+    size_t p = 0;
+    for (int ty = 0; ty < h; ty += 4)
+        for (int tx = 0; tx < w; tx += 4, p += 64)
+            for (int i = 0; i < 16; ++i) {
+                const uint8_t a = src.u8(p + 2 * size_t(i)), r = src.u8(p + 2 * size_t(i) + 1);
+                const uint8_t g = src.u8(p + 32 + 2 * size_t(i)), b = src.u8(p + 32 + 2 * size_t(i) + 1);
+                if (a < 255) alpha = true;
+                const uint32_t px = uint32_t(tx + (i & 3)), py = uint32_t(ty + (i >> 2));
+                if (px >= uint32_t(w) || py >= uint32_t(h)) continue;
+                uint8_t* o = dst.data() + size_t(morton(px, py, uint32_t(w), uint32_t(h))) * 4;
+                o[0] = b, o[1] = g, o[2] = r, o[3] = a;
+            }
+    return dst;
+}
+
+// Wii texture files, converted when first used (pack index = base + order made).
+struct TexBank {
+    std::deque<Bytes> files;
+    std::map<std::string, View> tset;
+    std::vector<Tex> texs;
+    std::map<std::string, int> idx;
+    int base = 0;
+    void add(const fs::path& p) {
+        try {
+            files.push_back(read_file(p));
+        } catch (const std::exception&) {
+            return;  // (a fallback set the import doesn't have)
+        }
+        const Bytes& d = files.back();
+        for (const auto& [unused, v] : set_entries(d)) {
+            std::string name;
+            for (size_t k = 4; k < 0x24 && v.u8(k); ++k) name += char(v.u8(k));
+            tset.emplace(name, v);  // (the first set listed wins)
+        }
+    }
+    int get(std::string key) {
+        if (key.size() > 4 && key.compare(key.size() - 4, 4, ".gvr") == 0) key.resize(key.size() - 4);
+        if (const auto f = idx.find(key); f != idx.end()) return f->second;
+        const auto it = tset.find(key);
+        if (it == tset.end()) return -1;
+        const View e = it->second;
+        size_t g = 0;
+        while (g + 16 <= e.n && std::memcmp(e.p + g, "GVRT", 4)) g += 4;
+        if (g + 16 > e.n) return idx[key] = -1;
+        const int fmt = e.u8(g + 11), w = e.be16(g + 12), h = e.be16(g + 14);
+        if (w < 4 || h < 4 || w > 1024 || h > 1024 || (w & (w - 1)) || (h & (h - 1))) return idx[key] = -1;
+        bool a = false;
+        if (fmt == 0xe && w >= 8 && h >= 8) {
+            Bytes px = cmpr_to_dxt1(w, h, e.sub(g + 16, size_t(w) * size_t(h) / 2));
+            a = has_alpha(px);
+            texs.push_back({key, w, h, std::move(px), a});
+        } else if (fmt == 5) {
+            Bytes px = rgb5a3_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 2), a);
+            texs.push_back({key, w, h, std::move(px), a, 0x06});
+        } else if (fmt == 6) {
+            Bytes px = rgba8_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 4), a);
+            texs.push_back({key, w, h, std::move(px), a, 0x06});
+        } else {
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] texture %s: format %d not converted\n", key.c_str(), fmt);
+            return idx[key] = -1;
+        }
+        return idx[key] = base + int(texs.size()) - 1;
+    }
+    bool alpha(int i) const { return i >= base && size_t(i - base) < texs.size() && texs[size_t(i - base)].alpha; }
+};
+
+struct Box {
+    float mn[3] = {1e30f, 1e30f, 1e30f}, mx[3] = {-1e30f, -1e30f, -1e30f};
+    int n = 0;
+    void add(const float* p) {
+        for (int k = 0; k < 3; ++k) mn[k] = std::min(mn[k], p[k]), mx[k] = std::max(mx[k], p[k]);
+        ++n;
+    }
+    bool near(const Box& o) const {
+        if (!n || !o.n) return false;
+        for (int k = 0; k < 3; ++k) {
+            const float tol = 0.025f + 0.005f * std::max({std::fabs(mn[k]), std::fabs(mx[k])});
+            if (std::fabs(mn[k] - o.mn[k]) > tol || std::fabs(mx[k] - o.mx[k]) > tol) return false;
+        }
+        return true;
+    }
+};
+
+// p' = M p (row-major 4x4, translation in 3/7/11); normals by the 3x3 part.
+void xform(const std::array<float, 16>& m, const float* p, float* o) {
+    for (int r = 0; r < 3; ++r) o[r] = m[size_t(r * 4)] * p[0] + m[size_t(r * 4 + 1)] * p[1] + m[size_t(r * 4 + 2)] * p[2] + m[size_t(r * 4 + 3)];
+}
+void xform_n(const std::array<float, 16>& m, const float* p, float* o) {
+    for (int r = 0; r < 3; ++r) o[r] = m[size_t(r * 4)] * p[0] + m[size_t(r * 4 + 1)] * p[1] + m[size_t(r * 4 + 2)] * p[2];
+}
+
+// An arcade object set file (objects + their names) as read.
+struct ArcSet {
+    Bytes data;
+    View v;
+    uint32_t n = 0;
+    std::vector<uint32_t> offs;
+    explicit ArcSet(Bytes d) : data(std::move(d)), v{data.data(), data.size()} {
+        n = v.le32(4);
+        if (n == 0 || n > 4096) throw Bad("unexpected arcade file");
+        offs.resize(n + 1);
+        for (uint32_t i = 0; i < n; ++i) offs[i] = v.le32(0x10 + 4 * i);
+        offs[n] = v.le32(0xc);
+        for (uint32_t i = 0; i < n; ++i)
+            if (offs[i] > offs[i + 1]) throw Bad("unexpected arcade file");
+    }
+    View obj(uint32_t i) const { return v.sub(offs[i], offs[i + 1] - offs[i]); }
+    std::string name(uint32_t i) const {
+        std::string nm;
+        for (size_t s = v.le32(offs[n] + 4 * size_t(i)); v.u8(s); ++s) nm += char(v.u8(s));
+        return nm;
+    }
+    Box box(uint32_t i) const {
+        Box b;
+        const View o = obj(i);
+        const uint32_t s6 = o.le32(0x18), voff = o.le32(s6 + 8), vbs = o.le32(s6 + 28), stride = o.le32(s6 + 36);
+        if (stride < 12) return b;
+        for (uint32_t q = 0; q + stride <= vbs; q += stride) {
+            float p[3];
+            for (int k = 0; k < 3; ++k) {
+                const uint32_t x = o.le32(voff + q + 4 * uint32_t(k));
+                std::memcpy(&p[k], &x, 4);
+            }
+            b.add(p);
+        }
+        return b;
+    }
+    // The set again: `fresh` objects in place of theirs, the others as they were, then the names.
+    Bytes rebuild(const std::map<uint32_t, Bytes>& fresh) const {
+        Bytes out;
+        for (uint32_t x : {0u, n, 0x10u, 0u}) put32(out, x);
+        out.resize(0x10 + 4 * size_t(n));
+        for (uint32_t i = 0; i < n; ++i) {
+            set32(out, 0x10 + 4 * size_t(i), uint32_t(out.size()));
+            if (const auto f = fresh.find(i); f != fresh.end()) out.insert(out.end(), f->second.begin(), f->second.end());
+            else {
+                const View o = obj(i);
+                out.insert(out.end(), o.p, o.p + o.n);
+            }
+            align(out, 4);
+        }
+        std::vector<uint32_t> noffs;
+        for (uint32_t i = 0; i < n; ++i) {
+            noffs.push_back(uint32_t(out.size()));
+            size_t s = v.le32(offs[n] + 4 * size_t(i));
+            do out.push_back(v.u8(s)); while (v.u8(s++));
+        }
+        align(out, 4);
+        set32(out, 0xc, uint32_t(out.size()));
+        for (uint32_t x : noffs) put32(out, x);
+        return out;
+    }
+};
+
+struct PropJob { const char* arcade; std::vector<const char*> wii; uint32_t setid; };
+const std::vector<PropJob>& prop_jobs() {
+    static const std::vector<PropJob> j = {
+        {"oso_common", {"oso_common"}, 60},
+        {"oso_stage1", {"oso_stage1"}, 61},
+        {"oso_stage1d", {"oso_stage1d"}, 62},
+        {"oso_stage1n", {"oso_stage1n"}, 63},
+        {"oso_stage2", {"oso_stage2"}, 56},
+        {"oso_stage3", {"oso_stage3_f", "oso_stage3_l"}, 57},
+        {"oso_stage3d", {"oso_stage3d_f", "oso_stage3d_l"}, 58},
+        {"oso_stage3e", {"oso_stage3e_f", "oso_stage3e_l"}, 59},
+        {"oso_stage3n", {"oso_stage3n_f", "oso_stage3n_l"}, 55},
+        {"common", {"common"}, 54},
+        {"effect", {"effect"}, 53},
+    };
+    return j;
+}
+
+// One arcade set (mdl_<arcade>.bin + tex_<arcade>.bin) from its Wii sets; false when nothing in it changes.
+bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& dir, const PropJob& job) {
+    const bool trace = std::getenv("GSQUAD_TRACE_NINJA") != nullptr;
+    const std::string mdl = std::string("mdl_") + job.arcade + ".bin", tex = std::string("tex_") + job.arcade + ".bin";
+    const ArcSet arc(read_file(media / mdl));
+    const Bytes origtex = read_file(media / tex);
+    TexBank bank;
+    bank.base = int(View{origtex.data(), origtex.size()}.le32(4));
+    for (const char* w : job.wii) bank.add(wii / "tex" / "ninja" / (std::string("texset_") + w + ".gts"));
+    for (const char* w : {"oso_common", "common", "effect"}) bank.add(wii / "tex" / "ninja" / (std::string("texset_") + w + ".gts"));
+    // Material templates: the set's first plain opaque (0x5400) and see-through (0x5401) materials.
+    std::array<uint32_t, 22> opaque{}, transl{};
+    bool have_o = false, have_t = false;
+    for (uint32_t i = 0; i < arc.n && !(have_o && have_t); ++i) {
+        const View o = arc.obj(i);
+        const uint32_t m0 = o.le32(0x1c), m1 = o.le32(0x20);
+        for (uint32_t m = m0; m + 88 <= m1; m += 88) {
+            const uint32_t kind = o.le32(m + 4);
+            auto& dst = kind == 0x5400 ? opaque : transl;
+            bool& have = kind == 0x5400 ? have_o : have_t;
+            if ((kind != 0x5400 && kind != 0x5401) || have) continue;
+            for (int k = 0; k < 22; ++k) dst[size_t(k)] = o.le32(m + 4 * uint32_t(k));
+            have = true;
+        }
+    }
+    if (!have_o) throw Bad("unexpected arcade file");
+    if (!have_t) transl = opaque;
+    std::vector<Box> boxes(arc.n);
+    for (uint32_t i = 0; i < arc.n; ++i) boxes[i] = arc.box(i);
+
+    struct Pair { std::string name, nname; std::unique_ptr<NN> normal, ninja; std::vector<std::array<int, 3>> objs; };  // (object, normal matrix, its vertex list or -1: the node's)
+    std::vector<Pair> pairs;
+    std::deque<Bytes> keep;
+    for (const char* w : job.wii) {
+        const std::string g = std::string("objset_") + w + ".gos";
+        keep.push_back(read_file(wii / "mdl" / g));
+        const auto ne = set_entries(keep.back());
+        keep.push_back(read_file(wii / "mdl" / "ninja" / g));
+        const auto je = set_entries(keep.back());
+        auto name_of = [](const View& e) { std::string s; for (size_t k = 0; k < 0x40 && e.u8(k); ++k) s += char(e.u8(k)); return s; };
+        std::set<std::string> jnames;
+        for (const auto& [unused, e] : je) jnames.insert(name_of(e));
+        std::map<std::string, size_t> nidx;
+        for (size_t i = 0; i < ne.size(); ++i) nidx[name_of(ne[i].second)] = i;
+        for (size_t i = 0; i < je.size(); ++i) {
+            const View jv = je[i].second;
+            const std::string nm = name_of(jv);
+            size_t k = SIZE_MAX;
+            if (const auto f = nidx.find(nm); f != nidx.end()) k = f->second;
+            else if (i < ne.size() && !jnames.count(name_of(ne[i].second))) k = i;  // (renamed: matrix_dangan -> ninja_star)
+            if (k == SIZE_MAX) continue;
+            const View nv = ne[k].second;
+            if (nv.n == jv.n && !std::memcmp(nv.p, jv.p, nv.n)) continue;  // (the same in both)
+            try {
+                Pair p{nm, name_of(nv), std::make_unique<NN>(nv.sub(0x40, nv.n - 0x40)), std::make_unique<NN>(jv.sub(0x40, jv.n - 0x40)), {}};
+                // The normal model's node meshes (in their nodes' space) -> the arcade objects of the same bounds.
+                const auto nodes = p.normal->node_list();
+                std::map<int, const std::array<float, 16>*> inv;
+                for (const auto& nd : nodes) if (nd.mtx >= 0) inv[nd.mtx] = &nd.inv;
+                // (by node, and by single mesh: an arcade object can hold one of a node's meshes)
+                std::map<int, Box> mb;
+                std::map<int, std::pair<int, Box>> sb;
+                for (const Tri& t : p.normal->triangles()) {
+                    const int m = t.v[0].w.empty() ? -1 : t.v[0].w[0].first;
+                    if (!inv.count(m)) continue;
+                    for (const Vtx& vx : t.v) {
+                        float q[3];
+                        xform(*inv[m], vx.pos, q);
+                        mb[m].add(q);
+                        sb[t.mesh].first = m;
+                        sb[t.mesh].second.add(q);
+                    }
+                }
+                if (const char* tb = std::getenv("GSQUAD_TRACE_NINJA_BOX"); tb && nm == tb) {
+                    for (const auto& [m, b] : mb) std::fprintf(stderr, "[ninja] box %s matrix %d: %g %g %g .. %g %g %g (%d)\n", nm.c_str(), m, b.mn[0], b.mn[1], b.mn[2], b.mx[0], b.mx[1], b.mx[2], b.n);
+                    for (const auto& [id, mbx] : sb) std::fprintf(stderr, "[ninja] box %s mesh %d matrix %d: %g %g %g .. %g %g %g (%d)\n", nm.c_str(), id, mbx.first, mbx.second.mn[0], mbx.second.mn[1], mbx.second.mn[2], mbx.second.mx[0], mbx.second.mx[1], mbx.second.mx[2], mbx.second.n);
+                }
+                for (uint32_t o = 0; o < arc.n; ++o) {
+                    int hit = -1, vl = -1;
+                    for (const auto& [m, b] : mb) if (hit < 0 && b.near(boxes[o])) hit = m;
+                    for (const auto& [id, mbx] : sb) if (hit < 0 && mbx.second.near(boxes[o])) hit = mbx.first, vl = id;
+                    if (hit >= 0) p.objs.push_back({int(o), hit, vl});
+                }
+                if (p.objs.empty() && trace) std::fprintf(stderr, "[ninja] %s %s: no arcade object matched by shape\n", job.arcade, nm.c_str());
+                pairs.push_back(std::move(p));  // (one can still have an object of its name)
+            } catch (const std::exception& e) {
+                if (trace) std::fprintf(stderr, "[ninja] %s %s: %s\n", job.arcade, nm.c_str(), e.what());
+            }
+        }
+    }
+    if (pairs.empty()) return false;
+    // Models matching more objects first (a whole prop before its loose parts' entries). An object goes to the model
+    // it is named after (applebox_r_* <- APPLEBOX_R: shapes can be alike), then to the first other one matching it.
+    std::stable_sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.objs.size() > b.objs.size(); });
+    auto lower = [](std::string x) { for (char& c : x) c = char(std::tolower(uint8_t(c))); return x; };
+    // How well an object's name fits a model's: the whole model name as its start (applebox_r_after <- APPLEBOX_R)
+    // = its length + 1000, else the shared start when 7 letters or more (jetski_dyn_body <- JETSKI_BREAK__A), else 0.
+    auto fit1 = [&](uint32_t o, const std::string& prop) -> size_t {
+        const std::string nm = lower(arc.name(o)), pn = lower(prop);
+        if (nm == pn || nm.rfind(pn + "_", 0) == 0) return pn.size() + 1000;
+        size_t k = 0;
+        while (k < nm.size() && k < pn.size() && nm[k] == pn[k]) ++k;
+        // (a broken model's for a broken object, an intact one's for an intact one: egg_heri_dyn_body <- EGG_HERI__A)
+        const bool b1 = nm.find("break") != std::string::npos, b2 = pn.find("break") != std::string::npos;
+        return k >= 7 ? 2 * k + (b1 == b2 ? 1 : 0) : 0;
+    };
+    auto fit = [&](uint32_t o, const Pair& p) { return std::max(fit1(o, p.name), fit1(o, p.nname)); };
+    auto named_after = [&](uint32_t o, const std::string& prop) { return fit1(o, prop) >= 1000; };
+    // Each object's model: the best name fit among the models whose shape matched it (else it stays the arcade's: a
+    // plain quad or box matches many unrelated objects), and for a model built differently its intact objects by name.
+    std::map<uint32_t, size_t> owner;
+    for (size_t i = 0; i < pairs.size(); ++i)
+        for (const auto& [oi, m, vl] : pairs[i].objs) {
+            const uint32_t o = uint32_t(oi);
+            const size_t f = fit(o, pairs[i]);
+            if (f && (!owner.count(o) || f > fit(o, pairs[owner[o]]))) owner[o] = i;
+        }
+    std::map<uint32_t, Bytes> fresh;
+    for (int pass = 0; pass < 1; ++pass)
+        for (const Pair& p : pairs) try {
+        const size_t pi = size_t(&p - pairs.data());
+        const NN& jn = *p.ninja;
+        const auto nn_nodes = p.normal->node_list(), jn_nodes = jn.node_list();
+        bool same = nn_nodes.size() == jn_nodes.size();
+        for (size_t i = 0; same && i < nn_nodes.size(); ++i)
+            same = nn_nodes[i].mtx == jn_nodes[i].mtx && nn_nodes[i].parent == jn_nodes[i].parent;
+        std::map<int, const std::array<float, 16>*> ninv, jinv;
+        for (const auto& nd : nn_nodes) if (nd.mtx >= 0) ninv[nd.mtx] = &nd.inv;
+        for (const auto& nd : jn_nodes) if (nd.mtx >= 0) jinv[nd.mtx] = &nd.inv;
+        auto is_after = [&](uint32_t o) { return arc.name(o).find("after") != std::string::npos; };
+        // This model's objects: the ones matched, and (a differently built model) its intact ones by name
+        // (<prop>_before*: a matrix 0 object, model space) even when their shape didn't match.
+        std::vector<std::array<int, 3>> objs = p.objs;
+        // (an object named as the model, its shape changed: mine, matrix_dangan <- ninja_star)
+        for (uint32_t o = 0; o < arc.n; ++o) {
+            const std::string an = lower(arc.name(o));
+            if ((an == lower(p.name) || an == lower(p.nname)) && !owner.count(o) &&
+                std::none_of(objs.begin(), objs.end(), [&](auto& e) { return e[0] == int(o); }))
+                objs.push_back({int(o), 0, -1}), owner[o] = pi;
+        }
+        if (!same)
+            for (uint32_t o = 0; o < arc.n; ++o)
+                if ((named_after(o, p.name) || named_after(o, p.nname)) && lower(arc.name(o)).find("_before") != std::string::npos &&
+                    (!owner.count(o) || owner[o] == pi) &&
+                    std::none_of(objs.begin(), objs.end(), [&](auto& e) { return e[0] == int(o); }))
+                    objs.push_back({int(o), 0, -1});
+        // A differently built model's "after" mesh: its last matrix node straight under the root.
+        int jafter = -1;
+        for (const auto& nd : jn_nodes) if (nd.parent == 0 && nd.mtx > 0) jafter = nd.mtx;
+        bool any_after = false;
+        for (const auto& e : objs) any_after = any_after || is_after(uint32_t(e[0]));
+        if (!any_after) jafter = -1;
+        // ... and where the whole of it goes: the intact object ("before"), else the body, else the biggest.
+        uint32_t main = UINT32_MAX;
+        auto rank = [&](uint32_t o) {
+            const std::string nm = lower(arc.name(o));
+            return (fit(o, p) >= 1000 ? 4 : 0) + (nm.find("before") != std::string::npos ? 2 : nm.find("body") != std::string::npos ? 1 : 0);
+        };
+        for (const auto& e : objs) {
+            const uint32_t o = uint32_t(e[0]);
+            if (!is_after(o) && rank(o) > 0 && (!owner.count(o) || owner[o] == pi) && (main == UINT32_MAX || rank(o) > rank(main) || (rank(o) == rank(main) && boxes[o].n > boxes[main].n))) main = o;
+        }
+        const auto names = jn.tex_names();
+        const auto mats = jn.materials();
+        std::map<int, std::pair<int, int>> texmap;
+        for (size_t i = 0; i < mats.size(); ++i) {
+            const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? bank.get(names[size_t(mats[i].diffuse)]) : -1;
+            texmap[int(i)] = {d >= 0 ? d : 0, -1};
+        }
+        const std::vector<Tri> tris = jn.triangles();
+        static const std::array<float, 16> ident{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        for (const auto& [oi, m, vl] : objs) {
+            const uint32_t o = uint32_t(oi);
+            if (fresh.count(o) || (owner.count(o) ? owner[o] != pi : fit(o, p) < 1000)) continue;
+            std::vector<OutTri> out;
+            auto put = [&](const Tri& t, const std::array<float, 16>& to_obj) {
+                const auto tm = texmap.find(t.mat);
+                OutTri a{tm != texmap.end() && bank.alpha(tm->second.first) ? 1 : 0, t.mat, {}};
+                for (int c = 0; c < 3; ++c) {
+                    xform(to_obj, t.v[c].pos, a.v[c].pos);
+                    xform_n(to_obj, t.v[c].nrm, a.v[c].nrm);
+                    std::memcpy(a.v[c].uv, t.v[c].uv, 8);
+                }
+                std::swap(a.v[1], a.v[2]);  // (the Wii's front faces wind the other way)
+                OutTri back = a;  // (both sides: the Wii draws them so)
+                std::swap(back.v[1], back.v[2]);
+                for (auto& vv : back.v) for (float& c : vv.nrm) c = -c;
+                out.push_back(a);
+                out.push_back(back);
+            };
+            auto mtx_of = [](const Tri& t) { return t.v[0].w.empty() ? -1 : t.v[0].w[0].first; };
+            const char* how = "empty";
+            if (same) {
+                how = "node";
+                if (jinv.count(m))
+                    for (const Tri& t : tris)
+                        if (t.uv && mtx_of(t) == m && (vl < 0 || t.mesh == vl)) put(t, *jinv[m]);
+            } else if (is_after(o) && jafter >= 0 && jinv.count(jafter)) {
+                how = "after";
+                for (const Tri& t : tris)
+                    if (t.uv && mtx_of(t) == jafter) put(t, *jinv[jafter]);
+            } else if (o == main) {
+                how = "whole";
+                for (const Tri& t : tris)
+                    if (t.uv && mtx_of(t) >= 0 && mtx_of(t) != jafter) put(t, ninv.count(m) ? *ninv[m] : ident);  // (model space -> the object's)
+            }
+            if (out.empty()) {  // nothing of the Wii model there: an empty object
+                OutTri none{0, 0, {}};
+                for (auto& vv : none.v) vv = OutVtx{{0, 0, 0}, {0, 1, 0}, {0, 0}, {}};
+                out.push_back(none);
+            }
+            Templates t{opaque, transl, {}};
+            const View ao = arc.obj(o);
+            const View l = ao.sub(ao.le32(0x20), 0x44);
+            t.light.assign(l.p, l.p + 0x44);
+            fresh[o] = write_object(out, 1, texmap, t);
+            if (trace) std::fprintf(stderr, "[ninja] %s object %u %s <- %s matrix %d (%s, %zu triangles)\n", job.arcade, o, arc.name(o).c_str(), p.name.c_str(), m, how, out.size() / 2);
+        }
+        } catch (const std::exception& e) {
+            if (trace) std::fprintf(stderr, "[ninja] %s %s: %s\n", job.arcade, p.name.c_str(), e.what());
+        }
+    const Bytes outm = arc.rebuild(fresh);
+    const Bytes tp = write_texpack(bank.texs, origtex, job.setid);
+    for (const auto& [name, data] : {std::pair<const std::string*, const Bytes*>{&mdl, &outm}, std::pair<const std::string*, const Bytes*>{&tex, &tp}}) {
+        std::ofstream f(dir / *name, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
+        if (!f) throw Bad("can't write " + *name);
+    }
+    return true;
+}
+
+// ---- voices ---------------------------------------------------------------------------------------
+// The Ninja voice bank (snd/ninja/VO_GENQ.csb, CRI @UTF tables) has a few lines of its own (VO_GENQ_nin/NC_<name>):
+// Nintendo DSP ADPCM -> 16-bit PCM -> 44.1 kHz -> CRI ADX (the arcade's media/voice/<name>.adx, whose header and
+// loudness it takes).
+
+// A CRI @UTF table: rows of column -> value (numbers, strings, or data = file offset + length).
+struct UtfVal { int64_t i = 0; std::string s; size_t off = 0, len = 0; bool data = false; };
+std::vector<std::map<std::string, UtfVal>> utf_table(View d, size_t at) {
+    if (d.be32(at) != 0x40555446) throw Bad("unexpected Wii sound file");  // "@UTF"
+    const View t = d.sub(at + 8, d.be32(at + 4));
+    const uint32_t rows = t.be16(2), strs = t.be32(4), datas = t.be32(8), ncol = t.be16(16), rowlen = t.be16(18), nrows = t.be32(20);
+    auto str = [&](uint32_t o) { std::string s; for (size_t q = size_t(strs) + o; t.u8(q); ++q) s += char(t.u8(q)); return s; };
+    struct Col { std::string name; int type, store; size_t cpos; };
+    std::vector<Col> cols;
+    size_t p = 24;
+    auto width = [](int type) { return type <= 1 ? 1 : type <= 3 ? 2 : type <= 5 || type == 8 || type == 0xa ? 4 : 8; };
+    for (uint32_t c = 0; c < ncol && c < 256; ++c) {
+        const uint8_t f = t.u8(p);
+        Col col{str(t.be32(p + 1)), f & 0xf, f & 0xf0, 0};
+        p += 5;
+        if (col.store == 0x30) col.cpos = p, p += size_t(width(col.type));
+        cols.push_back(col);
+    }
+    std::vector<std::map<std::string, UtfVal>> out;
+    for (uint32_t r = 0; r < nrows && r < 65536; ++r) {
+        size_t q = size_t(rows) + size_t(r) * rowlen;
+        std::map<std::string, UtfVal> row;
+        for (const Col& c : cols) {
+            size_t at2;
+            if (c.store == 0x50) at2 = q, q += size_t(width(c.type));
+            else if (c.store == 0x30) at2 = c.cpos;
+            else continue;
+            UtfVal v;
+            if (c.type == 0xa) v.s = str(t.be32(at2));
+            else if (c.type == 0xb) v.data = true, v.off = at + 8 + datas + t.be32(at2), v.len = t.be32(at2 + 4);
+            else if (width(c.type) == 1) v.i = t.u8(at2);
+            else if (width(c.type) == 2) v.i = t.be16(at2);
+            else if (width(c.type) == 4) v.i = t.be32(at2);
+            else v.i = int64_t(uint64_t(t.be32(at2)) << 32 | t.be32(at2 + 4));
+            row[c.name] = v;
+        }
+        out.push_back(std::move(row));
+    }
+    return out;
+}
+
+// Nintendo DSP ADPCM (96-byte header: samples, nibbles, rate, ..., 16 coefficients at 0x1c; 8-byte frames of 14).
+std::vector<int16_t> dsp_decode(View hdr, View data) {
+    const uint32_t n = hdr.be32(0);
+    int16_t coef[16];
+    for (int k = 0; k < 16; ++k) coef[k] = int16_t(hdr.be16(0x1c + 2 * size_t(k)));
+    int h1 = int16_t(hdr.be16(0x40)), h2 = int16_t(hdr.be16(0x42));
+    std::vector<int16_t> out;
+    for (size_t f = 0; out.size() < n && f + 8 <= data.n; f += 8) {
+        const uint8_t ps = data.u8(f);
+        const int scale = 1 << (ps & 0xf), ci = (ps >> 4) & 7;
+        for (int k = 0; k < 14 && out.size() < n; ++k) {
+            const uint8_t byte = data.u8(f + 1 + size_t(k / 2));
+            int nib = k % 2 ? byte & 0xf : byte >> 4;
+            if (nib >= 8) nib -= 16;
+            int s = ((nib * scale) << 11) + 1024 + coef[ci * 2] * h1 + coef[ci * 2 + 1] * h2;
+            s = std::clamp(s >> 11, -32768, 32767);
+            out.push_back(int16_t(s));
+            h2 = h1, h1 = s;
+        }
+    }
+    return out;
+}
+
+// CRI ADX (4-bit, 18-byte frames of 32, prediction from the 500 Hz cutoff): the coefficients.
+std::pair<int, int> adx_coefs(int rate, int cutoff) {
+    const double a = std::sqrt(2.0) - std::cos(2.0 * M_PI * cutoff / rate), b = std::sqrt(2.0) - 1.0;
+    const double c = (a - std::sqrt((a + b) * (a - b))) / b;
+    return {int(std::floor(c * 8192)), int(std::floor(c * c * -4096))};
+}
+std::vector<int16_t> adx_decode(View f) {
+    if (f.be16(0) != 0x8000 || f.u8(5) != 0x12 || f.u8(7) != 1) throw Bad("unexpected arcade sound");
+    const uint32_t off = f.be16(2) + 4u, n = f.be32(0xc);
+    const auto [c1, c2] = adx_coefs(int(f.be32(8)), f.be16(0x10));
+    int h1 = 0, h2 = 0;
+    std::vector<int16_t> out;
+    for (size_t p = off; out.size() < n && p + 18 <= f.n; p += 18) {
+        const int scale = f.be16(p);
+        if (scale & 0x8000) break;
+        for (int k = 0; k < 32 && out.size() < n; ++k) {
+            int nib = (f.u8(p + 2 + size_t(k / 2)) >> (k % 2 ? 0 : 4)) & 0xf;
+            if (nib >= 8) nib -= 16;
+            const int s = std::clamp(nib * scale + ((c1 * h1 + c2 * h2) >> 12), -32768, 32767);
+            out.push_back(int16_t(s));
+            h2 = h1, h1 = s;
+        }
+    }
+    return out;
+}
+// PCM -> ADX with the arcade file's header (its rate, cutoff and layout; sample count and history set).
+Bytes adx_encode(const std::vector<int16_t>& pcm, View orig) {
+    const uint32_t off = orig.be16(2) + 4u;
+    Bytes out(orig.p, orig.p + off);
+    const uint32_t n = uint32_t(pcm.size());
+    out[0xc] = uint8_t(n >> 24), out[0xd] = uint8_t(n >> 16), out[0xe] = uint8_t(n >> 8), out[0xf] = uint8_t(n);
+    if (orig.u8(0x12) == 4 && off >= 0x20) std::fill(out.begin() + 0x18, out.begin() + 0x20, 0);  // (start history)
+    const auto [c1, c2] = adx_coefs(int(orig.be32(8)), orig.be16(0x10));
+    int h1 = 0, h2 = 0;
+    for (size_t at = 0; at < pcm.size(); at += 32) {
+        // the scale: the largest prediction error this frame (from the real history), over 7
+        int t1 = h1, t2 = h2, peak = 0;
+        for (size_t k = 0; k < 32; ++k) {
+            const int s = at + k < pcm.size() ? pcm[at + k] : 0;
+            peak = std::max(peak, std::abs(s - ((c1 * t1 + c2 * t2) >> 12)));
+            t2 = t1, t1 = s;
+        }
+        const int scale = std::clamp((peak + 6) / 7, 1, 0x7fff);
+        out.push_back(uint8_t(scale >> 8));
+        out.push_back(uint8_t(scale));
+        uint8_t byte = 0;
+        for (size_t k = 0; k < 32; ++k) {
+            const int s = at + k < pcm.size() ? pcm[at + k] : 0;
+            const int pred = (c1 * h1 + c2 * h2) >> 12;
+            const int nib = std::clamp(int(std::lround(double(s - pred) / scale)), -8, 7);
+            const int rec = std::clamp(nib * scale + pred, -32768, 32767);
+            h2 = h1, h1 = rec;
+            if (k % 2 == 0) byte = uint8_t((nib & 0xf) << 4);
+            else out.push_back(uint8_t(byte | (nib & 0xf)));
+        }
+    }
+    const uint8_t end[18] = {0x80, 0x01, 0x00, 0x0e};
+    out.insert(out.end(), end, end + 18);
+    return out;
+}
+
+// The Ninja lines: media/voice/<name>.adx made from the Ninja bank; how many.
+int convert_voices(const fs::path& wii, const fs::path& media, const fs::path& dir) {
+    const Bytes csb = read_file(wii / "snd" / "ninja" / "VO_GENQ.csb");
+    const View d{csb.data(), csb.size()};
+    int made = 0;
+    for (const auto& table : utf_table(d, 0)) {
+        const auto nm = table.find("name"), ut = table.find("utf");
+        if (nm == table.end() || ut == table.end() || nm->second.s != "SOUND_ELEMENT" || !ut->second.data) continue;
+        for (const auto& el : utf_table(d, ut->second.off)) {
+            const auto en = el.find("name"), ed = el.find("data");
+            if (en == el.end() || ed == el.end() || !ed->second.data) continue;
+            const std::string& path = en->second.s;  // Synth/se_gen/VO_GENQ_nin/NC_X000_008Q.wav
+            const size_t slash = path.rfind('/');
+            if (path.find("_nin/") == std::string::npos || slash == std::string::npos) continue;
+            std::string base = path.substr(slash + 1);
+            if (base.rfind("NC_", 0) == 0) base = base.substr(3);
+            if (base.size() > 4 && base.compare(base.size() - 4, 4, ".wav") == 0) base.resize(base.size() - 4);
+            const fs::path arc = media / "voice" / (base + ".adx");
+            std::error_code ec;
+            if (!fs::is_regular_file(arc, ec)) continue;
+            const auto w = utf_table(d, ed->second.off);
+            if (w.empty() || !w[0].count("data") || !w[0].count("header") || !w[0].at("data").data || !w[0].at("header").data) continue;
+            std::vector<int16_t> pcm = dsp_decode(d.sub(w[0].at("header").off, w[0].at("header").len), d.sub(w[0].at("data").off, w[0].at("data").len));
+            if (pcm.empty()) continue;
+            const Bytes ob = read_file(arc);
+            const View ov{ob.data(), ob.size()};
+            const int from = w[0].count("sfreq") ? int(w[0].at("sfreq").i) : 22050, to = int(ov.be32(8));
+            if (from <= 0 || to <= 0) continue;
+            // resampled (linear) to the arcade file's rate, then to its loudness (peak)
+            std::vector<int16_t> rs;
+            const size_t outn = size_t(double(pcm.size()) * to / from);
+            int peak_in = 1;
+            std::vector<float> tmp(outn);
+            for (size_t i = 0; i < outn; ++i) {
+                const double x = double(i) * from / to;
+                const size_t a = size_t(x);
+                const double fr = x - double(a);
+                tmp[i] = float(pcm[std::min(a, pcm.size() - 1)] * (1 - fr) + pcm[std::min(a + 1, pcm.size() - 1)] * fr);
+                peak_in = std::max(peak_in, int(std::fabs(tmp[i])));
+            }
+            int peak_arc = 0;
+            for (int16_t s : adx_decode(ov)) peak_arc = std::max(peak_arc, std::abs(int(s)));
+            const float g = peak_arc > 0 ? float(peak_arc) / float(peak_in) : 1.0f;
+            for (float x : tmp) rs.push_back(int16_t(std::clamp(int(std::lround(x * g)), -32768, 32767)));
+            const Bytes adx = adx_encode(rs, ov);
+            fs::create_directories(dir / "voice", ec);
+            std::ofstream f(dir / "voice" / (base + ".adx"), std::ios::binary);
+            f.write(reinterpret_cast<const char*>(adx.data()), std::streamsize(adx.size()));
+            if (!f) throw Bad("can't write " + base + ".adx");
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] voice %s: %zu samples, gain %.2f\n", base.c_str(), rs.size(), g);
+            ++made;
+        }
+    }
+    return made;
+}
+
 fs::path game_dir() {
     const char* root = std::getenv("GSQUAD_GAME_DIR");
     return root && *root ? fs::path(root) : fs::path("work/fs");
@@ -1070,6 +1699,21 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
             }
         }
         if (!made) throw Bad("no enemy set converted");
+        // The stage props and common objects (a set that fails stays the arcade's).
+        for (const PropJob& job : prop_jobs()) {
+            try {
+                convert_props(wii, media, tmp, job);
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "[ninja] %s: not converted (%s)\n", job.arcade, e.what());
+                for (const char* pre : {"mdl_", "tex_"}) fs::remove(tmp / (std::string(pre) + job.arcade + ".bin"), ec);
+            }
+        }
+        try {
+            convert_voices(wii, media, tmp);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[ninja] voices: not converted (%s)\n", e.what());
+            fs::remove_all(tmp / "voice", ec);
+        }
         {
             std::ofstream f(tmp / "bones.txt");  // (entry address, the bones: patch_program)
             for (const auto& [e, b] : patches) {

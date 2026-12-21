@@ -174,8 +174,8 @@ const std::vector<Option> kOptions = {
      {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
 #ifdef GSQUAD_WII  // (work in progress: CMake option GSQUAD_WII)
     {"wii_ninja", "GSQUAD_WII_NINJA", "Game", "Ninja mode (Wii)",
-     "The enemies of the Wii version's Ninja mode, converted from your own Wii files (import them on the Game "
-     "files page first; without them the enemies stay as in the arcade). Bosses and hostages stay as in the arcade.",
+     "The Wii version's Ninja mode: its enemies, bosses, props and voice lines, converted from your own Wii files "
+     "(import them on the Game files page first; without them everything stays as in the arcade).",
      {{"0", "Off"}, {"1", "On"}}, "0"},
 #endif
     {"ic_cards", "GSQUAD_IC_CARDS", "Game", "IC cards",

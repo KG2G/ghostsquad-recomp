@@ -668,6 +668,8 @@ bool wanted(const std::string& rel) {
     // (and the normal enemy models: the skeletons the Ninja / Paradise ones are fitted to when theirs differ)
     for (const char* set : {"guerrilla", "havoc", "heisi", "hostage", "kurofuku", "president", "stage3", "swat", "zimon"})
         if (rel == std::string("mdl/objset_chr_") + set + ".gos") return true;
+    // (and the normal stage props / common objects: which Wii node mesh each arcade object is, found by comparing)
+    if (rel.rfind("mdl/objset_oso_", 0) == 0 || rel == "mdl/objset_common.gos" || rel == "mdl/objset_effect.gos") return true;
     return rel.rfind("tex/texset_chr_ninja_", 0) == 0 || rel.rfind("tex/texset_chr_paradise_", 0) == 0;
 }
 }  // namespace
