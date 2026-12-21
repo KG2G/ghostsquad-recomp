@@ -578,7 +578,7 @@ KEXPORT(NtReadFile) {
         g_movie_read_size.store(u64(std::filesystem::file_size(f->host, ec)), std::memory_order_relaxed);
     }
     if (static const bool tr = std::getenv("GSQUAD_TRACE_READS") != nullptr; tr)  // (testing) each read as it happens
-        std::fprintf(stderr, "[read] %.2f s: %s @%llx len %x\n", rec.t0, rec.name, (unsigned long long)off, a[6]);
+        std::fprintf(stderr, "[read] %.2f s: %s @%llx len %x -> %08x\n", rec.t0, rec.name, (unsigned long long)off, a[6], a[5]);
     if (unlock && a[6] >= 32768) {
         sched::Unlocked unlocked;
         n = do_read();

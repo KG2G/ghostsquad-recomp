@@ -225,7 +225,7 @@ KEXPORT(NtProtectVirtualMemory) {
 }
 
 // MmAllocateContiguousMemoryEx(SIZE NumberOfBytes, ULONG_PTR Lowest, ULONG_PTR Highest, ULONG_PTR Alignment, ULONG Protect)
-static u32 alloc_contiguous(u32 bytes, u32 lowest, u32 highest, u32 align, u32 protect) {
+static u32 alloc_contiguous(u32 bytes, u32 lowest, u32 highest, u32 align, u32 protect, u32 caller = 0) {
     const u32 p = alloc_pages(bytes, lowest, highest, align ? align : kPage, true);
     if (!p) {
         std::lock_guard lk(g_lock);
@@ -242,13 +242,13 @@ static u32 alloc_contiguous(u32 bytes, u32 lowest, u32 highest, u32 align, u32 p
     if (log_mem && bytes >= 0x40000) {
         u32 free_pages = 0, run = 0, best = 0;
         for (bool u : g_used) { free_pages += !u; run = u ? 0 : run + 1; best = std::max(best, run); }
-        std::fprintf(stderr, "[mm] contiguous %u KB at %08x (%u KB free, largest free block %u KB)\n", bytes / 1024, p,
-                     free_pages * 4, best * 4);
+        std::fprintf(stderr, "[mm] contiguous %u KB at %08x (%u KB free, largest free block %u KB; called from %08x)\n",
+                     bytes / 1024, p, free_pages * 4, best * 4, caller);
     }
     return 0x80000000u | p;
 }
-KEXPORT(MmAllocateContiguousMemory) { return alloc_contiguous(a[0], 0, 0xFFFFFFFF, 0, PAGE_READWRITE); }
-KEXPORT(MmAllocateContiguousMemoryEx) { return alloc_contiguous(a[0], a[1], a[2], a[3], a[4]); }
+KEXPORT(MmAllocateContiguousMemory) { return alloc_contiguous(a[0], 0, 0xFFFFFFFF, 0, PAGE_READWRITE, rd<u32>(c.esp)); }
+KEXPORT(MmAllocateContiguousMemoryEx) { return alloc_contiguous(a[0], a[1], a[2], a[3], a[4], rd<u32>(c.esp) == 0xe7fec ? rd<u32>(c.ebp + 4) : rd<u32>(c.esp)); }  // (through XPhysicalAlloc: its caller)
 
 KEXPORT(MmFreeContiguousMemory) {
     std::lock_guard lk(g_lock);
