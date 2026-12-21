@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 15;
+constexpr int kVersion = 18;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -130,8 +130,20 @@ const std::vector<SetSpec>& set_specs() {
         r.push_back({"heisi", 26, {{0, 0x2ccf70}, {1, 0x2ccf94}}});                 // KEI_HEISI_B/C -> asigaru
         r.push_back({"swat", 27, {{0, 0x2ccfb8}, {1, 0x2ccfdc}, {2, 0x2cd000}}});  // SWAT_RED, KEI_SWAT_C(_RED) -> jyounin, kunoichi
         r.push_back({"kurofuku", 30, {{0, 0x2cd1d4}, {1, 0x2cd1f8}}});             // KUROFUKU_A/B -> asigaru
-        r.push_back({"zimon", 33, {{3, 0x2ccf28}, {4, 0x2ccf4c}}});                // HEISI_B/C -> kunoichi
-        r.push_back({"stage3", 50, {{1, 0x2cd510}}});                              // CHU_BOSS -> jyounin
+        r.push_back({"zimon", 33, {{3, 0x2ccf28}, {4, 0x2ccf4c},                   // HEISI_B/C -> kunoichi
+                                   {0, 0x2cd438},                                  // ZIMON -> boss_tono_jmn
+                                   {1, 0x2cd45c}, {2, 0x2cd480},                   // PILOT_A/B
+                                   {5, 0x2cd4a4}, {6, 0x2cd4c8}}});                // PRESIDENT_SP_B/D (guards)
+        r.push_back({"stage3", 50, {{1, 0x2cd510},                                 // CHU_BOSS -> jyounin
+                                    {0, 0x2cd534},                                 // DINGO -> boss_busho_dng
+                                    {2, 0x2cd4ec},                                 // MACCOY
+                                    {7, 0x2cd558}, {8, 0x2cd57c}, {9, 0x2cd5a0}, {10, 0x2cd5c4}}});  // HOSTAGE_WORKER_A..D
+        r.push_back({"havoc", 31, {{0, 0x2cd414}}});                               // HAVOC -> boss_busho_hvk
+        r.push_back({"president", 34, {{0, 0x2cd384}}});                           // PRESIDENT
+        r.push_back({"hostage", 29, {{0, 0x2cd21c}, {1, 0x2cd240}, {2, 0x2cd264}, {3, 0x2cd288},  // CASUAL_BM/BW/WM_A/WM_B
+                                     {6, 0x2cd2ac}, {7, 0x2cd2d0}, {8, 0x2cd2f4}, {9, 0x2cd318},  // SUITS_WM_A/WM_B(c)/WW_A/WW_B
+                                     {4, 0x2cd33c}, {5, 0x2cd360},                              // SUITS_BM/BW
+                                     {10, 0x2cd3a8}, {11, 0x2cd3cc}, {12, 0x2cd3f0}}});         // LEADER_ENGLAND/FRANCE/ROSSIYA
         return r;
     }();
     return v;
@@ -822,7 +834,21 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         // (the male models' = ref): scaled to its hip height, then each vertex moved by its bones' remaining joint
         // offsets (weighted). The arcade animates the arcade skeleton: else her joints bent at the wrong places
         // (hands off the gun, shoulders out).
-        if (const auto mine = nn.joints(); !ref.empty() && mine.size() == ref.size() && mine.count(0) && mine.at(0)[1] > 0.1f) {
+        // The reference: the normal Wii model in the same slot (its skeleton = the arcade's; imported with the Ninja
+        // files), else the male models' (then only a model far off it is fitted: the bosses are bigger by design).
+        std::map<int, std::array<float, 3>> own_ref;
+        bool exact = false;
+        try {
+            const Bytes nb = read_file(wii / "mdl" / gos);
+            const auto ne = set_entries(nb);
+            const size_t wi = size_t(spec.models[k].first);
+            if (wi < ne.size()) own_ref = NN(ne[wi].second.sub(0x40, ne[wi].second.n - 0x40)).joints(), exact = !own_ref.empty();
+        } catch (const std::exception&) {
+        }
+        const auto& rj = exact ? own_ref : ref;
+        if (const auto mine = nn.joints(); !rj.empty() && mine.size() == rj.size() && mine.count(0) && mine.at(0)[1] > 0.1f &&
+                                           (exact || std::fabs(rj.at(0)[1] / mine.at(0)[1] - 1.0f) > 0.05f)) {
+            const auto& ref = rj;
             const float sc = ref.at(0)[1] / mine.at(0)[1];
             float worst = 0;
             for (const auto& [m, pj] : mine)
