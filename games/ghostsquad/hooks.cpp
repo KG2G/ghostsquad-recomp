@@ -934,7 +934,10 @@ bool gun_update(Cpu& c) {
         c.esp += 4;  // (returned)
         return true;
     }
-    if (!gameplay_active() || player_state(p) != 2) {
+    // Not in sniper scenes (user): the rifle there (parameters +0x60 = 4) is seen through its scope.
+    const uint32_t wp = player_weapon(p), wprm = wp ? rd<uint32_t>(wp) : 0;
+    const bool sniper = ram_addr(wprm) && rd<int32_t>(wprm + 0x60) == 4;
+    if (!gameplay_active() || player_state(p) != 2 || sniper) {
         if (g.step) guest_call(c, 0x000c2b70, {model, 1});  // hidden
         g.step = 0;
         g.held = false;
