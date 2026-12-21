@@ -39,7 +39,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 11;
+constexpr int kVersion = 12;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -259,6 +259,11 @@ struct NN {
                         if (f + k >= cnt[5]) throw Bad("damaged Wii model");
                         ws.emplace_back(b.be16(P(ptr[5]) + 4 * (f + k)), b.be16(P(ptr[5]) + 4 * (f + k) + 2) / 16384.0f);
                     }
+                    if (std::getenv("GSQUAD_TRACE_NINJA_WSUM")) {
+                        float t = 0;
+                        for (auto& e : ws) t += e.second;
+                        std::fprintf(stderr, "[ninja] wsum %zu %.3f\n", ws.size(), t);
+                    }
                     l.w.push_back(std::move(ws));
                 }
             } else if (kind[5] == 1) {
@@ -402,7 +407,8 @@ struct OutTri { int pass, mat; OutVtx v[3]; };
 
 Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<int, std::pair<int, int>>& texmap, const Templates& t) {
     const int nw = nbones - 1;
-    const uint32_t fvf = 0x112 | (nw == 1 ? 4 : nw == 2 ? 6 : nw == 3 ? 8 : 0);
+    // (D3D FVF: normal, one uv set, position XYZ / XYZB1 / XYZB2 / XYZB3 by the blend weights)
+    const uint32_t fvf = 0x110 | (nw == 1 ? 0x6 : nw == 2 ? 0x8 : nw == 3 ? 0xa : 0x2);
     const uint32_t stride = 24 + 4 * uint32_t(nw);
     std::map<std::pair<int, int>, std::vector<const OutTri*>> groups;
     for (const auto& tr : tris) groups[{tr.pass, tr.mat}].push_back(&tr);
