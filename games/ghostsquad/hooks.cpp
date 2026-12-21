@@ -270,7 +270,7 @@ void remember_outputs() {
 // (Ninja: the SHURIKEN, Wii weapon 43; Paradise: a WATERGUN, 39). Its parameters come from the player's Wii program
 // (ninja.cpp convert_weapon -> weapon.txt) into guest memory, served under the Wii's id by the arcade's id lookup
 // fn_00019fc0 (eax id, ecx != 0: the type entry, else the parameters; arcade ids 0-36). Both are projectiles: the
-// converted common objects make the crossbow's flying arrow a throwing star / a dolphin. Its type entry (HUD frame /
+// Wii's projectile entries of its class take the crossbow's (a throwing star / a water trail). Its type entry (HUD frame /
 // name / icon sprites, shell casing, sounds) is the crossbow's with the Wii's name and icon (hud.txt). Event weapons
 // (the sniper sections' CAC80, class 7+) stay.
 struct WiiWeapon {
@@ -283,15 +283,53 @@ const WiiWeapon& wii_weapon() {
         if (dir.empty()) return r;
         FILE* f = std::fopen((dir / "weapon.txt").string().c_str(), "r");
         if (!f) return r;
-        uint32_t id = 0, words[25];
+        uint32_t id = 0, words[25], look[16], motion[11];
         bool ok = std::fscanf(f, "%x", &id) == 1 && id > 36 && id < 64;
         for (uint32_t& x : words) ok = ok && std::fscanf(f, "%x", &x) == 1;
+        char tag[8] = {};
+        bool shot = ok && std::fscanf(f, "%7s", tag) == 1 && !std::strcmp(tag, "shot");
+        for (uint32_t& x : look) shot = shot && std::fscanf(f, "%x", &x) == 1;
+        for (uint32_t& x : motion) shot = shot && std::fscanf(f, "%x", &x) == 1;
         std::fclose(f);
         if (!ok) return r;
+        // Its shot: the Wii's projectile entries for its class into the arcade's crossbow class (6, which the weapon is
+        // given): look 0x20C730 + class*0x40 (+0x38 flying object), motion 0x20C280 + class*0x3C (words 11-14 = code:
+        // the arcade's kept). The Wii's water trail kind 3 is its own (the arcade's trails: 0-2) -> 1, the tracer.
+        if (shot) {
+            if (look[3] > 2) look[3] = 1;
+            for (uint32_t k = 0; k < 16; ++k) wr<uint32_t>(0x20C730u + 6 * 0x40 + 4 * k, look[k]);
+            for (uint32_t k = 0; k < 11; ++k) wr<uint32_t>(0x20C280u + 6 * 0x3C + 4 * k, motion[k]);
+            std::fprintf(stderr, "[wii] the mode's shot: object %x, trail %u colour %08x\n", look[14], look[3], look[10]);
+        }
+        // The gun in the player's hands (reload view): the held-gun list 0x2CE020 (0x40 each: +0 object, +4 weapon id,
+        // +0x38 its parts {kind, object, x, y, z} up to object -1), looked up by weapon id (fn_000c77c0); an id not
+        // there (the Wii's) takes entry 0, the XM-2119 (MG_PERI). The Wii draws that gun as the mode's (Paradise:
+        // the dolphin water gun, common object 0x17; Ninja: the throwing star, 0x16) without its magazine (MAG_PERI).
+        constexpr uint32_t kHeld = 0x2CE020u;
+        if (rd<uint32_t>(kHeld) == 0x10061u) {
+            wr<uint32_t>(kHeld, dir.filename() == "paradise" ? 0x10017u : 0x10016u);
+            const uint32_t parts = rd<uint32_t>(kHeld + 0x38);
+            if (const uint32_t mine = parts ? kernel::mm::pool_alloc(16 * 0x14) : 0) {
+                uint32_t n = 0;
+                for (uint32_t k = 0; k < 15; ++k) {
+                    const uint32_t at = parts + k * 0x14;
+                    if (rd<uint32_t>(at + 4) == 0xFFFFFFFFu) break;
+                    if (rd<uint32_t>(at + 4) == 0x10096u) continue;
+                    for (uint32_t b = 0; b < 0x14; b += 4) wr<uint32_t>(mine + n * 0x14 + b, rd<uint32_t>(at + b));
+                    ++n;
+                }
+                wr<uint32_t>(mine + n * 0x14, 0xFFFFFFFFu);
+                wr<uint32_t>(mine + n * 0x14 + 4, 0xFFFFFFFFu);
+                wr<uint32_t>(kHeld + 0x38, mine);
+            }
+        }
         constexpr uint32_t kCrossbowType = 0x244E78u + 25u * 0x24u;
         const uint32_t mem = kernel::mm::pool_alloc(0x64 + 0x24);
         if (!mem) return r;
         for (uint32_t k = 0; k < 25; ++k) wr<uint32_t>(mem + 4 * k, words[k]);
+        // Single fire only (user): +0x5C = the firing modes the shot selector / HUD offer (bit n: n rounds a pull; the
+        // Wii's water gun 0x0A, shuriken 0x12) -> bit 1.
+        wr<uint32_t>(mem + 0x5C, 2);
         for (uint32_t k = 0; k < 0x24; k += 4) wr<uint32_t>(mem + 0x64 + k, rd<uint32_t>(kCrossbowType + k));
         // HUD name / icon: the Wii's sprites added to the arcade's set (ninja.cpp convert_hud -> hud.txt), else the
         // crossbow's
@@ -323,8 +361,13 @@ void wii_loadout() {
     const WiiWeapon& ww = wii_weapon();
     if (!ww.id) return;
     for (int p = 0; p < kMaxPlayers; ++p) {
-        if (player_state(p) != 2) continue;
+        if (player_state(p) == 0) continue;
         const uint32_t w = player_weapon(p);
+        // Single fire only (its parameters' rounds a pull, +0x54 = 1, as the Wii's): the shot selector would switch the
+        // slot (the XM-2119's) to its burst / earned full auto.
+        if (w && rd<uint32_t>(w) == ww.param && rd<int32_t>(w + 0x20) != rd<int32_t>(ww.param + 0x54))
+            wr<int32_t>(w + 0x20, rd<int32_t>(ww.param + 0x54));
+        if (player_state(p) != 2) continue;
         if (!w || rd<uint32_t>(w) == ww.param || rd<int32_t>(rd<uint32_t>(w) + 0x60) >= 7) continue;
         // The slot: +0 parameters, +4 type entry, +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.
         wr<uint32_t>(w, ww.param);
