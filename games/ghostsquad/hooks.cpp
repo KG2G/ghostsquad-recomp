@@ -17,6 +17,7 @@
 #include "gsq/memory.h"
 #include "gsq/recomp.h"
 #include "game_state.h"
+#include "ninja.h"
 #include "kernel/ps.h"
 #include "scheduler.h"
 #include "platform.h"
@@ -264,6 +265,23 @@ void remember_outputs() {
     }
 }
 
+// The Wii modes' weapon (setting wii_mode): Ninja mode's throwing stars and Paradise mode's water gun are the
+// crossbow (ABG1, weapon 25: its shots fly; the converted common objects turn its arrow into a star / a dolphin).
+// The gun in hand becomes it during play; the event weapons (the sniper sections' CAC80, class 7+) stay.
+void wii_loadout() {
+    static const bool on = !ninja::overlay_dir().empty();
+    if (!on) return;
+    constexpr uint32_t kCrossbow = 0x244000u + 25u * 0x64u;
+    for (int p = 0; p < kMaxPlayers; ++p) {
+        if (player_state(p) != 2) continue;
+        const uint32_t w = player_weapon(p);
+        if (!w || rd<uint32_t>(w) == kCrossbow || rd<int32_t>(rd<uint32_t>(w) + 0x60) >= 7) continue;
+        wr<uint32_t>(w, kCrossbow);
+        wr<int32_t>(w + 0x0C, rd<int32_t>(kCrossbow + 4));
+        std::fprintf(stderr, "[wii] player %d's weapon -> the mode's (crossbow)\n", p + 1);
+    }
+}
+
 // Infinite ammo (setting cheat_ammo): the magazine of the weapon in hand stays full. (Infinite life: the hook on
 // fn_0009c9a0.)
 void restore_fired();
@@ -446,6 +464,7 @@ void per_vblank() {
         }
     }
     game_outputs();
+    wii_loadout();
     cheats();
     remember_outputs();
     // Open files: a line each time a new hundred is passed (a leak shows as a climbing count; at the system's limit,

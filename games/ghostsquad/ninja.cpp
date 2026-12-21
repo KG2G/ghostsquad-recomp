@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 27;
+constexpr int kVersion = 28;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1574,6 +1574,21 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         } catch (const std::exception& e) {
             if (trace) std::fprintf(stderr, "[ninja] %s %s: %s\n", job.arcade, p.name.c_str(), e.what());
         }
+    // The Wii mode's throwing weapon / water gun shots (its bullet-time bullet's objects: Ninja matrix_dangan ->
+    // ninja_star, Paradise matrix_dangan_glow -> dolphin) take the crossbow arrow's place: the mode gives every player
+    // the crossbow (hooks.cpp wii_loadout).
+    if (!std::strcmp(job.arcade, "common")) {
+        uint32_t arrow = UINT32_MAX, shot = UINT32_MAX;
+        const std::string want = g_mode == "paradise" ? "matrix_dangan_glow" : "matrix_dangan";
+        for (uint32_t o = 0; o < arc.n; ++o) {
+            if (arc.name(o) == "crossbow_arrow") arrow = o;
+            if (arc.name(o) == want) shot = o;
+        }
+        if (arrow != UINT32_MAX && shot != UINT32_MAX && fresh.count(shot)) {
+            fresh[arrow] = fresh[shot];
+            if (trace) std::fprintf(stderr, "[ninja] common: crossbow_arrow <- %s\n", want.c_str());
+        }
+    }
     const Bytes outm = arc.rebuild(fresh);
     std::set<uint32_t> drop = material_textures(arc.data);
     for (uint32_t t : material_textures(outm)) drop.erase(t);
