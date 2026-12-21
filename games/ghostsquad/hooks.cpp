@@ -271,15 +271,34 @@ void remember_outputs() {
 void wii_loadout() {
     static const bool on = !ninja::overlay_dir().empty();
     if (!on) return;
-    constexpr uint32_t kCrossbow = 0x244000u + 25u * 0x64u;
+    constexpr uint32_t kCrossbow = 0x244000u + 25u * 0x64u, kCrossbowType = 0x2451fcu;
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) != 2) continue;
         const uint32_t w = player_weapon(p);
         if (!w || rd<uint32_t>(w) == kCrossbow || rd<int32_t>(rd<uint32_t>(w) + 0x60) >= 7) continue;
         wr<uint32_t>(w, kCrossbow);
+        // +4: the weapon-type entry (list 0x244e78, 0x24 each: name, HUD frame/text/icon sprites, colour, shell
+        // casing, ?, shot and reload sounds) -> the crossbow's, so the HUD shows the crossbow and no brass flies.
+        wr<uint32_t>(w + 4, kCrossbowType);
         wr<int32_t>(w + 0x0C, rd<int32_t>(kCrossbow + 4));
+        wr<int32_t>(w + 0x20, rd<int32_t>(kCrossbow + 0x54));  // firing mode: the crossbow's own (single shots)
         std::fprintf(stderr, "[wii] player %d's weapon -> the mode's (crossbow)\n", p + 1);
     }
+}
+
+// Ninja mode's costume: every player wears the ninja one. The record's costume byte (player record +3, what a card
+// saves) stays; only the two lookups that pick the player's models from it (fn_0009ab50: table 0x22C038,
+// fn_0009ab90: 0x22C0B8, both [p + costume * 2], called with costume -1 = the record's) answer for costume 12, the
+// ninja (costume table 0x20d558, entry 10).
+bool ninja_costume(Cpu& c, uint32_t table) {
+    static const bool on = ninja::overlay_dir().filename() == "ninja";
+    if (!on || rd<int32_t>(c.esp + 8) >= 0) return false;
+    const uint32_t p = rd<uint32_t>(c.esp + 4);
+    if (p >= uint32_t(kMaxPlayers)) return false;
+    constexpr uint32_t kNinja = 12;
+    c.eax = rd<uint32_t>(table + (p + kNinja * 2) * 4);
+    c.esp += 4;  // (returned)
+    return true;
 }
 
 // Infinite ammo (setting cheat_ammo): the magazine of the weapon in hand stays full. (Infinite life: the hook on
@@ -1039,6 +1058,8 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x00082210: return wide_aim(c);
         case 0x0007f110: return mission_max_level(c);
         case 0x0002c000: return card_record_copy(c);
+        case 0x0009ab50: return ninja_costume(c, 0x22C038);
+        case 0x0009ab90: return ninja_costume(c, 0x22C0B8);
         case 0x00082690: aim_calibrated(c); return false;
         case 0x000283d0: case 0x000284c0: g_cal_screen_vb = g_vblanks.load(std::memory_order_relaxed) + 1; return false;
         case 0x0004e5d0: {

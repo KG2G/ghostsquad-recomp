@@ -15,3 +15,5 @@
 0x0001b850  # a shot takes its rounds from the weapon slot (infinite ammo, every weapon / mode)
 0x002034c4  # the XDK USB driver's TD completion: a broken transfer chain mended (usb_td_walk_guard)
 0x0009de60
+0x0009ab50  # a player's model from their costume (Ninja mode: the ninja costume, ninja_costume)
+0x0009ab90  # the same for a second model table (Ninja mode)
