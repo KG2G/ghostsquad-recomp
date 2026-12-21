@@ -275,7 +275,10 @@ bool to_host(const std::string& path, fs::path& out) {
         if (l.rfind("\\media\\", 0) == 0 && l.find('\\', 7) == std::string::npos) {
             std::error_code ec;
             const fs::path alt = fs::path(overlay) / l.substr(7);
-            if (fs::is_regular_file(alt, ec)) out = alt;
+            if (fs::is_regular_file(alt, ec)) {
+                out = alt;
+                ninja::patch_program();  // (the converted models' bone lists; the program is loaded by now)
+            }
         }
     }
     return true;
