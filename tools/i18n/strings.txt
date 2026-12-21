@@ -669,12 +669,12 @@ es: Relativo a la altura de la ventana (la de la pantalla a pantalla completa); 
 it: Relativa all'altezza della finestra (dello schermo a schermo intero); 100% = una larghezza pari al 5%.
 ja: ウィンドウの高さ (フルスクリーン時は画面の高さ) に対する大きさ。100%で幅がその5%になります。
 
-= Show the gun
-de: Waffe anzeigen
-fr: Afficher l'arme
-es: Mostrar el arma
-it: Mostra l'arma
-ja: 銃を表示
+= Gun display
+de: Waffenanzeige
+fr: Affichage de l'arme
+es: Visualización del arma
+it: Visualizzazione dell'arma
+ja: 銃の表示
 
 = Each player's gun held in view in their own corner of the picture: it follows the aim, kicks back on each shot and stays up through reloads.
 de: Die Waffe jedes Spielers ist in seiner eigenen Bildecke zu sehen: Sie folgt dem Zielen, schlägt bei jedem Schuss zurück und bleibt beim Nachladen oben.
