@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 31;
+constexpr int kVersion = 33;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1574,21 +1574,8 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         } catch (const std::exception& e) {
             if (trace) std::fprintf(stderr, "[ninja] %s %s: %s\n", job.arcade, p.name.c_str(), e.what());
         }
-    // The Wii mode's throwing weapon / water gun shots (its bullet-time bullet's objects: Ninja matrix_dangan ->
-    // ninja_star, Paradise matrix_dangan_glow -> dolphin) take the crossbow arrow's place: the mode gives every player
-    // the crossbow (hooks.cpp wii_loadout).
-    if (!std::strcmp(job.arcade, "common")) {
-        uint32_t arrow = UINT32_MAX, shot = UINT32_MAX;
-        const std::string want = g_mode == "paradise" ? "matrix_dangan_glow" : "matrix_dangan";
-        for (uint32_t o = 0; o < arc.n; ++o) {
-            if (arc.name(o) == "crossbow_arrow") arrow = o;
-            if (arc.name(o) == want) shot = o;
-        }
-        if (arrow != UINT32_MAX && shot != UINT32_MAX && fresh.count(shot)) {
-            fresh[arrow] = fresh[shot];
-            if (trace) std::fprintf(stderr, "[ninja] common: crossbow_arrow <- %s\n", want.c_str());
-        }
-    }
+    // (The Wii modes' shots: hooks.cpp wii_weapon gives the crossbow's class the Wii's projectile entries -- Ninja's
+    // shuriken flies matrix_dangan, converted into its ninja_star here; Paradise's water gun no object.)
     const Bytes outm = arc.rebuild(fresh);
     std::set<uint32_t> drop = material_textures(arc.data);
     for (uint32_t t : material_textures(outm)) drop.erase(t);
@@ -2134,6 +2121,17 @@ void convert_weapon(const fs::path& wii, const fs::path& dir) {
         if (k == 0x60 / 4) w = 6;
         f << ' ' << w;
     }
+    f << '\n';
+    // Its shot, by the weapon's class (+0x60): the projectile look (0x40 each: +0x0C trail kind, +0x10 / +0x28 / +0x2C /
+    // +0x30 trail, +0x38 flying object, -1 none) and motion (0x3C each; words 11-14 are code addresses: the shuriken's spin is Wii code) tables, the
+    // arcade's 0x20C730 / 0x20C280 with the Wii's classes 7-10 put in (crossbow class 6 alike: its arrow object checks the
+    // place). Paradise's water guns: no object, a light blue trail; Ninja's shuriken: the matrix_dangan (its star).
+    const uint32_t cls = v.be32(prm + 0x60);
+    if (v.be32(off(0x803ae528u + 6 * 0x40 + 0x38)) != 0x100a4 || cls < 7 || cls > 10)
+        throw Bad("main.dol: no projectile table at its place");
+    f << "shot";
+    for (uint32_t k = 0; k < 16; ++k) f << ' ' << v.be32(off(0x803ae528u + cls * 0x40 + 4 * k));
+    for (uint32_t k = 0; k < 11; ++k) f << ' ' << v.be32(off(0x803adf88u + cls * 0x3c + 4 * k));
     f << '\n';
     if (!f) throw Bad("can't write weapon.txt");
 }
