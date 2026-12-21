@@ -173,6 +173,7 @@ void game_outputs() {
         if (hit) s.damaged = kDamageVblanks;
         else if (s.damaged > 0) --s.damaged;
         if (shot) io::input::rumble(p, 0.25f, 0.55f, 80);
+        if (shot) g_gun_kick_vb[p].store(g_vblanks.load(std::memory_order_relaxed), std::memory_order_relaxed);  // (the shown gun's kick)
         if (hit) io::input::rumble(p, 0.9f, 0.6f, 250);
         o::set(id(o::P1_CtmRecoil), s.recoil > 0);
         o::set(id(o::P1_Damaged), s.damaged > 0);
@@ -329,14 +330,6 @@ void shot_fired(Cpu& c) {
                      rd<int32_t>(c.eax + 8), sl, ram_addr(sl) ? rd<int32_t>(sl + 0x0C) : -1, ram_addr(sl) ? rd<uint32_t>(sl) : 0, d3,
                      player_weapon(0), player_weapon(1), player_state(0), player_state(1));
     }
-    if (ram_addr(c.eax))  // (the first-person gun's kick: the player whose weapon it is)
-        for (int p = 0; p < 2; ++p)
-            if (const uint32_t sl = rd<uint32_t>(c.eax + 0x20); ram_addr(task_data(3)) && sl >= task_data(3) + uint32_t(p) * kWeaponsStride + 0x18 &&
-                                                                 sl < task_data(3) + uint32_t(p + 1) * kWeaponsStride) {
-                g_gun_kick_vb[p].store(g_vblanks.load(std::memory_order_relaxed), std::memory_order_relaxed);
-                static const bool trace_kick = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
-                if (trace_kick) std::fprintf(stderr, "[gun] P%d shot (kick) at vblank %lu\n", p + 1, g_vblanks.load(std::memory_order_relaxed));
-            }
     if (!ammo || !ram_addr(c.eax)) return;
     const uint32_t slot = rd<uint32_t>(c.eax + 0x20), d = task_data(3);
     if (!ram_addr(slot) || !ram_addr(d)) return;
@@ -744,7 +737,7 @@ void gun_follow(int p, uint32_t model) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
         // (Small moves: the gun stays on its player's side. Turns: -y is toward the right, +x lifts the muzzle.)
-        K v{0.08f, 0.06f, -0.25f, 0.15f, 0.08f, 0.12f};
+        K v{0.08f, 0.06f, -0.25f, 0.15f, 0.30f, 0.30f};  // (kick: user saw none at 0.08 / 0.12)
         if (const char* e = std::getenv("GSQUAD_TEST_GUN_AIM"))
             std::sscanf(e, "%f,%f,%f,%f,%f,%f", &v.px, &v.py, &v.yaw, &v.pitch, &v.kz, &v.kp);
         return v;
@@ -761,12 +754,24 @@ void gun_follow(int p, uint32_t model) {
     const unsigned long shot = g_gun_kick_vb[p].load(std::memory_order_relaxed);
     if (shot != r.seen) {
         r.seen = shot;
-        r.target = std::min(r.target + 1.0f, 1.4f);
+        r.target = std::min(r.target + 1.0f, 1.2f);
+        static const bool trace_k = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
+        if (trace_k) std::fprintf(stderr, "[gun] P%d shot at vblank %lu: kick\n", p + 1, shot);
     }
-    r.kick += (r.target - r.kick) * 0.55f;
+    r.kick += (r.target - r.kick) * 0.7f;
     r.target *= 0.72f;
     if (r.target < 0.002f && r.kick < 0.002f) r.target = r.kick = 0;
     const float kick = r.kick;
+
+    // GSQUAD_TEST_GUN_RECOIL_SHOT=1 (test): a picture at a shot's strongest kick, and one at rest just before.
+    static const bool recoil_shot = std::getenv("GSQUAD_TEST_GUN_RECOIL_SHOT") != nullptr;
+    static int recoil_shots = 0;
+    if (recoil_shot && p == 0 && recoil_shots < 6) {
+        static float last = 0;
+        if (kick < 0.01f && last < 0.01f && recoil_shots % 2 == 0 && (g_vblanks.load() % 30) == 0) io::request_shot("recoil_rest"), ++recoil_shots;
+        else if (kick > 0.5f && last <= 0.5f && recoil_shots % 2 == 1) io::request_shot("recoil_kick" + std::to_string(recoil_shots)), ++recoil_shots;
+        last = kick;
+    }
     // GSQUAD_TEST_GUN_BASE_FILE=file (test): lines of 6 numbers (position x y z, rotation x y z) added to the pose,
     // one line per second from vblank GSQUAD_TEST_GUN_BASE_FROM.
     static const std::vector<std::array<float, 7>> base = [] {
@@ -783,7 +788,7 @@ void gun_follow(int p, uint32_t model) {
             }
         // (Later, user: "it would line up with the reload animation" -- the reload's own place and angle, where the
         // arm is whole: turned toward the middle its open sleeve showed. A little to the right.)
-        if (v.empty()) v.push_back({0.05f, 0, 0, 0, 0, 0, -0.3f});  // (player 2: 0.3 further in, see the 7th number)
+        if (v.empty()) v.push_back({0.05f, -0.03f, 0.15f, 0, 0, 0, -0.3f});  // (player 2: 0.3 further in, see the 7th number)
         return v;
     }();
     static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_BASE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_BASE_FROM"), nullptr, 10) : 0;
