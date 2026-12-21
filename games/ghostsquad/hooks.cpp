@@ -733,7 +733,7 @@ void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args) {
 // itself sees 0 (not reloading) as before. A reload takes over as usual; the gun comes back up after it.
 // The held gun turned toward the aim and kicked by shots: the position (+0x2A4, copy +0x2F8; camera space, y up)
 // and rotation (+0x2C8, copy +0x304; radians) the update just set. GSQUAD_TEST_GUN_AIM=px,py,yaw,pitch,kick_z,kick_pitch.
-void gun_follow(int p, uint32_t model) {
+void gun_follow(int p, uint32_t model, bool reloading) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
         // (Small moves: the gun stays on its player's side. Turns: -y is toward the right, +x lifts the muzzle.)
@@ -773,6 +773,16 @@ void gun_follow(int p, uint32_t model) {
         if (std::fabs(r.x) < 0.002f && std::fabs(r.v) < 0.002f) r.x = r.v = 0;
     }
     const float kick = r.x;
+    // During a reload the gun eases back toward the player a little (down a touch, tipped in), and out again after it.
+    static float back[kMaxPlayers];
+    back[p] += ((reloading ? 1.0f : 0.0f) - back[p]) * 0.12f;
+    static const bool reload_shot = std::getenv("GSQUAD_TEST_GUN_RELOAD_SHOT") != nullptr;  // (test: pictures)
+    if (reload_shot && p == 0) {
+        static float lastb = 0;
+        static int n = 0;
+        if (back[p] > 0.9f && lastb <= 0.9f && n < 3) io::request_shot("reload_back" + std::to_string(n++));
+        lastb = back[p];
+    }
 
     // GSQUAD_TEST_GUN_RECOIL_SHOT=1 (test): a picture at a shot's strongest kick, and one at rest just before.
     static const bool recoil_shot = std::getenv("GSQUAD_TEST_GUN_RECOIL_SHOT") != nullptr;
@@ -847,9 +857,9 @@ void gun_follow(int p, uint32_t model) {
             }
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
-    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.003f, B[2] - kick * k.kz},
+    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.003f - back[p] * 0.02f, B[2] - kick * k.kz + back[p] * 0.05f},
                 d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw + r.yaw * k.kp * 0.5f,
-                            side * B[5] + r.roll * k.kp * 0.5f};
+                            side * (B[5] + back[p] * 0.08f) + r.roll * k.kp * 0.5f};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
     for (uint32_t base : {0x2C8u, 0x304u})
@@ -920,7 +930,7 @@ bool gun_update(Cpu& c) {
             }
             if (st == 2 || st == 3) gun_set_y(model, g.held_y);
         }
-        if (st >= 1 && st <= 4) gun_follow(p, model);
+        if (st >= 1 && st <= 4) gun_follow(p, model, true);
         c.esp += 4;  // (returned)
         return true;
     }
@@ -946,7 +956,7 @@ bool gun_update(Cpu& c) {
     if (trace_pos && after && g_vblanks.load(std::memory_order_relaxed) % 240 < 2)
         std::fprintf(stderr, "[gun] P%d obj+8 %u game pos %.3f %.3f %.3f rot %.3f %.3f %.3f\n", p + 1, rd<uint32_t>(obj + 8), rd<float>(model + 0x2A4),
                      rd<float>(model + 0x2A8), rd<float>(model + 0x2AC), rd<float>(model + 0x2C8), rd<float>(model + 0x2CC), rd<float>(model + 0x2D0));
-    if (after) gun_follow(p, model);
+    if (after) gun_follow(p, model, false);
     if (trace_pos && after && g_vblanks.load(std::memory_order_relaxed) % 240 < 2)
         std::fprintf(stderr, "[gun] P%d final pos %.3f %.3f %.3f rot %.3f %.3f %.3f\n", p + 1, rd<float>(model + 0x2A4), rd<float>(model + 0x2A8),
                      rd<float>(model + 0x2AC), rd<float>(model + 0x2C8), rd<float>(model + 0x2CC), rd<float>(model + 0x2D0));
