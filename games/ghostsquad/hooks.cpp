@@ -189,11 +189,12 @@ void game_outputs() {
         if (st == 0 || st == 128) io::cards::end_of_game(p);  // (not playing)
         // Turbo fire (cheat_turbo) for the weapons that fire a set number of shots per pull (parameters +0x54: 1
         // handguns / shotguns, 3 bursts; 4 = automatic, fires while held).
-        // Only in the weapon's own firing mode (slot +0x20 == its parameters' +0x54): in a mode earned with the shot
-        // selector, every turbo pull played the out-of-ammo sound (user) -- there the trigger works as usual.
+        // Not in full auto picked with the shot selector (slot +0x20 = 4, the XM-2119's earned mode: a round every 7
+        // vblanks while held, its own count at the block's +0x304..): there quick pulls played the out-of-ammo sound
+        // (user) and the trigger works as usual. (+0x20 is not reliable for guns without a selector.)
         const int per_pull = w ? rd<int32_t>(rd<uint32_t>(w) + 0x54) : 0;
         const int mode = w ? rd<int32_t>(w + 0x20) : 0;
-        io::set_single_shot_weapon(p, per_pull >= 1 && per_pull <= 3 && mode == per_pull);
+        io::set_single_shot_weapon(p, per_pull >= 1 && per_pull <= 3 && mode != 4);
         // DualSense adaptive triggers (io/input.cpp's effect per weapon type), per weapon (id = (parameters - 0x244000) /
         // 0x64; the game's classes at +0x60: 0 machine pistols, 1 assault rifles, 2 machine guns, 3 handguns, 4 sniper
         // rifles, 5 shotguns, 6 grenade launcher). The XM-2119 and others with a shot selector: semi-automatic (firing
