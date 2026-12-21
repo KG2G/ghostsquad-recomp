@@ -942,12 +942,12 @@ es: Modo Ninja (Wii)
 it: Modalità Ninja (Wii)
 ja: 忍者モード (Wii)
 
-= The enemies of the Wii version's Ninja mode, converted from your own Wii files (import them on the Game files page first; without them the enemies stay as in the arcade). For now: the guerrillas.
-de: Die Gegner aus dem Ninja-Modus der Wii-Version, umgewandelt aus deinen eigenen Wii-Dateien (zuerst auf der Seite Spieldateien importieren; ohne sie bleiben die Gegner wie in der Arcade-Version). Bisher: die Guerillas.
-fr: Les ennemis du mode Ninja de la version Wii, convertis depuis vos propres fichiers Wii (importez-les d'abord sur la page Fichiers du jeu ; sans eux, les ennemis restent ceux de l'arcade). Pour l'instant : les guérilleros.
-es: Los enemigos del modo Ninja de la versión de Wii, convertidos de tus propios archivos de Wii (impórtalos antes en la página Archivos del juego; sin ellos los enemigos quedan como en el arcade). Por ahora: los guerrilleros.
-it: I nemici della modalità Ninja della versione Wii, convertiti dai tuoi file Wii (importali prima nella pagina File di gioco; senza di essi i nemici restano come nell'arcade). Per ora: i guerriglieri.
-ja: Wii版の忍者モードの敵。自分のWiiのファイルから変換します (先に「ゲームファイル」ページでインポートしてください。ない場合、敵はアーケード版のままです)。現在はゲリラのみ。
+= The enemies of the Wii version's Ninja mode, converted from your own Wii files (import them on the Game files page first; without them the enemies stay as in the arcade). Bosses and hostages stay as in the arcade.
+de: Die Gegner aus dem Ninja-Modus der Wii-Version, umgewandelt aus deinen eigenen Wii-Dateien (zuerst auf der Seite Spieldateien importieren; ohne sie bleiben die Gegner wie in der Arcade-Version). Bosse und Geiseln bleiben wie in der Arcade-Version.
+fr: Les ennemis du mode Ninja de la version Wii, convertis depuis vos propres fichiers Wii (importez-les d'abord sur la page Fichiers du jeu ; sans eux, les ennemis restent ceux de l'arcade). Les boss et les otages restent ceux de l'arcade.
+es: Los enemigos del modo Ninja de la versión de Wii, convertidos de tus propios archivos de Wii (impórtalos antes en la página Archivos del juego; sin ellos los enemigos quedan como en el arcade). Los jefes y los rehenes quedan como en el arcade.
+it: I nemici della modalità Ninja della versione Wii, convertiti dai tuoi file Wii (importali prima nella pagina File di gioco; senza di essi i nemici restano come nell'arcade). I boss e gli ostaggi restano come nell'arcade.
+ja: Wii版の忍者モードの敵。自分のWiiのファイルから変換します (先に「ゲームファイル」ページでインポートしてください。ない場合、敵はアーケード版のままです)。ボスと人質はアーケード版のままです。
 
 = IC cards
 de: IC-Karten
