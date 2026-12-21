@@ -277,7 +277,7 @@ void cheats() {
     }();
     if (test_weapon && player_state(0) == 2) {
         const uint32_t w = player_weapon(0), prm = 0x244000u + uint32_t(test_weapon) * 0x64u;
-        if (w && rd<uint32_t>(w) != prm && rd<int32_t>(rd<uint32_t>(w) + 0x60) != 4) {  // (sniper scenes keep their rifle)
+        if (w && rd<uint32_t>(w) != prm && rd<int32_t>(rd<uint32_t>(w) + 0x60) < 7) {  // (event weapons kept: the sniper sections' CAC80)
             wr<uint32_t>(w, prm);
             wr<int32_t>(w + 0x0C, rd<int32_t>(prm + 4));
             std::fprintf(stderr, "[test] player 1's weapon -> id %d\n", test_weapon);
@@ -934,9 +934,11 @@ bool gun_update(Cpu& c) {
         c.esp += 4;  // (returned)
         return true;
     }
-    // Not in sniper scenes (user): the rifle there (parameters +0x60 = 4) is seen through its scope.
+    // Not in the sniper sections (user; mission 3's jungle after the first enemies): the game hands the player its
+    // own scoped rifle there, the CAC80 (weapon 27, class +0x60 = 8; ids 26-31 are such event weapons) -- not the
+    // sniper rifles players pick (class 4), which keep the gun shown.
     const uint32_t wp = player_weapon(p), wprm = wp ? rd<uint32_t>(wp) : 0;
-    const bool sniper = ram_addr(wprm) && rd<int32_t>(wprm + 0x60) == 4;
+    const bool sniper = ram_addr(wprm) && rd<int32_t>(wprm + 0x60) == 8;
     if (!gameplay_active() || player_state(p) != 2 || sniper) {
         if (g.step) guest_call(c, 0x000c2b70, {model, 1});  // hidden
         g.step = 0;

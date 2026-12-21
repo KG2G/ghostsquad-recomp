@@ -25,6 +25,7 @@ bool value(const std::string& key, long& out) {
     const int p = !key.empty() && key.back() == '2' ? 1 : 0;
     const uint32_t rec = kPlayers + uint32_t(p) * kPlayerStride;
     if (key == "stage") out = rd<int32_t>(kStage);
+    else if (key == "game") out = rd<int32_t>(0x458460);  // (the flow state: 7 mission select, 14 playing)
     else if (key == "p1" || key == "p2") out = rd<uint8_t>(rec + 0x08);
     else if (key == "life1" || key == "life2") out = player_object(p) ? rd<int32_t>(player_object(p) + 0xB8) : 0;
     else if (key == "score1" || key == "score2") out = rd<int32_t>(rec + 0x30);
