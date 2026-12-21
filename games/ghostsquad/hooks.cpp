@@ -781,10 +781,9 @@ void gun_follow(int p, uint32_t model) {
                 }
                 std::fclose(fp);
             }
-        // Player 1's: out to the left corner and nearer, the arm's open end below the picture (user: "closer to the
-        // player side and the arms closer to the screen"); mirrored for player 2, whose model already reaches further
-        // out (the gun sits right of its origin), so 0.3 less.
-        if (v.empty()) v.push_back({-0.45f, 0, -0.35f, -0.15f, -0.25f, 0, -0.3f});
+        // (Later, user: "it would line up with the reload animation" -- the reload's own place and angle, where the
+        // arm is whole: turned toward the middle its open sleeve showed. A little to the right.)
+        if (v.empty()) v.push_back({0.05f, 0, 0, 0, 0, 0, -0.3f});  // (player 2: 0.3 further in, see the 7th number)
         return v;
     }();
     static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_BASE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_BASE_FROM"), nullptr, 10) : 0;
@@ -808,9 +807,10 @@ void gun_follow(int p, uint32_t model) {
             io::request_shot(name);
         }
     }
-    if (std::getenv("GSQUAD_TEST_GUN_BASE_FILE") && now >= from && (now - from) % 60 == 40 && (now - from) / 60 < base.size() && !std::getenv("GSQUAD_TEST_GUN_TIME_STEP")) {
+    static const int shot_every = std::getenv("GSQUAD_TEST_GUN_SHOT_EVERY") ? std::atoi(std::getenv("GSQUAD_TEST_GUN_SHOT_EVERY")) : 60;
+    if (std::getenv("GSQUAD_TEST_GUN_BASE_FILE") && now >= from && (now - from) % unsigned(shot_every) == unsigned(shot_every) * 2 / 3 && (now - from) / 60 < base.size() && !std::getenv("GSQUAD_TEST_GUN_TIME_STEP")) {
         char name[32];
-        std::snprintf(name, sizeof name, "gunpose_%02lu", (now - from) / 60);
+        std::snprintf(name, sizeof name, "gunpose_%02lu", (now - from) / unsigned(shot_every));
         io::request_shot(name);
     }
     // Player 2's gun: player 1's place and turn mirrored onto the right half. (The game's own puts it near the middle:
@@ -838,7 +838,23 @@ void gun_follow(int p, uint32_t model) {
     for (uint32_t base : {0x2C8u, 0x304u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_rot[i]);
 }
-struct GunView { int step = 0; uint32_t weapon = 0, model = 0; };
+struct GunView { int step = 0; uint32_t weapon = 0, model = 0; float held_y = 0; bool held = false; };
+// The gun model's motion put back to its first frame and stopped (clock +0x14/+0x18 of both tracks, its "ended" bit
+// 0x80 of +4 cleared -- fn_000c1cc0 reads it), as the held gun has it.
+void gun_motion_rewind(Cpu& c, uint32_t model) {
+    const int32_t an = rd<int32_t>(model + 0xA88);
+    const uint32_t set = an >= 0 ? rd<uint32_t>(0x46764C) + uint32_t(an) * 0xCE0 : 0;
+    for (uint32_t k : {8u, 12u}) {
+        const int32_t tr = ram_addr(set) ? rd<int32_t>(set + k) : -1;
+        const uint32_t t = tr >= 0 ? rd<uint32_t>(0x46763C) + uint32_t(tr) * 0xFC : 0;
+        if (!ram_addr(t)) continue;
+        wr<float>(t + 0x14, 0);
+        wr<float>(t + 0x18, 0);
+        wr<uint32_t>(t + 4, rd<uint32_t>(t + 4) & ~0x80u);
+    }
+    guest_call(c, 0x000c13e0, {model, 0});
+}
+void gun_set_y(uint32_t model, float y) { wr<float>(model + 0x2A8, y), wr<float>(model + 0x2FC, y); }
 GunView g_gun[kMaxPlayers];
 bool g_gun_in_call = false;
 bool gun_update(Cpu& c) {
@@ -869,19 +885,38 @@ bool gun_update(Cpu& c) {
             std::fprintf(stderr, " | step %u\n", rd<uint32_t>(obj + 0x1B0));
         }
     }
-    if (rd<uint32_t>(obj + 0x1B0) != 0) {  // the game's own reload
+    if (rd<uint32_t>(obj + 0x1B0) != 0) {  // the game's own reload: run as it is, then put where the held gun is
         g.step = 0;
-        return false;
+        g_gun_in_call = true;
+        guest_call(c, 0x0009de60, {rec});
+        g_gun_in_call = false;
+        uint32_t st = rd<uint32_t>(obj + 0x1B0);
+        // From a held gun no slide up (it is up already) and none down at the end: the motion's end goes straight
+        // back to holding it (user: the gun should line up with the reload animation).
+        if (g.held && gameplay_active() && player_state(p) == 2) {
+            if (st == 2) wr<uint32_t>(obj + 0xF8, 0);  // (slid up by the next update)
+            if (st == 4 || st == 5) {
+                wr<uint32_t>(obj + 0x1B0, 0);
+                gun_motion_rewind(c, model);
+                g = {3, player_weapon(p), model, g.held_y, true};
+                st = 3;
+            }
+            if (st == 2 || st == 3) gun_set_y(model, g.held_y);
+        }
+        if (st >= 1 && st <= 4) gun_follow(p, model);
+        c.esp += 4;  // (returned)
+        return true;
     }
     if (!gameplay_active() || player_state(p) != 2) {
         if (g.step) guest_call(c, 0x000c2b70, {model, 1});  // hidden
         g.step = 0;
+        g.held = false;
         return false;
     }
     const uint32_t w = player_weapon(p);
     // Another gun, or hidden meanwhile (the mission's start hides it): brought up again.
-    if (g.step && (w != g.weapon || model != g.model || (rd<uint32_t>(model) & 0x4000))) g.step = 0;
-    if (!g.step) g = {1, w, model};
+    if (g.step && (w != g.weapon || model != g.model || (rd<uint32_t>(model) & 0x4000))) g.step = 0, g.held = false;
+    if (!g.step) g = {1, w, model, g.held_y, false};
     const int step = g.step;
     wr<uint32_t>(obj + 0x1B0, uint32_t(step));
     g_gun_in_call = true;
@@ -889,6 +924,7 @@ bool gun_update(Cpu& c) {
     g_gun_in_call = false;
     const uint32_t after = rd<uint32_t>(obj + 0x1B0);
     if (step == 1 && after) guest_call(c, 0x000c13e0, {model, 0});  // the motion stopped where it starts
+    if (after == 3) g.held_y = rd<float>(model + 0x2A8), g.held = true;  // (its height before the aim's move)
     static const bool trace_pos = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
     if (trace_pos && after && g_vblanks.load(std::memory_order_relaxed) % 240 < 2)
         std::fprintf(stderr, "[gun] P%d obj+8 %u game pos %.3f %.3f %.3f rot %.3f %.3f %.3f\n", p + 1, rd<uint32_t>(obj + 8), rd<float>(model + 0x2A4),
