@@ -42,6 +42,10 @@ namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
 constexpr int kVersion = 27;
+// The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
+// sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
+std::string g_mode = "ninja";
+std::string voice_tag() { return g_mode == "paradise" ? "_par/" : "_nin/"; }
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -788,7 +792,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         const View l = o0.sub(o0.le32(0x20), 0x44);
         t.light.assign(l.p, l.p + 0x44);
     }
-    const Bytes gosb = read_file(wii / "mdl" / "ninja" / gos), gtsb = read_file(wii / "tex" / "ninja" / gts);
+    const Bytes gosb = read_file(wii / "mdl" / g_mode / gos), gtsb = read_file(wii / "tex" / g_mode / gts);
     const auto wmodels = set_entries(gosb);
     for (const auto& [wi, d] : spec.models)
         if (wi < 0 || size_t(wi) >= wmodels.size()) throw Bad("unexpected Wii file");
@@ -1077,10 +1081,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             fresh[obj & 0xffff] = write_object(per[i], int(bones[i].size()), texmap, t);
         }
     }
-    // Arcade objects the Ninja models already include: Havoc flying the helicopter (hav_gv_heli) -- the kite that
-    // takes the helicopter's place has the samurai Havoc strapped on (else a small soldier rides along beside him).
+    // Arcade objects the Ninja models already include: Havoc flying the helicopter (hav_gv_heli) -- Ninja mode's kite
+    // that takes the helicopter's place has the samurai Havoc strapped on (else a small soldier rides along beside
+    // him). (Paradise mode keeps a helicopter, its pilot too.)
     for (uint32_t i = 0; i < n; ++i)
-        if (!fresh.count(i) && std::string(spec.name) == "havoc" && obj_name(i) == "hav_gv_heli") {
+        if (g_mode == "ninja" && !fresh.count(i) && std::string(spec.name) == "havoc" && obj_name(i) == "hav_gv_heli") {
             OutTri none{0, 0, {}};
             for (auto& v : none.v) v = OutVtx{{0, 0, 0}, {0, 1, 0}, {0, 0}, {}};
             fresh[i] = write_object({none}, 1, {}, t);
@@ -1319,8 +1324,8 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
     const Bytes origtex = read_file(media / tex);
     TexBank bank;
     bank.base = int(View{origtex.data(), origtex.size()}.le32(4));
-    for (const char* w : job.wii) bank.add(wii / "tex" / "ninja" / (std::string("texset_") + w + ".gts"));
-    for (const char* w : {"oso_common", "common", "effect"}) bank.add(wii / "tex" / "ninja" / (std::string("texset_") + w + ".gts"));
+    for (const char* w : job.wii) bank.add(wii / "tex" / g_mode / (std::string("texset_") + w + ".gts"));
+    for (const char* w : {"oso_common", "common", "effect"}) bank.add(wii / "tex" / g_mode / (std::string("texset_") + w + ".gts"));
     // Material templates: the set's first plain opaque (0x5400) and see-through (0x5401) materials.
     std::array<uint32_t, 22> opaque{}, transl{};
     bool have_o = false, have_t = false;
@@ -1353,7 +1358,7 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         const std::string g = std::string("objset_") + w + ".gos";
         keep.push_back(read_file(wii / "mdl" / g));
         const auto ne = set_entries(keep.back());
-        keep.push_back(read_file(wii / "mdl" / "ninja" / g));
+        keep.push_back(read_file(wii / "mdl" / g_mode / g));
         const auto je = set_entries(keep.back());
         auto name_of = [](const View& e) { std::string s; for (size_t k = 0; k < 0x40 && e.u8(k); ++k) s += char(e.u8(k)); return s; };
         std::set<std::string> jnames;
@@ -1735,7 +1740,7 @@ Bytes adx_encode(const std::vector<int16_t>& pcm, View orig) {
 
 // The Ninja lines: media/voice/<name>.adx made from the Ninja bank; how many.
 int convert_voices(const fs::path& wii, const fs::path& media, const fs::path& dir) {
-    const Bytes csb = read_file(wii / "snd" / "ninja" / "VO_GENQ.csb");
+    const Bytes csb = read_file(wii / "snd" / g_mode / "VO_GENQ.csb");
     const View d{csb.data(), csb.size()};
     int made = 0;
     for (const auto& table : utf_table(d, 0)) {
@@ -1746,7 +1751,7 @@ int convert_voices(const fs::path& wii, const fs::path& media, const fs::path& d
             if (en == el.end() || ed == el.end() || !ed->second.data) continue;
             const std::string& path = en->second.s;  // Synth/se_gen/VO_GENQ_nin/NC_X000_008Q.wav
             const size_t slash = path.rfind('/');
-            if (path.find("_nin/") == std::string::npos || slash == std::string::npos) continue;
+            if (path.find(voice_tag()) == std::string::npos || slash == std::string::npos) continue;
             std::string base = path.substr(slash + 1);
             if (base.rfind("NC_", 0) == 0) base = base.substr(3);
             if (base.size() > 4 && base.compare(base.size() - 4, 4, ".wav") == 0) base.resize(base.size() - 4);
@@ -1795,7 +1800,9 @@ fs::path game_dir() {
 }
 }  // namespace
 
-bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, const fs::path& out, std::string* error) {
+bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, const fs::path& out, const std::string& mode,
+             std::string* error) {
+    g_mode = mode;
     std::error_code ec;
     const fs::path tmp = out.string() + ".new";
     fs::remove_all(tmp, ec);
@@ -1808,7 +1815,7 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         // The arcade skeleton's proportions: the Wii guerrilla set's first model (the same joints as the arcade's).
         std::map<int, std::array<float, 3>> ref;
         try {
-            const Bytes g = read_file(wii / "mdl" / "ninja" / "objset_chr_guerrilla.gos");
+            const Bytes g = read_file(wii / "mdl" / "ninja" / "objset_chr_guerrilla.gos");  // (the male ninja, either mode)
             const auto ge = set_entries(g);
             if (!ge.empty()) ref = NN(ge[0].second.sub(0x40, ge[0].second.n - 0x40)).joints();
         } catch (const std::exception&) {
@@ -1894,12 +1901,14 @@ fs::path overlay_dir() {
 #ifndef GSQUAD_WII
         return;  // (left out of this build: CMake option GSQUAD_WII)
 #endif
-        const char* on = std::getenv("GSQUAD_WII_NINJA");
-        if (!on || std::strcmp(on, "1")) return;
+        const char* m = std::getenv("GSQUAD_WII_MODE");
+        const std::string mode = m ? m : "";
+        if (mode != "ninja" && mode != "paradise") return;
+        const char* what = mode == "ninja" ? "Ninja" : "Paradise";
         std::error_code ec;
-        const fs::path out = "work/wiidata/ninja";
+        const fs::path out = fs::path("work/wiidata") / mode;
         if (!fs::exists("work/wiidata/import.txt", ec)) {
-            std::fprintf(stderr, "[ninja] Ninja mode is on but the Wii content isn't imported (Game files page): arcade enemies\n");
+            std::fprintf(stderr, "[ninja] %s mode is on but the Wii content isn't imported (Game files page): arcade enemies\n", what);
             return;
         }
         int have = 0;
@@ -1907,11 +1916,11 @@ fs::path overlay_dir() {
         if (have != kVersion) {
             std::string err;
             const fs::path game = game_dir();
-            if (!convert("work/wiidata/files", game / "media", game / "vsg.xbe", out, &err)) {
-                std::fprintf(stderr, "[ninja] can't convert the Wii Ninja enemies (%s): arcade enemies\n", err.c_str());
+            if (!convert("work/wiidata/files", game / "media", game / "vsg.xbe", out, mode, &err)) {
+                std::fprintf(stderr, "[ninja] can't convert the Wii %s enemies (%s): arcade enemies\n", what, err.c_str());
                 return;
             }
-            std::fprintf(stderr, "[ninja] converted the Wii Ninja enemies\n");
+            std::fprintf(stderr, "[ninja] converted the Wii %s enemies\n", what);
         }
         dir = out;
     });
