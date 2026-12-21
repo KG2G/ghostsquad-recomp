@@ -935,12 +935,19 @@ es: Japonés
 it: Giapponese
 ja: 日本語
 
-= Wii mode
-de: Wii-Modus
-fr: Mode Wii
-es: Modo Wii
-it: Modalità Wii
-ja: Wiiモード
+= Game mode
+de: Spielmodus
+fr: Mode de jeu
+es: Modo de juego
+it: Modalità di gioco
+ja: ゲームモード
+
+= Arcade
+de: Arcade
+fr: Arcade
+es: Arcade
+it: Arcade
+ja: アーケード
 
 = Ninja
 de: Ninja
@@ -956,12 +963,26 @@ es: Paradise
 it: Paradise
 ja: パラダイス
 
-= The Wii version's Ninja or Paradise mode: its enemies, bosses, props and voice lines, converted from your own Wii files (import them on the Game files page first; without them everything stays as in the arcade).
-de: Der Ninja- oder Paradise-Modus der Wii-Version: seine Gegner, Bosse, Gegenstände und Sprachzeilen, umgewandelt aus deinen eigenen Wii-Dateien (zuerst auf der Seite Spieldateien importieren; ohne sie bleibt alles wie in der Arcade-Version).
-fr: Le mode Ninja ou Paradise de la version Wii : ses ennemis, boss, objets et répliques, convertis depuis vos propres fichiers Wii (importez-les d'abord sur la page Fichiers du jeu ; sans eux, tout reste comme dans l'arcade).
-es: El modo Ninja o Paradise de la versión de Wii: sus enemigos, jefes, objetos y frases, convertidos de tus propios archivos de Wii (impórtalos antes en la página Archivos del juego; sin ellos todo queda como en el arcade).
-it: La modalità Ninja o Paradise della versione Wii: nemici, boss, oggetti e battute, convertiti dai tuoi file Wii (importali prima nella pagina File di gioco; senza di essi tutto resta come nell'arcade).
-ja: Wii版の忍者モードまたはパラダイスモード。敵・ボス・小物・セリフを自分のWiiのファイルから変換します (先に「ゲームファイル」ページでインポートしてください。ない場合はすべてアーケード版のままです)。
+= Training
+de: Training
+fr: Entraînement
+es: Entrenamiento
+it: Allenamento
+ja: トレーニング
+
+= Arcade: the game as in the arcade.\nTraining: the arcade game without any crosshair or cursor during play (aim without help); the menus keep theirs.
+de: Arcade: das Spiel wie in der Spielhalle.\nTraining: das Arcade-Spiel ohne Fadenkreuz oder Zeiger während des Spiels (zielen ohne Hilfe); die Menüs behalten ihre.
+fr: Arcade : le jeu comme en salle d'arcade.\nEntraînement : le jeu d'arcade sans aucun viseur ni curseur pendant la partie (visez sans aide) ; les menus gardent les leurs.
+es: Arcade: el juego como en los salones.\nEntrenamiento: el juego arcade sin ninguna mira ni cursor durante la partida (apunta sin ayuda); los menús conservan los suyos.
+it: Arcade: il gioco come in sala giochi.\nAllenamento: il gioco arcade senza mirino né cursore durante la partita (mira senza aiuto); i menu mantengono i loro.
+ja: アーケード: アーケード版のままのゲーム。\nトレーニング: プレイ中は照準もカーソルも表示されないアーケード版です (補助なしで狙います)。メニューでは表示されます。
+
+= Arcade: the game as in the arcade.\nTraining: the arcade game without any crosshair or cursor during play (aim without help); the menus keep theirs.\nNinja / Paradise: the Wii version's modes, converted from your own Wii files: their enemies, bosses, props and voice lines, every player with the mode's weapon (shuriken / water gun) and in Ninja mode the ninja costume; Start goes straight to the mission select (no IC card, no profile). Import the Wii files on the Game files page first (without them the game stays as in the arcade).
+de: Arcade: das Spiel wie in der Spielhalle.\nTraining: das Arcade-Spiel ohne Fadenkreuz oder Zeiger während des Spiels (zielen ohne Hilfe); die Menüs behalten ihre.\nNinja / Paradise: die Modi der Wii-Version, umgewandelt aus deinen eigenen Wii-Dateien: ihre Gegner, Bosse, Gegenstände und Sprachzeilen, jeder Spieler mit der Waffe des Modus (Shuriken / Wasserpistole) und im Ninja-Modus im Ninja-Kostüm; Start führt direkt zur Missionsauswahl (keine IC-Karte, kein Profil). Zuerst die Wii-Dateien auf der Seite Spieldateien importieren (ohne sie bleibt das Spiel wie in der Spielhalle).
+fr: Arcade : le jeu comme en salle d'arcade.\nEntraînement : le jeu d'arcade sans aucun viseur ni curseur pendant la partie (visez sans aide) ; les menus gardent les leurs.\nNinja / Paradise : les modes de la version Wii, convertis depuis vos propres fichiers Wii : leurs ennemis, boss, objets et répliques, chaque joueur avec l'arme du mode (shuriken / pistolet à eau) et, en mode Ninja, le costume de ninja ; Start mène directement au choix de la mission (pas de carte IC, pas de profil). Importez d'abord les fichiers Wii sur la page Fichiers du jeu (sans eux, le jeu reste comme en arcade).
+es: Arcade: el juego como en los salones.\nEntrenamiento: el juego arcade sin ninguna mira ni cursor durante la partida (apunta sin ayuda); los menús conservan los suyos.\nNinja / Paradise: los modos de la versión de Wii, convertidos de tus propios archivos de Wii: sus enemigos, jefes, objetos y frases, cada jugador con el arma del modo (shuriken / pistola de agua) y, en el modo Ninja, el traje de ninja; Start lleva directamente a la selección de misión (sin tarjeta IC ni perfil). Importa antes los archivos de Wii en la página Archivos del juego (sin ellos el juego queda como en el arcade).
+it: Arcade: il gioco come in sala giochi.\nAllenamento: il gioco arcade senza mirino né cursore durante la partita (mira senza aiuto); i menu mantengono i loro.\nNinja / Paradise: le modalità della versione Wii, convertite dai tuoi file Wii: nemici, boss, oggetti e battute, ogni giocatore con l'arma della modalità (shuriken / pistola ad acqua) e, nella modalità Ninja, il costume da ninja; Start porta subito alla scelta della missione (niente carta IC, niente profilo). Importa prima i file Wii nella pagina File di gioco (senza di essi il gioco resta come in sala giochi).
+ja: アーケード: アーケード版のままのゲーム。\nトレーニング: プレイ中は照準もカーソルも表示されないアーケード版です (補助なしで狙います)。メニューでは表示されます。\n忍者 / パラダイス: Wii版のモードを自分のWiiのファイルから変換します。敵・ボス・小物・セリフ、全プレイヤーがモードの武器 (手裏剣 / 水鉄砲) を持ち、忍者モードでは忍者のコスチュームになります。スタートでミッション選択に直行します (ICカードとプロフィールなし)。先に「ゲームファイル」ページでWiiのファイルをインポートしてください (ない場合はアーケード版のままです)。
 
 = IC cards
 de: IC-Karten
@@ -2062,12 +2083,12 @@ es: No importado.
 it: Non importato.
 ja: インポートされていません。
 
-= The Wii version's extra content (the Ninja and Paradise sets) from your own copy, for modes still being made (so far: Ninja mode's guerrillas, Game page). Extract the disc with Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc) and pick that folder. Disc images can't be read directly: they are encrypted.
-de: Die Zusatzinhalte der Wii-Version (die Ninja- und Paradise-Sets) aus deiner eigenen Kopie, für Modi, die noch entstehen (bisher: die Guerillas des Ninja-Modus, Seite Spiel). Die Disc mit Dolphin extrahieren (Rechtsklick auf das Spiel > Eigenschaften > Dateisystem > Gesamte Disc extrahieren) und diesen Ordner wählen. Disc-Images können nicht direkt gelesen werden: Sie sind verschlüsselt.
-fr: Le contenu en plus de la version Wii (les sets Ninja et Paradise) depuis votre propre copie, pour des modes encore en cours (pour l'instant : les guérilleros du mode Ninja, page Jeu). Extrayez le disque avec Dolphin (clic droit sur le jeu > Propriétés > Système de fichiers > Extraire le disque entier) et choisissez ce dossier. Les images disque ne peuvent pas être lues directement : elles sont chiffrées.
-es: El contenido extra de la versión de Wii (los sets Ninja y Paradise) de tu propia copia, para modos aún en desarrollo (por ahora: los guerrilleros del modo Ninja, página Juego). Extrae el disco con Dolphin (clic derecho en el juego > Propiedades > Sistema de archivos > Extraer disco completo) y elige esa carpeta. Las imágenes de disco no se pueden leer directamente: están cifradas.
-it: I contenuti extra della versione Wii (i set Ninja e Paradise) dalla tua copia, per modalità ancora in sviluppo (finora: i guerriglieri della modalità Ninja, pagina Gioco). Estrai il disco con Dolphin (clic destro sul gioco > Proprietà > Filesystem > Estrai intero disco) e scegli quella cartella. Le immagini disco non si possono leggere direttamente: sono criptate.
-ja: 自分のWii版から追加コンテンツ (忍者とパラダイスのセット) を取り込み、制作中のモードで使います (現在: 「ゲーム」ページの忍者モードのゲリラ)。Dolphinでディスクを展開し (ゲームを右クリック > プロパティ > ファイルシステム > ディスク全体を展開)、そのフォルダーを選んでください。ディスクイメージは暗号化されているため直接読み取れません。
+= The Wii version's extra content from your own copy, for its Ninja and Paradise modes (Game page > Game mode). Extract the disc with Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc) and pick that folder. Disc images can't be read directly: they are encrypted.
+de: Die Zusatzinhalte der Wii-Version aus deiner eigenen Kopie, für ihren Ninja- und Paradise-Modus (Seite Spiel > Spielmodus). Die Disc mit Dolphin extrahieren (Rechtsklick auf das Spiel > Eigenschaften > Dateisystem > Gesamte Disc extrahieren) und diesen Ordner wählen. Disc-Images können nicht direkt gelesen werden: Sie sind verschlüsselt.
+fr: Le contenu en plus de la version Wii depuis votre propre copie, pour ses modes Ninja et Paradise (page Jeu > Mode de jeu). Extrayez le disque avec Dolphin (clic droit sur le jeu > Propriétés > Système de fichiers > Extraire le disque entier) et choisissez ce dossier. Les images disque ne peuvent pas être lues directement : elles sont chiffrées.
+es: El contenido extra de la versión de Wii de tu propia copia, para sus modos Ninja y Paradise (página Juego > Modo de juego). Extrae el disco con Dolphin (clic derecho en el juego > Propiedades > Sistema de archivos > Extraer disco completo) y elige esa carpeta. Las imágenes de disco no se pueden leer directamente: están cifradas.
+it: I contenuti extra della versione Wii dalla tua copia, per le sue modalità Ninja e Paradise (pagina Gioco > Modalità di gioco). Estrai il disco con Dolphin (clic destro sul gioco > Proprietà > Filesystem > Estrai intero disco) e scegli quella cartella. Le immagini disco non si possono leggere direttamente: sono criptate.
+ja: 自分のWii版から追加コンテンツを取り込み、忍者モードとパラダイスモードで使います (「ゲーム」ページ > ゲームモード)。Dolphinでディスクを展開し (ゲームを右クリック > プロパティ > ファイルシステム > ディスク全体を展開)、そのフォルダーを選んでください。ディスクイメージは暗号化されているため直接は読めません。
 
 = Extracted Wii disc
 de: Extrahierte Wii-Disc

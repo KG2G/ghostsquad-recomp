@@ -266,7 +266,7 @@ void remember_outputs() {
     }
 }
 
-// The Wii modes' weapon (setting wii_mode), as the Wii hands it out: every player gets the mode's own weapon at play
+// The Wii modes' weapon (setting game_mode), as the Wii hands it out: every player gets the mode's own weapon at play
 // (Ninja: the SHURIKEN, Wii weapon 43; Paradise: a WATERGUN, 39). Its parameters come from the player's Wii program
 // (ninja.cpp convert_weapon -> weapon.txt) into guest memory, served under the Wii's id by the arcade's id lookup
 // fn_00019fc0 (eax id, ecx != 0: the type entry, else the parameters; arcade ids 0-36). Both are projectiles: the
@@ -334,6 +334,34 @@ void wii_loadout() {
         wr<int32_t>(w + 0x20, rd<int32_t>(ww.param + 0x54));
         std::fprintf(stderr, "[wii] player %d's weapon -> the mode's (Wii weapon %u)\n", p + 1, ww.id);
     }
+}
+
+// The Wii modes go from Start straight to the mission select: the mode decides the weapon and costume, and the cards
+// are left out. The flow state (0x458460, names at 0x28fee0: 2 GameInstruction, 3 GameCard, 4 GameCustom,
+// 7 GameStageSelect) is changed by fn_0007e090 (ecx the state block, eax the next state; the game then runs the old
+// state's exit and the new one's start). GameCustom (fn_0007e210) runs the profile task (fn_00082150), which opens
+// each joined player's profile menu (fn_00038fa0: the weapon / costume choice, task CUS1/CUS2) and goes on (to the
+// instructions) once none is open: the menu is not opened (wii_profile_menu), and the instructions become the
+// mission select (wii_next_state; leaving the instructions once started leaves their sequence running: the mission
+// then never starts). The card option (0x447265) is kept off.
+bool wii_mode_on() {
+    static const bool on = !ninja::overlay_dir().empty();
+    return on;
+}
+void wii_flow() {
+    if (wii_mode_on() && rd<uint8_t>(0x447265) != 0) wr<uint8_t>(0x447265, 0);
+}
+bool wii_profile_menu(Cpu& c) {
+    if (!wii_mode_on()) return false;
+    c.esp += 4;  // (returned)
+    return true;
+}
+void wii_next_state(Cpu& c) {
+    if (!wii_mode_on() || c.eax != 2) return;
+    const int32_t st = rd<int32_t>(c.ecx);
+    if (st != 3 && st != 4) return;
+    c.eax = 7;
+    std::fprintf(stderr, "[wii] flow state %d -> 7 (mission select, not the instructions)\n", st);
 }
 
 // Ninja mode's costume: every player wears the ninja one. The record's costume byte (player record +3, what a card
@@ -533,6 +561,7 @@ void per_vblank() {
         }
     }
     game_outputs();
+    wii_flow();
     wii_loadout();
     cheats();
     remember_outputs();
@@ -1109,6 +1138,8 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0007f110: return mission_max_level(c);
         case 0x0002c000: return card_record_copy(c);
         case 0x00019fc0: return wii_weapon_lookup(c);
+        case 0x00038fa0: return wii_profile_menu(c);
+        case 0x0007e090: wii_next_state(c); return false;
         case 0x0009ab50: return ninja_costume(c, 0x22C038);
         case 0x0009ab90: return ninja_costume(c, 0x22C0B8);
         case 0x00082690: aim_calibrated(c); return false;

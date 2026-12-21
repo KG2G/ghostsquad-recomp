@@ -2092,6 +2092,9 @@ void set_crosshair_color(int player, const std::string& rrggbb) {
 std::atomic<bool> g_no_cursor{false};  // "none": not even the game's cursor in its menus
 int crosshair_mask(const char* v) {
     g_no_cursor = v && !std::strcmp(v, "none");
+    // Training mode (setting game_mode): no crosshair in gameplay whatever the crosshair setting (as "off": the game's
+    // own cursor in its menus only; "none" stays none)
+    if (const char* m = std::getenv("GSQUAD_GAME_MODE"); m && !std::strcmp(m, "training")) return 0;
     return !v || !std::strcmp(v, "on") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
 }
 void set_crosshair(const char* which, float size) {

@@ -172,11 +172,19 @@ const std::vector<Option> kOptions = {
     {"region", "GSQUAD_REGION", "Game", "Language",
      "The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
-#ifdef GSQUAD_WII  // (work in progress: CMake option GSQUAD_WII)
-    {"wii_mode", "GSQUAD_WII_MODE", "Game", "Wii mode",
-     "The Wii version's Ninja or Paradise mode: its enemies, bosses, props and voice lines, converted from your own "
-     "Wii files (import them on the Game files page first; without them everything stays as in the arcade).",
-     {{"0", "Off"}, {"ninja", "Ninja"}, {"paradise", "Paradise"}}, "0"},
+#ifdef GSQUAD_WII  // (the Wii modes: work in progress, CMake option GSQUAD_WII)
+    {"game_mode", "GSQUAD_GAME_MODE", "Game", "Game mode",
+     "Arcade: the game as in the arcade.\nTraining: the arcade game without any crosshair or cursor during play (aim "
+     "without help); the menus keep theirs.\nNinja / Paradise: the Wii version's modes, converted from your own Wii "
+     "files: their enemies, bosses, props and voice lines, every player with the mode's weapon (shuriken / water gun) and "
+     "in Ninja mode the ninja costume; Start goes straight to the mission select (no IC card, no profile). Import the "
+     "Wii files on the Game files page first (without them the game stays as in the arcade).",
+     {{"arcade", "Arcade"}, {"training", "Training"}, {"ninja", "Ninja"}, {"paradise", "Paradise"}}, "arcade"},
+#else
+    {"game_mode", "GSQUAD_GAME_MODE", "Game", "Game mode",
+     "Arcade: the game as in the arcade.\nTraining: the arcade game without any crosshair or cursor during play (aim "
+     "without help); the menus keep theirs.",
+     {{"arcade", "Arcade"}, {"training", "Training"}}, "arcade"},
 #endif
     {"ic_cards", "GSQUAD_IC_CARDS", "Game", "IC cards",
      "The cabinet's card readers: a card keeps a player's name, rank and progress from game to game. Choose each "

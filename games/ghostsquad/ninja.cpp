@@ -2278,7 +2278,7 @@ fs::path overlay_dir() {
 #ifndef GSQUAD_WII
         return;  // (left out of this build: CMake option GSQUAD_WII)
 #endif
-        const char* m = std::getenv("GSQUAD_WII_MODE");
+        const char* m = std::getenv("GSQUAD_GAME_MODE");
         const std::string mode = m ? m : "";
         if (mode != "ninja" && mode != "paradise") return;
         const char* what = mode == "ninja" ? "Ninja" : "Paradise";
