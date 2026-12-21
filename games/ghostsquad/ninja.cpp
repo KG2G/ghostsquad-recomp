@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 28;
+constexpr int kVersion = 31;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1815,6 +1815,329 @@ fs::path game_dir() {
 }
 }  // namespace
 
+// Paradise mode's water gun sounds, as on the Wii (its cues GENERAL_SE_WATERPISTOL / RELOAD_WATER, snd/general_se.csb
+// elements .../general_se_par/bowgun.wav and reload_water.wav), in place of the arcade's crossbow shot and reload
+// (every player has the water gun) -> snd_gen.bin in the mode's folder. The arcade's bank (media/snd_gen.bin, loaded
+// whole; sound id = cue << 16 | bank << 8 | 0xa9, the general bank 1):
+//   tones at 0xa44 + t * 0x40 (+2 u16 0x100 + sample, +9 transpose: -2 for 44.1 kHz samples, -14 for 22.05 kHz),
+//   samples at 0x75b4 + s * 0x14 {offset, loop start, sample count, flags (2 = Xbox ADPCM), stereo, u16 rate, bytes}.
+//   Crossbow cue 0x51 (script at 0x84d: tone 0x88, then 0x89) -> sample 0x98; reload cue 0x0d: tone 0x44 -> sample 0x25.
+// Each sample is rewritten in its own place (the Wii's are shorter: 22.05 kHz mono), the tones' transpose set for
+// 22.05 kHz and the crossbow cue made a single tone (the Wii plays the water pistol once). Checked byte for byte first.
+int16_t adpcm_step(int i) {
+    static const int16_t k[89] = {
+        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
+        73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408,
+        449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066,
+        2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630,
+        9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+    return k[i];
+}
+// Xbox ADPCM (mono): 36-byte blocks, a header (first sample, step index) and 64 nibbles; the runtime's apu.cpp decoder.
+int adpcm_nibble(int& pred, int& idx, int nib) {
+    static const int8_t kIndex[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
+    const int step = adpcm_step(idx);
+    int delta = step >> 3;
+    if (nib & 1) delta += step >> 2;
+    if (nib & 2) delta += step >> 1;
+    if (nib & 4) delta += step;
+    if (nib & 8) delta = -delta;
+    pred = std::clamp(pred + delta, -32768, 32767);
+    idx = std::clamp(idx + kIndex[nib & 7], 0, 88);
+    return pred;
+}
+std::vector<int16_t> adpcm_decode_mono(View d, size_t blocks) {
+    std::vector<int16_t> out;
+    for (size_t b = 0; b < blocks; ++b) {
+        const size_t o = b * 36;
+        int pred = int16_t(d.u8(o) | d.u8(o + 1) << 8), idx = std::clamp<int>(d.u8(o + 2), 0, 88);
+        out.push_back(int16_t(pred));
+        for (int i = 0; i < 64; ++i) {
+            const int nib = (d.u8(o + 4 + size_t(i / 2)) >> (4 * (i & 1))) & 0xf;
+            if (i < 63) out.push_back(int16_t(adpcm_nibble(pred, idx, nib)));
+        }
+    }
+    return out;
+}
+Bytes adpcm_encode_mono(const std::vector<int16_t>& pcm, size_t blocks) {
+    Bytes out(blocks * 36, 0);
+    int idx = 0;
+    for (size_t b = 0; b < blocks; ++b) {
+        auto at = [&](size_t i) { return i < pcm.size() ? int(pcm[i]) : 0; };
+        uint8_t* o = out.data() + b * 36;
+        int pred = at(b * 64);
+        o[0] = uint8_t(pred), o[1] = uint8_t(pred >> 8), o[2] = uint8_t(idx), o[3] = 0;
+        for (int i = 0; i < 64; ++i) {
+            const int diff = at(b * 64 + 1 + size_t(i)) - pred;
+            const int step = adpcm_step(idx);
+            int nib = 0, m = std::abs(diff);
+            if (m >= step) nib |= 4, m -= step;
+            if (m >= step / 2) nib |= 2, m -= step / 2;
+            if (m >= step / 4) nib |= 1;
+            if (diff < 0) nib |= 8;
+            adpcm_nibble(pred, idx, nib);
+            o[4 + i / 2] |= uint8_t(nib << (4 * (i & 1)));
+        }
+    }
+    return out;
+}
+void convert_sounds(const fs::path& wii, const fs::path& media, const fs::path& dir) {
+    if (g_mode != "paradise") return;
+    const Bytes csb = read_file(wii / "snd" / "general_se.csb");
+    const View d{csb.data(), csb.size()};
+    std::map<std::string, std::vector<int16_t>> wav;  // element file name -> PCM (22.05 kHz)
+    for (const auto& table : utf_table(d, 0)) {
+        const auto nm = table.find("name"), ut = table.find("utf");
+        if (nm == table.end() || ut == table.end() || nm->second.s != "SOUND_ELEMENT" || !ut->second.data) continue;
+        for (const auto& el : utf_table(d, ut->second.off)) {
+            const auto en = el.find("name"), ed = el.find("data");
+            if (en == el.end() || ed == el.end() || !ed->second.data) continue;
+            const std::string& path = en->second.s;
+            if (path.find("/general_se_par/") == std::string::npos) continue;
+            const auto w = utf_table(d, ed->second.off);
+            if (w.empty() || !w[0].count("data") || !w[0].count("header") || !w[0].at("data").data || !w[0].at("header").data) continue;
+            if (w[0].count("sfreq") && w[0].at("sfreq").i != 22050) continue;
+            wav[path.substr(path.rfind('/') + 1)] =
+                dsp_decode(d.sub(w[0].at("header").off, w[0].at("header").len), d.sub(w[0].at("data").off, w[0].at("data").len));
+        }
+    }
+    Bytes a = read_file(media / "snd_gen.bin");
+    const View av{a.data(), a.size()};
+    static const uint8_t kCue[11] = {0xc0, 0xdf, 0x08, 0x5a, 0x01, 0x0a, 0xdf, 0x09, 0x50, 0x81, 0xff};
+    av.need(0x84d, sizeof kCue);
+    if (std::memcmp(a.data() + 0x84d, kCue, sizeof kCue) != 0) throw Bad("unexpected snd_gen.bin");
+    struct Job { const char* wav; uint32_t sample, tone, offset, bytes; };
+    for (const Job& j : {Job{"bowgun.wav", 0x98, 0x88, 0x3ea244, 0x11dc}, Job{"reload_water.wav", 0x25, 0x44, 0x105668, 0x6d68}}) {
+        const auto it = wav.find(j.wav);
+        if (it == wav.end() || it->second.empty()) throw Bad(std::string("Wii sound ") + j.wav + " missing");
+        const size_t rec = 0x75b4 + size_t(j.sample) * 0x14, tone = 0xa44 + size_t(j.tone) * 0x40;
+        if (av.le32(rec) != j.offset || av.le32(rec + 16) != j.bytes || av.u8(rec + 12) != 2 || av.le32(tone) >> 16 != 0x100 + j.sample ||
+            av.u8(tone + 9) != 0xfe)
+            throw Bad("unexpected snd_gen.bin sample");
+        av.need(j.offset, j.bytes);
+        // loudness: the arcade sample's peak (its first channel)
+        const bool stereo = av.u8(rec + 13) != 0;
+        int peak_arc = 1, peak_in = 1;
+        if (!stereo)
+            for (int16_t s : adpcm_decode_mono(av.sub(j.offset, j.bytes), j.bytes / 36)) peak_arc = std::max(peak_arc, std::abs(int(s)));
+        else
+            peak_arc = 32767 * 3 / 4;
+        std::vector<int16_t> pcm = it->second;
+        for (int16_t s : pcm) peak_in = std::max(peak_in, std::abs(int(s)));
+        const float g = float(peak_arc) / float(peak_in);
+        for (int16_t& s : pcm) s = int16_t(std::clamp(int(std::lround(s * g)), -32768, 32767));
+        const size_t blocks = std::min<size_t>((pcm.size() + 63) / 64, j.bytes / 36);
+        const Bytes enc = adpcm_encode_mono(pcm, blocks);
+        std::memcpy(a.data() + j.offset, enc.data(), enc.size());
+        const uint32_t count = uint32_t(blocks * 64), bytes = uint32_t(enc.size());
+        std::memcpy(a.data() + rec + 4, "\0\0\0\0", 4);
+        std::memcpy(a.data() + rec + 8, &count, 4);
+        a[rec + 12] = 2, a[rec + 13] = 0;
+        const uint16_t rate = 22050;
+        std::memcpy(a.data() + rec + 14, &rate, 2);
+        std::memcpy(a.data() + rec + 16, &bytes, 4);
+        a[tone + 9] = 0xf2;
+    }
+    a[0x84d + 4] = 0x81;  // the crossbow cue: its first tone is the last
+    std::ofstream f(dir / "snd_gen.bin", std::ios::binary);
+    f.write(reinterpret_cast<const char*>(a.data()), std::streamsize(a.size()));
+    if (!f) throw Bad("can't write snd_gen.bin");
+}
+
+// The mode's weapon on the HUD, as on the Wii: its name and icon sprites (Wii set 0x114, spr/ANIME_GAME.gvx: Ninja
+// WEA_KUNAI_T / _I = sprites 0x00 / 0x16, Paradise WEA_DOLPHIN_T / _I = 0x17 / 0x18) added to the arcade's game
+// screen sprites (set 0x113, media/spr_anime_game.xts) -> spr_anime_game.xts in the mode's folder.
+//   .xts: +4 XPR0 offset, +8 textures, +0xC a u32 per texture, +0x10 sprites, +0x14 sprite records (0x20 each:
+//   texture, 0, u0 v0 u1 v1 = pixel / size, u16 x0 y0 x1 y1; stored rows bottom-up: record y = size - 1 - row).
+//   .gvx (big-endian): +0 textures, +4 offset table (texture i at table + 4 * count + offset[i]: "GCIX", then
+//   "GVRT" at +16: +11 GX format, +12 u16 w, h, texels at +16), +8 sprites, +0xC records (as the arcade's, rows top-down).
+// The sprites go into texture 10 (1024x1024 DXT5; record rows 524-1023 are empty) as DXT5 blocks: the texture heap
+// doesn't grow. The two records go after the last; everything after them moves by 0x40. Their ids go to hud.txt
+// ("text icon", hex) for hooks.cpp. The Wii's text sprites have no usable alpha (drawn added): alpha = brightness.
+struct Rgba { int w = 0, h = 0; std::vector<uint8_t> px; };  // r g b a, rows top-down
+Rgba gx_sprite(const View& g, int fmt, int w, int h, int x0, int y0, int x1, int y1) {
+    Rgba full{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4)};
+    auto rgb565 = [](uint16_t c, uint8_t* o) {
+        o[0] = uint8_t(((c >> 11) & 31) * 255 / 31), o[1] = uint8_t(((c >> 5) & 63) * 255 / 63), o[2] = uint8_t((c & 31) * 255 / 31), o[3] = 255;
+    };
+    size_t p = 0;
+    if (fmt == 5) {  // RGB5A3, 4x4 tiles
+        for (int ty = 0; ty < h; ty += 4)
+            for (int tx = 0; tx < w; tx += 4)
+                for (int k = 0; k < 16; ++k, p += 2) {
+                    const uint16_t c = g.be16(p);
+                    uint8_t* o = full.px.data() + (size_t(ty + k / 4) * size_t(w) + size_t(tx + k % 4)) * 4;
+                    if (c & 0x8000) o[0] = uint8_t(((c >> 10) & 31) * 255 / 31), o[1] = uint8_t(((c >> 5) & 31) * 255 / 31), o[2] = uint8_t((c & 31) * 255 / 31), o[3] = 255;
+                    else o[0] = uint8_t(((c >> 8) & 15) * 17), o[1] = uint8_t(((c >> 4) & 15) * 17), o[2] = uint8_t((c & 15) * 17), o[3] = uint8_t(((c >> 12) & 7) * 255 / 7);
+                }
+    } else if (fmt == 0xe) {  // CMPR, 8x8 tiles of four 4x4 blocks
+        for (int ty = 0; ty < h; ty += 8)
+            for (int tx = 0; tx < w; tx += 8)
+                for (int sb = 0; sb < 4; ++sb, p += 8) {
+                    const int bx = tx + (sb & 1) * 4, by = ty + (sb >> 1) * 4;
+                    const uint16_t c0 = g.be16(p), c1 = g.be16(p + 2);
+                    const uint32_t idx = g.be32(p + 4);
+                    uint8_t pal[4][4];
+                    rgb565(c0, pal[0]), rgb565(c1, pal[1]);
+                    for (int c = 0; c < 3; ++c) {
+                        if (c0 > c1) pal[2][c] = uint8_t((2 * pal[0][c] + pal[1][c]) / 3), pal[3][c] = uint8_t((pal[0][c] + 2 * pal[1][c]) / 3);
+                        else pal[2][c] = uint8_t((pal[0][c] + pal[1][c]) / 2), pal[3][c] = 0;
+                    }
+                    pal[2][3] = 255, pal[3][3] = c0 > c1 ? 255 : 0;
+                    for (int k = 0; k < 16; ++k) {
+                        const int x = bx + k % 4, y = by + k / 4;
+                        if (x < w && y < h) std::memcpy(full.px.data() + (size_t(y) * size_t(w) + size_t(x)) * 4, pal[(idx >> (30 - 2 * k)) & 3], 4);
+                    }
+                }
+    } else {
+        throw Bad("unexpected Wii sprite texture format");
+    }
+    if (x0 < 0 || y0 < 0 || x1 > w || y1 > h || x1 <= x0 || y1 <= y0) throw Bad("damaged Wii sprite record");
+    Rgba r{x1 - x0, y1 - y0, {}};
+    for (int y = y0; y < y1; ++y)
+        r.px.insert(r.px.end(), full.px.begin() + (ptrdiff_t(y) * w + x0) * 4, full.px.begin() + (ptrdiff_t(y) * w + x1) * 4);
+    return r;
+}
+// One DXT5 block from 16 r g b a texels: alpha endpoints max / min (8 steps), colour endpoints the bounding box's ends
+// of the visible texels (4 colours).
+void dxt5_block(const uint8_t (*t)[4], uint8_t* o) {
+    int amin = 255, amax = 0, lo[3] = {255, 255, 255}, hi[3] = {0, 0, 0};
+    for (int k = 0; k < 16; ++k) {
+        amin = std::min(amin, int(t[k][3])), amax = std::max(amax, int(t[k][3]));
+        if (t[k][3] < 8) continue;
+        for (int c = 0; c < 3; ++c) lo[c] = std::min(lo[c], int(t[k][c])), hi[c] = std::max(hi[c], int(t[k][c]));
+    }
+    if (hi[0] < lo[0]) lo[0] = lo[1] = lo[2] = hi[0] = hi[1] = hi[2] = 0;
+    o[0] = uint8_t(amax), o[1] = uint8_t(amin);
+    int av[8] = {amax, amin};
+    for (int i = 1; i < 7; ++i) av[i + 1] = ((7 - i) * amax + i * amin) / 7;
+    uint64_t abits = 0;
+    for (int k = 0; k < 16; ++k) {
+        int best = 0;
+        for (int i = 1; i < 8; ++i) if (std::abs(av[i] - t[k][3]) < std::abs(av[best] - t[k][3])) best = i;
+        if (amax == amin) best = 0;
+        abits |= uint64_t(best) << (3 * k);
+    }
+    for (int i = 0; i < 6; ++i) o[2 + i] = uint8_t(abits >> (8 * i));
+    auto pack = [](const int* c) { return uint16_t((c[0] * 31 + 127) / 255 << 11 | (c[1] * 63 + 127) / 255 << 5 | (c[2] * 31 + 127) / 255); };
+    uint16_t c0 = pack(hi), c1 = pack(lo);
+    if (c0 < c1) std::swap(c0, c1);
+    auto unpack = [](uint16_t c, int* v) { v[0] = ((c >> 11) & 31) * 255 / 31, v[1] = ((c >> 5) & 63) * 255 / 63, v[2] = (c & 31) * 255 / 31; };
+    int pal[4][3];
+    unpack(c0, pal[0]), unpack(c1, pal[1]);
+    for (int c = 0; c < 3; ++c) pal[2][c] = (2 * pal[0][c] + pal[1][c]) / 3, pal[3][c] = (pal[0][c] + 2 * pal[1][c]) / 3;
+    uint32_t cbits = 0;
+    for (int k = 0; k < 16; ++k) {
+        int best = 0, bd = 1 << 30;
+        for (int i = 0; i < 4; ++i) {
+            const int d = (pal[i][0] - t[k][0]) * (pal[i][0] - t[k][0]) + (pal[i][1] - t[k][1]) * (pal[i][1] - t[k][1]) + (pal[i][2] - t[k][2]) * (pal[i][2] - t[k][2]);
+            if (d < bd) bd = d, best = i;
+        }
+        cbits |= uint32_t(best) << (2 * k);
+    }
+    o[8] = uint8_t(c0), o[9] = uint8_t(c0 >> 8), o[10] = uint8_t(c1), o[11] = uint8_t(c1 >> 8);
+    for (int i = 0; i < 4; ++i) o[12 + i] = uint8_t(cbits >> (8 * i));
+}
+void convert_hud(const fs::path& wii, const fs::path& media, const fs::path& dir) {
+    const Bytes gb = read_file(wii / "spr" / "ANIME_GAME.gvx");
+    const View g{gb.data(), gb.size()};
+    const bool ninja = g_mode == "ninja";
+    const uint32_t ntex = g.be32(0), toff = g.be32(4), nspr = g.be32(8), soff = g.be32(12);
+    std::vector<Rgba> spr;
+    for (uint32_t idx : {ninja ? 0x00u : 0x17u, ninja ? 0x16u : 0x18u}) {
+        if (idx >= nspr) throw Bad("Wii sprite missing");
+        const size_t r = size_t(soff) + idx * 0x20u;
+        const uint32_t t = g.be32(r);
+        if (t >= ntex) throw Bad("damaged Wii sprite record");
+        const size_t at = size_t(toff) + 4u * ntex + g.be32(toff + 4u * t) + 16u;
+        if (g.be32(at) != 0x47565254) throw Bad("unexpected Wii sprite texture");  // "GVRT"
+        Rgba s = gx_sprite(g.sub(at + 16, g.n - at - 16), g.u8(at + 11), g.be16(at + 12), g.be16(at + 14), g.be16(r + 24),
+                           g.be16(r + 26), g.be16(r + 28), g.be16(r + 30));
+        if (spr.empty())  // the name: alpha from brightness
+            for (size_t k = 0; k < s.px.size(); k += 4) s.px[k + 3] = std::max({s.px[k], s.px[k + 1], s.px[k + 2]});
+        spr.push_back(std::move(s));
+    }
+    Bytes a = read_file(media / "spr_anime_game.xts");
+    const View av{a.data(), a.size()};
+    const uint32_t xpr = av.le32(4), atex = av.le32(8), lst = av.le32(12), aspr = av.le32(16), arec = av.le32(20);
+    if (av.le32(xpr) != 0x30525058 || atex != 11 || arec + aspr * 0x20 != lst) throw Bad("unexpected spr_anime_game.xts");
+    constexpr int kTex = 10, kSize = 1024;
+    const size_t th = xpr + 12 + 20 * kTex;
+    if (av.le32(th + 12) != 0x0aa10f2a) throw Bad("unexpected spr_anime_game.xts texture");
+    const size_t data = xpr + av.le32(xpr + 8) + av.le32(th + 4);
+    av.need(data, size_t(kSize) * kSize);
+    // placed at record rows 600+ (empty), x 0, 96, ... (on the 4-texel block grid, apart)
+    Bytes recs;
+    int x = 0;
+    const int y0 = 600;
+    for (const Rgba& s : spr) {
+        // stored row of sprite row r: kSize - 1 - (y0 + r); blocks over that span
+        const int top = kSize - y0 - s.h, bot = kSize - 1 - y0;  // stored rows
+        for (int by = top / 4 * 4; by <= bot; by += 4)
+            for (int bx = x; bx < x + s.w; bx += 4) {
+                uint8_t t[16][4] = {};
+                for (int k = 0; k < 16; ++k) {
+                    const int sx = bx + k % 4 - x, sr = by + k / 4, sy = kSize - 1 - sr - y0;
+                    if (sx >= 0 && sx < s.w && sy >= 0 && sy < s.h) std::memcpy(t[k], s.px.data() + (size_t(sy) * size_t(s.w) + size_t(sx)) * 4, 4);
+                }
+                dxt5_block(t, a.data() + data + (size_t(by / 4) * (kSize / 4) + size_t(bx / 4)) * 16);
+            }
+        put32(recs, kTex);
+        put32(recs, 0);
+        for (float f : {float(x) / kSize, float(y0) / kSize, float(x + s.w) / kSize, float(y0 + s.h) / kSize}) {
+            uint32_t u;
+            std::memcpy(&u, &f, 4);
+            put32(recs, u);
+        }
+        for (int v : {x, y0, x + s.w, y0 + s.h}) recs.push_back(uint8_t(v)), recs.push_back(uint8_t(v >> 8));
+        x += (s.w + 3) / 4 * 4 + 32;
+    }
+    a.insert(a.begin() + ptrdiff_t(lst), recs.begin(), recs.end());
+    const uint32_t grow = uint32_t(recs.size());
+    for (auto [o, v] : {std::pair<size_t, uint32_t>{4, xpr + grow}, {12, lst + grow}, {16, aspr + uint32_t(spr.size())}})
+        std::memcpy(a.data() + o, &v, 4);
+    std::ofstream f(dir / "spr_anime_game.xts", std::ios::binary);
+    f.write(reinterpret_cast<const char*>(a.data()), std::streamsize(a.size()));
+    std::ofstream h(dir / "hud.txt");
+    h << std::hex << (0x1130000u | aspr) << ' ' << (0x1130000u | (aspr + 1)) << '\n';
+    if (!f || !h) throw Bad("can't write spr_anime_game.xts");
+}
+
+// The mode's weapon, as the Wii gives it to every player at a mission's start: Ninja mode's SHURIKEN (weapon 43),
+// Paradise mode's WATERGUN (weapon 39), from the Wii program's weapon tables (USA main.dol, the import checks its
+// SHA-1): parameters 0x803e7350 + id * 0x64 (the arcade's layout, 0x244000), types 0x803e8480 + id * 0x24 (+0 the
+// name, checked). Written to weapon.txt as "id word0 .. word24" (hex) in the arcade's terms: the timing word +0x18
+// doubled (the Wii halves it: arcade 0x14 = Wii 0xa for the crossbow), the class (+0x60) the crossbow's, 6 (the Wii's
+// classes 7-10 are its new weapons; the arcade's motions go by class). hooks.cpp serves it to the game.
+void convert_weapon(const fs::path& wii, const fs::path& dir) {
+    const Bytes d = read_file(wii.parent_path() / "sys" / "main.dol");
+    const View v{d.data(), d.size()};
+    auto off = [&](uint32_t a) -> size_t {
+        for (int i = 0; i < 18; ++i) {
+            const uint32_t o = v.be32(4 * i), at = v.be32(0x48 + 4 * i), n = v.be32(0x90 + 4 * i);
+            if (n && a >= at && a - at < n) return o + (a - at);
+        }
+        throw Bad("main.dol: address not in the program");
+    };
+    const bool ninja = g_mode == "ninja";
+    const uint32_t id = ninja ? 43 : 39;
+    const char* want = ninja ? "SHURIKEN" : "WATERGUN";
+    const size_t name = off(v.be32(off(0x803e8480u + id * 0x24u)));
+    if (std::strncmp(reinterpret_cast<const char*>(d.data()) + name, want, std::strlen(want) + 1) != 0)
+        throw Bad(std::string("main.dol: no ") + want + " at its place");
+    std::ofstream f(dir / "weapon.txt");
+    f << std::hex << id;
+    const size_t prm = off(0x803e7350u + id * 0x64u);
+    for (uint32_t k = 0; k < 25; ++k) {
+        uint32_t w = v.be32(prm + 4 * k);
+        if (k == 0x18 / 4) w *= 2;
+        if (k == 0x60 / 4) w = 6;
+        f << ' ' << w;
+    }
+    f << '\n';
+    if (!f) throw Bad("can't write weapon.txt");
+}
+
 bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, const fs::path& out, const std::string& mode,
              std::string* error) {
     g_mode = mode;
@@ -1863,6 +2186,24 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
             std::fprintf(stderr, "[ninja] voices: not converted (%s)\n", e.what());
             fs::remove_all(tmp / "voice", ec);
         }
+        try {
+            convert_sounds(wii, media, tmp);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[ninja] water gun sounds: not converted (%s)\n", e.what());
+            fs::remove(tmp / "snd_gen.bin", ec);
+        }
+        try {
+            convert_hud(wii, media, tmp);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[ninja] weapon HUD: not converted (%s)\n", e.what());
+            fs::remove(tmp / "spr_anime_game.xts", ec);
+            fs::remove(tmp / "hud.txt", ec);
+        }
+        try {
+            convert_weapon(wii, tmp);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[ninja] weapon: not converted (%s)\n", e.what());
+        }
         {
             std::ofstream f(tmp / "bones.txt");  // (entry address, the bones: patch_program)
             for (const auto& [e, b] : patches) {
@@ -1882,6 +2223,27 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
     fs::rename(tmp, out, ec);
     if (ec && error) *error = ec.message();
     return !ec;
+}
+
+bool hud_texture(std::vector<uint8_t>& now, std::vector<uint8_t>& orig) {
+    const fs::path dir = overlay_dir();
+    std::error_code ec;
+    if (dir.empty() || !fs::exists(dir / "spr_anime_game.xts", ec)) return false;
+    auto tex10 = [](const fs::path& p, std::vector<uint8_t>& out) {
+        const Bytes a = read_file(p);
+        const View v{a.data(), a.size()};
+        const uint32_t xpr = v.le32(4);
+        const size_t at = xpr + size_t(v.le32(xpr + 8)) + v.le32(xpr + 12 + 20 * 10 + 4);
+        v.need(at, 1024 * 1024);
+        out.assign(a.begin() + ptrdiff_t(at), a.begin() + ptrdiff_t(at + 1024 * 1024));
+    };
+    try {
+        tex10(dir / "spr_anime_game.xts", now);
+        tex10(game_dir() / "media" / "spr_anime_game.xts", orig);
+    } catch (const std::exception&) {
+        return false;
+    }
+    return true;
 }
 
 void patch_program() {

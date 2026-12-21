@@ -18,6 +18,7 @@
 #include "gsq/recomp.h"
 #include "game_state.h"
 #include "ninja.h"
+#include "kernel/mm.h"
 #include "kernel/ps.h"
 #include "scheduler.h"
 #include "platform.h"
@@ -265,24 +266,73 @@ void remember_outputs() {
     }
 }
 
-// The Wii modes' weapon (setting wii_mode): Ninja mode's throwing stars and Paradise mode's water gun are the
-// crossbow (ABG1, weapon 25: its shots fly; the converted common objects turn its arrow into a star / a dolphin).
-// The gun in hand becomes it during play; the event weapons (the sniper sections' CAC80, class 7+) stay.
+// The Wii modes' weapon (setting wii_mode), as the Wii hands it out: every player gets the mode's own weapon at play
+// (Ninja: the SHURIKEN, Wii weapon 43; Paradise: a WATERGUN, 39). Its parameters come from the player's Wii program
+// (ninja.cpp convert_weapon -> weapon.txt) into guest memory, served under the Wii's id by the arcade's id lookup
+// fn_00019fc0 (eax id, ecx != 0: the type entry, else the parameters; arcade ids 0-36). Both are projectiles: the
+// converted common objects make the crossbow's flying arrow a throwing star / a dolphin. Its type entry (HUD frame /
+// name / icon sprites, shell casing, sounds) is the crossbow's with the Wii's name and icon (hud.txt). Event weapons
+// (the sniper sections' CAC80, class 7+) stay.
+struct WiiWeapon {
+    uint32_t id = 0, param = 0, type = 0;
+};
+const WiiWeapon& wii_weapon() {
+    static const WiiWeapon w = [] {
+        WiiWeapon r;
+        const std::filesystem::path dir = ninja::overlay_dir();
+        if (dir.empty()) return r;
+        FILE* f = std::fopen((dir / "weapon.txt").string().c_str(), "r");
+        if (!f) return r;
+        uint32_t id = 0, words[25];
+        bool ok = std::fscanf(f, "%x", &id) == 1 && id > 36 && id < 64;
+        for (uint32_t& x : words) ok = ok && std::fscanf(f, "%x", &x) == 1;
+        std::fclose(f);
+        if (!ok) return r;
+        constexpr uint32_t kCrossbowType = 0x244E78u + 25u * 0x24u;
+        const uint32_t mem = kernel::mm::pool_alloc(0x64 + 0x24);
+        if (!mem) return r;
+        for (uint32_t k = 0; k < 25; ++k) wr<uint32_t>(mem + 4 * k, words[k]);
+        for (uint32_t k = 0; k < 0x24; k += 4) wr<uint32_t>(mem + 0x64 + k, rd<uint32_t>(kCrossbowType + k));
+        // HUD name / icon: the Wii's sprites added to the arcade's set (ninja.cpp convert_hud -> hud.txt), else the
+        // crossbow's
+        if (FILE* h = std::fopen((dir / "hud.txt").string().c_str(), "r")) {
+            uint32_t text = 0, icon = 0;
+            if (std::fscanf(h, "%x %x", &text, &icon) == 2 && (text >> 16) == 0x113 && (icon >> 16) == 0x113)
+                wr<uint32_t>(mem + 0x64 + 8, text), wr<uint32_t>(mem + 0x64 + 0x0C, icon);
+            std::fclose(h);
+        }
+        // (the sprites' atlas keeps its place in the widescreen HUD rules, which know it by content)
+        if (std::vector<uint8_t> now, orig; ninja::hud_texture(now, orig))
+            gpu::pgraph::glb::alias_texture(now.data(), orig.data(), now.size());
+        r = {id, mem, mem + 0x64};
+        std::fprintf(stderr, "[wii] the mode's weapon: Wii weapon %u (magazine %u)\n", id, words[1]);
+        return r;
+    }();
+    return w;
+}
+bool wii_weapon_lookup(Cpu& c) {
+    const WiiWeapon& w = wii_weapon();
+    if (!w.id || c.eax != w.id) return false;
+    c.eax = c.ecx ? w.type : w.param;
+    c.esp += 4;  // (returned)
+    return true;
+}
 void wii_loadout() {
     static const bool on = !ninja::overlay_dir().empty();
     if (!on) return;
-    constexpr uint32_t kCrossbow = 0x244000u + 25u * 0x64u, kCrossbowType = 0x2451fcu;
+    const WiiWeapon& ww = wii_weapon();
+    if (!ww.id) return;
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) != 2) continue;
         const uint32_t w = player_weapon(p);
-        if (!w || rd<uint32_t>(w) == kCrossbow || rd<int32_t>(rd<uint32_t>(w) + 0x60) >= 7) continue;
-        wr<uint32_t>(w, kCrossbow);
-        // +4: the weapon-type entry (list 0x244e78, 0x24 each: name, HUD frame/text/icon sprites, colour, shell
-        // casing, ?, shot and reload sounds) -> the crossbow's, so the HUD shows the crossbow and no brass flies.
-        wr<uint32_t>(w + 4, kCrossbowType);
-        wr<int32_t>(w + 0x0C, rd<int32_t>(kCrossbow + 4));
-        wr<int32_t>(w + 0x20, rd<int32_t>(kCrossbow + 0x54));  // firing mode: the crossbow's own (single shots)
-        std::fprintf(stderr, "[wii] player %d's weapon -> the mode's (crossbow)\n", p + 1);
+        if (!w || rd<uint32_t>(w) == ww.param || rd<int32_t>(rd<uint32_t>(w) + 0x60) >= 7) continue;
+        // The slot: +0 parameters, +4 type entry, +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.
+        wr<uint32_t>(w, ww.param);
+        wr<uint32_t>(w + 4, ww.type);
+        wr<uint32_t>(w + 8, ww.id);
+        wr<int32_t>(w + 0x0C, rd<int32_t>(ww.param + 4));
+        wr<int32_t>(w + 0x20, rd<int32_t>(ww.param + 0x54));
+        std::fprintf(stderr, "[wii] player %d's weapon -> the mode's (Wii weapon %u)\n", p + 1, ww.id);
     }
 }
 
@@ -1058,6 +1108,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x00082210: return wide_aim(c);
         case 0x0007f110: return mission_max_level(c);
         case 0x0002c000: return card_record_copy(c);
+        case 0x00019fc0: return wii_weapon_lookup(c);
         case 0x0009ab50: return ninja_costume(c, 0x22C038);
         case 0x0009ab90: return ninja_costume(c, 0x22C0B8);
         case 0x00082690: aim_calibrated(c); return false;
