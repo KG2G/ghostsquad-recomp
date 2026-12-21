@@ -737,31 +737,42 @@ void gun_follow(int p, uint32_t model) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
         // (Small moves: the gun stays on its player's side. Turns: -y is toward the right, +x lifts the muzzle.)
-        K v{0.035f, 0.06f, -0.12f, 0.15f, 0.035f, 0.035f};  // (user: less sideways travel, subtle kick)
+        K v{0.035f, 0.06f, -0.12f, 0.15f, 0.03f, 0.05f};  // (user: less sideways travel, subtle kick)
         if (const char* e = std::getenv("GSQUAD_TEST_GUN_AIM"))
             std::sscanf(e, "%f,%f,%f,%f,%f,%f", &v.px, &v.py, &v.yaw, &v.pitch, &v.kz, &v.kp);
         return v;
     }();
     float x = 320, y = 240;
     game_aim(p, x, y);
-    const float ax = std::clamp((x - 320.0f) / 320.0f, -1.2f, 1.2f), ay = std::clamp((240.0f - y) / 240.0f, -1.0f, 1.0f);
-    // Recoil: each shot adds to a target the kick eases toward (about two frames up) while the target settles back
-    // (a few frames), so single shots give a quick jolt and a smooth return, and automatic fire a steady, capped
-    // push that shakes a little with each round.
-    struct Recoil { float target = 0, kick = 0; unsigned long seen = 0; };
+    // The gun trails the aim a little (eased each frame) instead of being bolted to it.
+    static float sax[kMaxPlayers], say[kMaxPlayers];
+    sax[p] += (std::clamp((x - 320.0f) / 320.0f, -1.2f, 1.2f) - sax[p]) * 0.35f;
+    say[p] += (std::clamp((240.0f - y) / 240.0f, -1.0f, 1.0f) - say[p]) * 0.35f;
+    const float ax = sax[p], ay = say[p];
+    // Recoil: a shot snaps the gun back and the muzzle up at once, then a damped spring brings it home in about five
+    // frames with a slight settle past rest; each shot also nudges it a little sideways and rolls it at random (more
+    // for shotguns, snipers and the grenade launcher, less for handguns and automatic fire).
+    struct Recoil { float x = 0, v = 0, yaw = 0, roll = 0; unsigned long seen = 0; uint32_t rng = 0x9E3779B9u; };
     static Recoil rc[kMaxPlayers];
     Recoil& r = rc[p];
     const unsigned long shot = g_gun_kick_vb[p].load(std::memory_order_relaxed);
     if (shot != r.seen) {
         r.seen = shot;
-        r.target = std::min(r.target + 1.0f, 1.0f);
+        const uint32_t w = player_weapon(p), prm = w ? rd<uint32_t>(w) : 0;
+        const int cls = prm ? rd<int32_t>(prm + 0x60) : -1;
+        const float scale = cls == 4 || cls == 5 || cls == 6 ? 1.6f : cls == 3 ? 0.8f : 0.6f;
+        auto rnd = [&r] { r.rng = r.rng * 1664525u + 1013904223u; return float(r.rng >> 8) / float(1u << 24) * 2.0f - 1.0f; };
+        r.x = std::min(r.x + scale, 1.6f), r.v = 0;
+        r.yaw = rnd() * 0.25f * scale, r.roll = rnd() * 0.4f * scale;
         static const bool trace_k = std::getenv("GSQUAD_TRACE_GUN") != nullptr;
-        if (trace_k) std::fprintf(stderr, "[gun] P%d shot at vblank %lu: kick\n", p + 1, shot);
+        if (trace_k) std::fprintf(stderr, "[gun] P%d shot at vblank %lu: kick %.2f\n", p + 1, shot, scale);
+    } else {
+        r.v = r.v * 0.5f - r.x * 0.25f;
+        r.x += r.v;
+        r.yaw *= 0.7f, r.roll *= 0.7f;
+        if (std::fabs(r.x) < 0.002f && std::fabs(r.v) < 0.002f) r.x = r.v = 0;
     }
-    r.kick += (r.target - r.kick) * 0.7f;
-    r.target *= 0.72f;
-    if (r.target < 0.002f && r.kick < 0.002f) r.target = r.kick = 0;
-    const float kick = r.kick;
+    const float kick = r.x;
 
     // GSQUAD_TEST_GUN_RECOIL_SHOT=1 (test): a picture at a shot's strongest kick, and one at rest just before.
     static const bool recoil_shot = std::getenv("GSQUAD_TEST_GUN_RECOIL_SHOT") != nullptr;
@@ -837,7 +848,8 @@ void gun_follow(int p, uint32_t model) {
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
     const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.003f, B[2] - kick * k.kz},
-                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw, side * B[5]};
+                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw + r.yaw * k.kp * 0.5f,
+                            side * B[5] + r.roll * k.kp * 0.5f};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
     for (uint32_t base : {0x2C8u, 0x304u})
