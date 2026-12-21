@@ -53,6 +53,7 @@
 #include "gsq/memory.h"
 #include "gsq/recomp.h"
 #include "xbe.h"
+namespace gsq::ninja { void patch_program(); }  // (games/ghostsquad/ninja.h)
 
 using namespace gsq;
 
@@ -275,6 +276,7 @@ int main(int argc, char** argv) {
     gpu::init_hardware();
     log::header();
     if (!load_xbe(*xbe, err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
+    ninja::patch_program();  // (Ninja mode: the converted enemies' part bone lists, before the game reads them)
 
     io::outputs::start();
     std::printf("[main] starting guest at %08x\n", xbe->entry);
