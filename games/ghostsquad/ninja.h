@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace gsq::ninja {
-// The folder with the converted files when a Wii mode is on (GSQUAD_WII_MODE=ninja / paradise) and the Wii content is
+// The folder with the converted files when a Wii mode is on (GSQUAD_GAME_MODE=ninja / paradise) and the Wii content is
 // imported, converting first if that wasn't done yet (or was done by an older version); empty otherwise.
 std::filesystem::path overlay_dir();
 // The game screen sprite texture the mode's weapon name / icon went into (convert_hud): its bytes as converted and as
