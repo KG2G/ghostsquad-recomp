@@ -139,6 +139,9 @@ static unsigned g_turbo_polls[2] = {0, 0};
 static std::atomic<bool> g_single_shot[2] = {false, false};
 void set_single_shot_weapon(int p, bool single) { g_single_shot[p & 1] = single; }
 bool single_shot_weapon(int p) { return g_single_shot[p & 1]; }
+static std::atomic<int> g_turbo_period[2] = {4, 4};
+void set_turbo_period(int p, int polls) { g_turbo_period[p & 1] = std::max(polls, 4); }
+int turbo_period(int p) { return g_turbo_period[p & 1]; }
 static std::atomic<bool> g_change_taken[2] = {false, false};
 void set_change_taken(int p, bool taken) { g_change_taken[p & 1] = taken; }
 bool change_taken(int p) { return g_change_taken[p & 1]; }
@@ -169,7 +172,7 @@ CabinetState state() {
     CabinetState st = det::g_on ? g_det_state : live_state();
     if (turbo_on())
         for (int p = 0; p < 2; ++p)
-            if (st.gun[p].trigger && g_single_shot[p] && g_turbo_polls[p] > 0) st.gun[p].trigger = (g_turbo_polls[p] - 1) % 4 < 2;
+            if (st.gun[p].trigger && g_single_shot[p] && g_turbo_polls[p] > 0) st.gun[p].trigger = (g_turbo_polls[p] - 1) % unsigned(g_turbo_period[p].load()) < 2;
     return st;
 }
 

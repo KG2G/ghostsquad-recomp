@@ -1688,9 +1688,10 @@ void update() {
                 if (!rapid_since[i]) rapid_since[i] = now;
                 constexpr Uint64 kHalf = 2'000'000'000ull / 60;  // 2 polls
                 const long long phase = (long long)((now - rapid_since[i]) / kHalf);
-                const bool pulled = !io::single_shot_weapon(i) || phase % 2 == 0;  // (a machine gun: held)
+                const long long every = io::turbo_period(i) / 2;  // (in 2-poll phases)
+                const bool pulled = !io::single_shot_weapon(i) || phase % every == 0;  // (a machine gun: held)
                 const bool single = io::single_shot_weapon(i);
-                if (phase != rapid_phase[i] && phase % 2 == 0 && (single || rapid_phase[i] < 0)) {  // a new pull
+                if (phase != rapid_phase[i] && phase % every == 0 && (single || rapid_phase[i] < 0)) {  // a new pull
                     if (!pr[0]) p.press_ns[0] = now;
                     ++pr[0];
                 }
