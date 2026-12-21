@@ -428,6 +428,23 @@ void per_vblank() {
             std::fprintf(stderr, "[hit] vblank %lu: P1 state %d life %d\n", vb, st, life);
         last_st = st, last_life = life;
     }
+    // The game's own heaps (table 0x4649C0, 0x2C each: +0 start, +4 size, +8 block list head; a block: +4 size,
+    // +8 flags (1 = used), +0x10 next): the least free space seen, per heap (0 = main, 1 = textures).
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_HEAPS") != nullptr; tr && vb % 15 == 0) {
+        static uint32_t least[2] = {~0u, ~0u};
+        for (uint32_t h = 0; h < 2; ++h) {
+            const uint32_t head = rd<uint32_t>(0x4649C0 + h * 0x2C + 8);
+            if (!head) continue;
+            uint32_t free_b = 0, big = 0, n = 0;
+            for (uint32_t b = rd<uint32_t>(head + 0x10); b && b != head && n < 100000; b = rd<uint32_t>(b + 0x10), ++n)
+                if (!(rd<uint8_t>(b + 8) & 1)) free_b += rd<uint32_t>(b + 4), big = std::max(big, rd<uint32_t>(b + 4));
+            if (free_b < least[h]) {
+                least[h] = free_b;
+                std::fprintf(stderr, "[heap] vblank %lu: heap %u free %u KB (largest %u KB, %u blocks)\n", vb, h,
+                             free_b / 1024, big / 1024, n);
+            }
+        }
+    }
     game_outputs();
     cheats();
     remember_outputs();

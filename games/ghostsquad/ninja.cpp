@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 20;
+constexpr int kVersion = 27;
 
 struct Bad : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -170,7 +170,7 @@ struct Vtx {
     std::vector<std::pair<int, float>> w;  // (matrix, weight)
 };
 struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; };  // (mesh: its vertex list)
-struct Mat { int diffuse = -1, spec = -1; };  // indices into the model's texture names
+struct Mat { int diffuse = -1, spec = -1; uint32_t flags = 0; };  // indices into the model's texture names; flags: word 0 (0x20000: drawn added on, sparks)
 struct NN {
     View b;
     uint32_t obj = 0;
@@ -209,7 +209,7 @@ struct NN {
         std::vector<Mat> r;
         for (uint32_t i = 0; i < nMat; ++i) {
             const size_t m = P(b.be32(P(pMat) + 8 * i + 4));
-            r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29))});
+            r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29)), b.be32(m)});
             if (std::getenv("GSQUAD_TRACE_NINJA_MAT")) {
                 std::fprintf(stderr, "[ninja] mat %u type %08x:", i, b.be32(P(pMat) + 8 * i));
                 for (int k = 0; k < 32; ++k) std::fprintf(stderr, " %08x", b.be32(m + 4 * size_t(k)));
@@ -454,6 +454,13 @@ std::vector<std::pair<std::string, View>> set_entries(const Bytes& d) {
     return r;
 }
 
+// The Wii draws its models without back-face culling. The arcade's materials have a double-sided kind (bit 0x4:
+// 0x5406 hair cards, paper chips); GSQUAD_NINJA_BACKCOPY=1 (testing) writes each triangle twice instead, as before.
+bool back_copies() {
+    static const bool b = std::getenv("GSQUAD_NINJA_BACKCOPY") && !std::strcmp(std::getenv("GSQUAD_NINJA_BACKCOPY"), "1");
+    return b;
+}
+
 // ---- arcade object writer --------------------------------------------------------------------------
 struct Templates { std::array<uint32_t, 22> opaque{}, transl{}; Bytes light; };
 
@@ -518,6 +525,7 @@ Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<i
         auto m = key.first ? t.transl : t.opaque;
         const auto tx = texmap.count(key.second) ? texmap.at(key.second) : std::pair{0, -1};
         m[0] = 0;
+        if ((m[1] & 0xff00) == 0x5400 && !back_copies()) m[1] |= 0x4;  // (double-sided: no back-face culling)
         m[6] = uint32_t(tx.first);
         m[11] = uint32_t(tx.second >= 0 ? tx.second : tx.first);
         mats.push_back(m);
@@ -633,9 +641,28 @@ bool has_alpha(const Bytes& px) {
     return false;
 }
 
-// The texture pack: the arcade pack's own textures first, as they were (objects left as they were still use them by
-// index), then the converted ones (ids of their own, past the arcade's).
-Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t setid) {
+// The pack textures a model file's materials use (words 6 and 11 of each 88-byte material: indices into its pack).
+std::set<uint32_t> material_textures(const Bytes& mdl) {
+    const View v{mdl.data(), mdl.size()};
+    std::set<uint32_t> r;
+    const uint32_t n = v.le32(4), end = v.le32(0xc);
+    if (n > 4096) throw Bad("unexpected arcade file");
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t o = v.le32(0x10 + 4 * i), e = i + 1 < n ? v.le32(0x10 + 4 * (i + 1)) : end;
+        if (e < o + 0x24) continue;  // (an emptied object)
+        const uint32_t m0 = v.le32(o + 0x1c), m1 = v.le32(o + 0x20);
+        for (uint32_t a = o + m0; m0 <= m1 && a + 88 <= o + m1; a += 88)
+            for (uint32_t w : {24u, 44u})
+                if (const uint32_t t = v.le32(a + w); t < 0x10000) r.insert(t);
+    }
+    return r;
+}
+
+// The texture pack: the arcade pack's own textures first (objects left as they were still use them by index), then
+// the converted ones (ids of their own, past the arcade's). Arcade textures only the replaced objects used (`drop`)
+// keep their place but shrink to a blank 4x4: the game's texture heap (33 MB, about 2 MB of it left over in the
+// arcade game) can't hold both, and a full heap overwrites the memory below it (USB controller -> crash).
+Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t setid, const std::set<uint32_t>& drop) {
     const View ov{orig.data(), orig.size()};
     const uint32_t on = ov.le32(4), xpr = ov.le32(8), ids = ov.le32(0x10), nms = ov.le32(0x14);
     if (ov.le32(xpr) != 0x30525058) throw Bad("unexpected arcade file");  // "XPR0"
@@ -644,9 +671,32 @@ Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t se
     const uint32_t n = on + uint32_t(texs.size());
     uint32_t hdr = 0x800;
     while (12 + 20 * n + 4 > hdr) hdr += 0x800;
-    Bytes data(ov.p + xpr + ohdr, ov.p + xpr + ototal), res;
+    Bytes data, res;
     ov.need(xpr + 12, 20 * size_t(on));
-    res.insert(res.end(), ov.p + xpr + 12, ov.p + xpr + 12 + 20 * size_t(on));
+    ov.need(xpr + ohdr, ototal - ohdr);
+    std::vector<uint32_t> starts{ototal - ohdr};  // (each texture's data runs to the next one's start)
+    for (uint32_t i = 0; i < on; ++i) starts.push_back(ov.le32(xpr + 12 + 20 * i + 4));
+    std::sort(starts.begin(), starts.end());
+    std::map<uint32_t, uint32_t> moved;
+    for (uint32_t i = 0; i < on; ++i) {
+        const uint32_t e = xpr + 12 + 20 * i, common = ov.le32(e), off = ov.le32(e + 4), fmt = ov.le32(e + 12);
+        uint32_t w[5] = {common, off, ov.le32(e + 8), fmt, ov.le32(e + 16)};
+        if (drop.count(i) && common == 0x00040001 && off < ototal - ohdr) {
+            w[1] = uint32_t(data.size());  // (a blank each: the game sizes a texture by the next one's offset)
+            data.resize(data.size() + 0x80, 0);
+            w[3] = (fmt & 0xff) | 0x0cu << 8 | 1u << 16 | 2u << 20 | 2u << 24;  // (DXT1 4x4, one level)
+            w[4] = 0;
+        } else if (off < ototal - ohdr) {
+            auto [it, fresh] = moved.emplace(off, uint32_t(data.size()));
+            if (fresh) {
+                const uint32_t to = *std::upper_bound(starts.begin(), starts.end(), off);
+                data.insert(data.end(), ov.p + xpr + ohdr + off, ov.p + xpr + ohdr + to);
+                align(data, 0x80);
+            }
+            w[1] = it->second;
+        }
+        for (uint32_t v : w) put32(res, v);
+    }
     align(data, 0x80);
     for (const auto& t : texs) {
         const uint32_t fmt = 0x2a | t.cfmt << 8 | 1 << 16 | uint32_t(std::log2(t.w)) << 20 | uint32_t(std::log2(t.h)) << 24;
@@ -1004,12 +1054,16 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             }
             // The Wii draws its characters without back-face culling (open cloth: hakama, hood edges, sleeves): the
             // other side too, its normal turned round (else the inside of the cloth showed the scene through it).
-            OutTri back = o;
-            std::swap(back.v[1], back.v[2]);
-            for (auto& vv : back.v)
-                for (float& c : vv.nrm) c = -c;
+            // (drawn so by the arcade's double-sided material, kind bit 0x4: write_object; a back copy doubled the
+            // models and, with a stage's props, ran the game out of memory)
+            if (back_copies()) {
+                OutTri back = o;
+                std::swap(back.v[1], back.v[2]);
+                for (auto& vv : back.v)
+                    for (float& c : vv.nrm) c = -c;
+                per[part].push_back(back);
+            }
             per[part].push_back(std::move(o));
-            per[part].push_back(std::move(back));
             }
         for (size_t i = 0; i < parts.size(); ++i) {
             const uint32_t obj = parts[i].obj;
@@ -1023,6 +1077,15 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             fresh[obj & 0xffff] = write_object(per[i], int(bones[i].size()), texmap, t);
         }
     }
+    // Arcade objects the Ninja models already include: Havoc flying the helicopter (hav_gv_heli) -- the kite that
+    // takes the helicopter's place has the samurai Havoc strapped on (else a small soldier rides along beside him).
+    for (uint32_t i = 0; i < n; ++i)
+        if (!fresh.count(i) && std::string(spec.name) == "havoc" && obj_name(i) == "hav_gv_heli") {
+            OutTri none{0, 0, {}};
+            for (auto& v : none.v) v = OutVtx{{0, 0, 0}, {0, 1, 0}, {0, 0}, {}};
+            fresh[i] = write_object({none}, 1, {}, t);
+            if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] emptied arcade object %s %u %s\n", spec.name, i, obj_name(i).c_str());
+        }
     // The set: converted objects, the others as they were, then the names.
     Bytes out;
     for (uint32_t v : {0u, n, 0x10u, 0u}) put32(out, v);
@@ -1046,7 +1109,9 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     align(out, 4);
     set32(out, 0xc, uint32_t(out.size()));
     for (uint32_t v : noffs) put32(out, v);
-    const Bytes tp = write_texpack(texs, origtex, setid);
+    std::set<uint32_t> drop = material_textures(orig);
+    for (uint32_t t : material_textures(out)) drop.erase(t);
+    const Bytes tp = write_texpack(texs, origtex, setid, drop);
     for (const auto& [name, data] : {std::pair<const std::string*, const Bytes*>{&mdl, &out}, std::pair<const std::string*, const Bytes*>{&tex, &tp}}) {
         std::ofstream f(dir / *name, std::ios::binary);
         f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
@@ -1273,6 +1338,11 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
     }
     if (!have_o) throw Bad("unexpected arcade file");
     if (!have_t) transl = opaque;
+    // An object of a material that isn't a plain one (0x54xx): effect planes drawn added on (0x12xx, 0x14xx).
+    auto special = [&](uint32_t o) {
+        const View ao = arc.obj(o);
+        return ao.le32(0x1c) + 88 <= ao.le32(0x20) && (ao.le32(ao.le32(0x1c) + 4) & 0xff00) != 0x5400;
+    };
     std::vector<Box> boxes(arc.n);
     for (uint32_t i = 0; i < arc.n; ++i) boxes[i] = arc.box(i);
 
@@ -1417,9 +1487,18 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         }
         const std::vector<Tri> tris = jn.triangles();
         static const std::array<float, 16> ident{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        // A differently built model's effect planes (the entrance door's blast sparks: Wii materials drawn added on,
+        // flag 0x20000): the arcade's own effect objects (kind 0x12xx/0x14xx) stay as they were when the Wii model has
+        // such planes, and those triangles stay out of the whole model (else drawn solid: a black square on the door).
+        auto fx = [&](const Tri& t) { return t.mat >= 0 && size_t(t.mat) < mats.size() && (mats[size_t(t.mat)].flags & 0x20000); };
+        const bool has_fx = std::any_of(tris.begin(), tris.end(), fx);  // (else the effect objects go: a doll for a lamp)
         for (const auto& [oi, m, vl] : objs) {
             const uint32_t o = uint32_t(oi);
             if (fresh.count(o) || (owner.count(o) ? owner[o] != pi : fit(o, p) < 1000)) continue;
+            if (!same && special(o) && has_fx) {
+                if (trace) std::fprintf(stderr, "[ninja] %s object %u %s kept (effect material)\n", job.arcade, o, arc.name(o).c_str());
+                continue;
+            }
             std::vector<OutTri> out;
             auto put = [&](const Tri& t, const std::array<float, 16>& to_obj) {
                 const auto tm = texmap.find(t.mat);
@@ -1430,11 +1509,13 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
                     std::memcpy(a.v[c].uv, t.v[c].uv, 8);
                 }
                 std::swap(a.v[1], a.v[2]);  // (the Wii's front faces wind the other way)
-                OutTri back = a;  // (both sides: the Wii draws them so)
-                std::swap(back.v[1], back.v[2]);
-                for (auto& vv : back.v) for (float& c : vv.nrm) c = -c;
+                if (back_copies()) {  // (both sides: the Wii draws them so; else the double-sided material does it)
+                    OutTri back = a;
+                    std::swap(back.v[1], back.v[2]);
+                    for (auto& vv : back.v) for (float& c : vv.nrm) c = -c;
+                    out.push_back(back);
+                }
                 out.push_back(a);
-                out.push_back(back);
             };
             auto mtx_of = [](const Tri& t) { return t.v[0].w.empty() ? -1 : t.v[0].w[0].first; };
             const char* how = "empty";
@@ -1449,8 +1530,18 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
                     if (t.uv && mtx_of(t) == jafter) put(t, *jinv[jafter]);
             } else if (o == main) {
                 how = "whole";
+                if (const char* tw = std::getenv("GSQUAD_TRACE_NINJA_WHOLE"); tw && p.name == tw) {  // (testing: its nodes)
+                    std::map<std::pair<int, int>, Box> nb;
+                    for (const Tri& t : tris)
+                        if (t.uv) for (const auto& v : t.v) nb[{mtx_of(t), t.mat}].add(v.pos);
+                    for (const auto& [k, b] : nb)
+                        std::fprintf(stderr, "[ninja] whole %s matrix %d mat %d (%s): %g %g %g .. %g %g %g (%d)\n", tw, k.first, k.second,
+                                     k.second >= 0 && size_t(k.second) < mats.size() && mats[size_t(k.second)].diffuse >= 0 &&
+                                     size_t(mats[size_t(k.second)].diffuse) < names.size() ? names[size_t(mats[size_t(k.second)].diffuse)].c_str() : "-",
+                                     b.mn[0], b.mn[1], b.mn[2], b.mx[0], b.mx[1], b.mx[2], b.n / 3);
+                }
                 for (const Tri& t : tris)
-                    if (t.uv && mtx_of(t) >= 0 && mtx_of(t) != jafter) put(t, ninv.count(m) ? *ninv[m] : ident);  // (model space -> the object's)
+                    if (t.uv && mtx_of(t) >= 0 && mtx_of(t) != jafter && !fx(t)) put(t, ninv.count(m) ? *ninv[m] : ident);  // (model space -> the object's)
             }
             if (out.empty()) {  // nothing of the Wii model there: an empty object
                 OutTri none{0, 0, {}};
@@ -1459,6 +1550,17 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
             }
             Templates t{opaque, transl, {}};
             const View ao = arc.obj(o);
+            // A same-shaped object whose own material is no plain one (the item cube's glow planes: kind 0x1200,
+            // drawn added on): it keeps that material, in the arcade object's pass (else black squares).
+            if (same && special(o)) {
+                const uint32_t m0 = ao.le32(0x1c);
+                {
+                    for (int k = 0; k < 22; ++k) t.opaque[size_t(k)] = ao.le32(m0 + 4 * uint32_t(k));
+                    t.transl = t.opaque;
+                    const int pass = (ao.le32(ao.le32(0)) & 1) ? 0 : 1;
+                    for (OutTri& tr : out) tr.pass = pass;
+                }
+            }
             const View l = ao.sub(ao.le32(0x20), 0x44);
             t.light.assign(l.p, l.p + 0x44);
             fresh[o] = write_object(out, 1, texmap, t);
@@ -1468,13 +1570,37 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
             if (trace) std::fprintf(stderr, "[ninja] %s %s: %s\n", job.arcade, p.name.c_str(), e.what());
         }
     const Bytes outm = arc.rebuild(fresh);
-    const Bytes tp = write_texpack(bank.texs, origtex, job.setid);
+    std::set<uint32_t> drop = material_textures(arc.data);
+    for (uint32_t t : material_textures(outm)) drop.erase(t);
+    if (!std::strcmp(job.arcade, "common") || !std::strcmp(job.arcade, "effect"))
+        drop.clear();  // (the game's own code draws some of these: debris splinters)
+    const Bytes tp = write_texpack(bank.texs, origtex, job.setid, drop);
     for (const auto& [name, data] : {std::pair<const std::string*, const Bytes*>{&mdl, &outm}, std::pair<const std::string*, const Bytes*>{&tex, &tp}}) {
         std::ofstream f(dir / *name, std::ios::binary);
         f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
         if (!f) throw Bad("can't write " + *name);
     }
     return true;
+}
+
+// ---- faces ---------------------------------------------------------------------------------------------
+// The talking characters' faces (media/ecd_<name>.bin, "FACE": 13 groups of control-point records) move the arcade
+// face mesh's vertices by their numbers; on a converted head those numbers are other vertices (the face torn into
+// shards while Havoc talks). The converted ones get a copy with every group empty: their faces stay still.
+void still_face(const fs::path& media, const fs::path& dir, const std::string& set) {
+    static const std::map<std::string, std::vector<const char*>> faces = {
+        {"havoc", {"havoc"}}, {"zimon", {"zimon"}}, {"president", {"president"}}, {"stage3", {"maccoy"}}};
+    const auto f = faces.find(set);
+    if (f == faces.end()) return;
+    for (const char* who : f->second) {
+        const std::string name = std::string("ecd_") + who + ".bin";
+        Bytes d = read_file(media / name);
+        if (d.size() < 0xe8 || View{d.data(), d.size()}.le32(0) != 0x45434146) throw Bad("unexpected arcade file");  // "FACE"
+        for (size_t k = 0; k < 13; ++k) set32(d, 0x80 + 4 * k, 0);  // (the groups' record counts)
+        std::ofstream o(dir / name, std::ios::binary);
+        o.write(reinterpret_cast<const char*>(d.data()), std::streamsize(d.size()));
+        if (!o) throw Bad("can't write " + name);
+    }
 }
 
 // ---- voices ---------------------------------------------------------------------------------------
@@ -1693,6 +1819,7 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
                 convert_set(wii, media, x, tmp, spec, p, ref);
                 patches.insert(p.begin(), p.end());
                 ++made;
+                still_face(media, tmp, spec.name);
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[ninja] %s: not converted (%s)\n", spec.name, e.what());
                 for (const char* pre : {"mdl_chr_", "tex_chr_"}) fs::remove(tmp / (std::string(pre) + spec.name + ".bin"), ec);
