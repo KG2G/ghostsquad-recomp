@@ -665,6 +665,9 @@ fs::path wii_root(const fs::path& picked) {
 bool wanted(const std::string& rel) {
     for (const char* dir : {"mdl/ninja/", "mdl/paradise/", "tex/ninja/", "tex/paradise/", "snd/ninja/", "snd/paradise/"})
         if (rel.rfind(dir, 0) == 0) return true;
+    // (and the normal enemy models: the skeletons the Ninja / Paradise ones are fitted to when theirs differ)
+    for (const char* set : {"guerrilla", "havoc", "heisi", "hostage", "kurofuku", "president", "stage3", "swat", "zimon"})
+        if (rel == std::string("mdl/objset_chr_") + set + ".gos") return true;
     return rel.rfind("tex/texset_chr_ninja_", 0) == 0 || rel.rfind("tex/texset_chr_paradise_", 0) == 0;
 }
 }  // namespace
