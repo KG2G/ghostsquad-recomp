@@ -949,6 +949,9 @@ void draw_retry(Draw& d) {
     dots(d);
 }
 
+// The loading picture's opacity: it fades out into the mission once the arcade's own briefing has gone.
+float g_loading_alpha = 1.0f;
+
 void publish() {
     if (g_screen == Screen::kNone) {
         game_overlay::set(nullptr);
@@ -959,13 +962,15 @@ void publish() {
         case Screen::kMenu: draw_menu(d); break;
         case Screen::kLevel: draw_level(d); break;
         case Screen::kRetry: draw_retry(d); break;
-        case Screen::kLoading:
-            d.wide_fill(rgba(0, 0, 0));
-            d.sprite(g_tr_sheet, kTrLoadImg, 0, 0, 1, kWhite, 640, 480);
+        case Screen::kLoading: {
+            const int a = int(255.0f * g_loading_alpha + 0.5f);
+            d.wide_fill(rgba(0, 0, 0, a));
+            d.sprite(g_tr_sheet, kTrLoadImg, 0, 0, 1, rgba(255, 255, 255, a), 640, 480);
             // (its left and right edges fade into the black sides)
-            d.fill_h(0, 0, 40, 480, rgba(0, 0, 0), rgba(0, 0, 0, 0));
-            d.fill_h(600, 0, 640, 480, rgba(0, 0, 0, 0), rgba(0, 0, 0));
+            d.fill_h(0, 0, 40, 480, rgba(0, 0, 0, a), rgba(0, 0, 0, 0));
+            d.fill_h(600, 0, 640, 480, rgba(0, 0, 0, 0), rgba(0, 0, 0, a));
             break;
+        }
         default: break;
     }
     game_overlay::set(d.done(++g_version));
@@ -1095,7 +1100,7 @@ uint32_t player_obj() {
 }
 void phase(Phase p) {
     g_phase = p, g_phase_vb = g_vb;
-    std::fprintf(stderr, "[training] %.2f s: phase %d (flow state %d)\n", log::uptime(), int(p), flow());
+    std::fprintf(stderr, "[training] %.2f s, vblank %lu: phase %d (flow state %d)\n", log::uptime(), g_vb, int(p), flow());
 }
 void build_routes() {
     if (g_info) return;
@@ -1166,6 +1171,8 @@ void end_exercise(bool retry) {
     phase(Phase::kExit);
 }
 
+constexpr unsigned long kLoadingOutFrom = 50, kLoadingOutEnd = 70;  // vblanks into the run
+
 void run_exercise() {
     const int st = flow();
     switch (g_phase) {
@@ -1179,11 +1186,18 @@ void run_exercise() {
             break;
         }
         case Phase::kSelect:
-            if (st == 14) open(Screen::kNone), phase(Phase::kRun);
+            if (st == 14) phase(Phase::kRun);  // (our loading picture stays up a little longer, see kRun)
             break;
         case Phase::kFailed: break;  // (Retry / End up, the game held; run_retry goes on)
         case Phase::kRun:
         case Phase::kCleared: {
+            if (g_screen == Screen::kLoading) {
+                // The arcade's "MISSION 1" briefing still shows for ~40 vblanks into state 14, fading into the
+                // mission: our loading picture stays up over it, then fades out into the mission itself.
+                const unsigned long t = g_vb - g_phase_vb;
+                if (t >= kLoadingOutEnd) g_loading_alpha = 1.0f, open(Screen::kNone);
+                else g_loading_alpha = t <= kLoadingOutFrom ? 1.0f : 1.0f - float(t - kLoadingOutFrom) / float(kLoadingOutEnd - kLoadingOutFrom);
+            }
             const uint32_t o = player_obj();
             const uint32_t route = o ? rd<uint32_t>(o + 0x100) : 0;
             const float frame = o ? rd<float>(o + 0x10C) : 0;
@@ -1482,7 +1496,7 @@ void per_vblank(unsigned long vblank) {
     // kernel/io.cpp reads them as silence meanwhile, voices_silenced().)
     static bool muted = false;
     // (and for half a second into the run: the arcade's mission-start sound bite starts just as our screen goes)
-    const bool starting = g_phase == Phase::kRun && g_vb - g_phase_vb < 30;
+    const bool starting = g_phase == Phase::kRun && g_vb - g_phase_vb < kLoadingOutEnd + 30;
     if (const bool m = (g_screen != Screen::kNone && !want_hold()) || starting; m != muted) {
         muted = m;
         g_voices_silenced = m;

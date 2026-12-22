@@ -1076,6 +1076,7 @@ void gp_mailbox() {
 }
 
 // ---------------------------------------------------------------- output
+SDL_AudioDeviceID g_device = 0;
 SDL_AudioStream* g_stream = nullptr;
 FILE* g_wav = nullptr;
 uint32_t g_wav_bytes = 0;
@@ -1156,6 +1157,24 @@ bool host_mix(float* buf, int frames) {  // (adds; false: nothing to play)
     }
     if (h.gain <= 0 && h.cur != h.want) h.cur = h.want, h.pos = 0;
     return true;
+}
+// Our own music and sounds go out on a stream of their own (bound to the same device), made by the device's own
+// audio thread when it wants more: the game's voice processing can stall (the guest busy loading a mission) and run
+// its queue dry -- that skip mustn't reach our music. (Without a device: mixed into the game's output.)
+SDL_AudioStream* g_host_stream = nullptr;
+std::atomic<uint32_t> g_host_frames{0};  // (made on it, for the trace)
+void SDLCALL host_stream_more(void*, SDL_AudioStream* s, int additional, int) {
+    constexpr int kMax = 1024;
+    float buf[kMax * 2];
+    g_host_frames.fetch_add(uint32_t((additional + 7) / 8), std::memory_order_relaxed);
+    for (int frames = (additional + 7) / 8; frames > 0;) {
+        const int n = std::min(frames, kMax);
+        std::fill(buf, buf + n * 2, 0.0f);
+        host_mix(buf, n);
+        for (int i = 0; i < n * 2; ++i) buf[i] = std::clamp(buf[i] * g_volume, -1.0f, 1.0f);
+        SDL_PutAudioStreamData(s, buf, n * 8);
+        frames -= n;
+    }
 }
 std::atomic<bool> g_quit{false}, g_thread_done{false};
 std::atomic<bool> g_paused{false};  // the pause menu
@@ -1311,7 +1330,7 @@ void frame_thread() {
         }
         if (g_paused.load(std::memory_order_relaxed)) {  // the pause menu: the voices stand still
             // (our own music plays on alone, at the device's pace)
-            if (g_stream && SDL_GetAudioStreamQueued(g_stream) < kTargetQueued) {
+            if (g_stream && !g_host_stream && SDL_GetAudioStreamQueued(g_stream) < kTargetQueued) {
                 std::fill(std::begin(buf), std::end(buf), 0.0f);
                 if (host_mix(buf, kFrame * kFramesPerChunk)) {
                     output(buf, kFrame * kFramesPerChunk);
@@ -1372,6 +1391,7 @@ void frame_thread() {
                 std::fprintf(stderr, "[apu] underruns %u, locked-voice skips %u, lock waits %u, frames while trapped %u halted %u, queued %d bytes\n",
                              g_stat.underruns, g_stat.locked_skips, g_stat.lock_waits, g_stat.idle_trapped, g_stat.idle_halted,
                              g_stream ? SDL_GetAudioStreamQueued(g_stream) : -1);
+                if (g_host_stream) std::fprintf(stderr, "[apu] own music stream: %u frames made\n", g_host_frames.exchange(0));
                 std::fprintf(stderr, "[apu] frames %u idle %u voice-frames %u traps %u fectl %#x sectl %#x ists %#x ien %#x\n",
                              g_stat.frames, g_stat.idle_frames, g_stat.voices, g_stat.traps, reg(FECTL), reg(SECTL),
                              reg(ISTS), reg(IEN));
@@ -1395,7 +1415,7 @@ void frame_thread() {
             }
         }
         if (g_stream && SDL_GetAudioStreamQueued(g_stream) == 0) ++g_stat.underruns;
-        host_mix(buf, kFrame * kFramesPerChunk);
+        if (!g_host_stream) host_mix(buf, kFrame * kFramesPerChunk);
         output(buf, kFrame * kFramesPerChunk);
     }
 }
@@ -1551,10 +1571,25 @@ void init(bool play) {
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
             std::fprintf(stderr, "[apu] SDL audio init failed: %s\n", SDL_GetError());
         } else {
+            // (the device opened on its own, the game's stream and ours bound to it: a device opened with
+            // SDL_OpenAudioDeviceStream takes no second stream)
             const SDL_AudioSpec spec{SDL_AUDIO_S16LE, 2, 48000};
-            g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-            if (!g_stream) std::fprintf(stderr, "[apu] no audio device: %s\n", SDL_GetError());
-            else SDL_ResumeAudioStreamDevice(g_stream);
+            g_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+            if (g_device) g_stream = SDL_CreateAudioStream(&spec, &spec);
+            if (g_stream && !SDL_BindAudioStream(g_device, g_stream)) SDL_DestroyAudioStream(g_stream), g_stream = nullptr;
+            if (!g_stream) {
+                std::fprintf(stderr, "[apu] no audio device: %s\n", SDL_GetError());
+                if (g_device) SDL_CloseAudioDevice(g_device), g_device = 0;
+            } else {
+                const SDL_AudioSpec fspec{SDL_AUDIO_F32, 2, 48000};
+                g_host_stream = SDL_CreateAudioStream(&fspec, &fspec);
+                if (g_host_stream && (!SDL_SetAudioStreamGetCallback(g_host_stream, host_stream_more, nullptr) ||
+                                      !SDL_BindAudioStream(g_device, g_host_stream))) {
+                    std::fprintf(stderr, "[apu] no stream for our own music (mixed into the game's): %s\n", SDL_GetError());
+                    SDL_DestroyAudioStream(g_host_stream);
+                    g_host_stream = nullptr;
+                }
+            }
         }
     }
     if (det::g_on) {
@@ -1569,9 +1604,17 @@ void shutdown() {
     g_quit = true;
     for (int i = 0; i < 200 && !g_thread_done.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     if (!g_thread_done.load()) std::_Exit(0);  // still busy: exit now rather than pull the device from under it
+    if (g_host_stream) {
+        SDL_DestroyAudioStream(g_host_stream);
+        g_host_stream = nullptr;
+    }
     if (g_stream) {
         SDL_DestroyAudioStream(g_stream);
         g_stream = nullptr;
+    }
+    if (g_device) {
+        SDL_CloseAudioDevice(g_device);
+        g_device = 0;
     }
     if (g_wav) {
         wav_header();
