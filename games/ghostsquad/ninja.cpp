@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 63;
+constexpr int kVersion = 64;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1078,7 +1078,11 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         // dark patches all over the hair. Left out, the hair turned see-through from behind (the far side's inner copy
         // fills the gaps of the hair texture's spikes). So the inner copy of each pair moves in a little, along its own
         // (inward) normals: the outer one in front from outside, the inner one still seen through the gaps.
+        // The arcade draws its see-through pass blended without depth writes, in triangle order: the two copies were
+        // not depth-sorted at all (the inner one on top wherever it came later). These materials go into the solid
+        // pass instead (alpha-tested, depth written; the hair's spikes cut out as on the Wii).
         constexpr float kInnerDepth = 0.003f;  // (3 mm)
+        std::set<int> twin_mats;
         {
             struct T { std::array<float, 3> c, n; };
             std::map<int, std::vector<std::pair<size_t, T>>> per_mat;
@@ -1133,7 +1137,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                         const int ha = hits(a.c, a.n), hb = hits(b.c, b.n);
                         float fa = 0, fb = 0;
                         for (int q = 0; q < 3; ++q) fa += a.n[size_t(q)] * (a.c[size_t(q)] - mid[size_t(q)]), fb += b.n[size_t(q)] * (b.c[size_t(q)] - mid[size_t(q)]);
-                        if ((ha > hb || (ha == hb && fa < fb)) && !drop[v[j].first]) drop[v[i].first] = true, ++dropped;
+                        if ((ha > hb || (ha == hb && fa < fb)) && !drop[v[j].first]) drop[v[i].first] = true, ++dropped, twin_mats.insert(mat);
                         break;
                     }
             }
@@ -1293,7 +1297,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             const auto tm = texmap.find(tri.mat);
             const bool alpha = tm != texmap.end() && tm->second.first >= int(tbase) && size_t(tm->second.first - int(tbase)) < texs.size() &&
                                texs[size_t(tm->second.first - int(tbase))].alpha;
-            OutTri o{alpha ? 1 : 0, tri.mat, {}};
+            OutTri o{alpha && !twin_mats.count(tri.mat) ? 1 : 0, tri.mat, {}};
             for (int c = 0; c < 3; ++c) {
                 const Vtx& v = tri.v[c];
                 OutVtx& ov2 = o.v[c];
@@ -1330,6 +1334,8 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                         std::fprintf(f, " |");
                         for (const auto& [m, x] : vv.w) std::fprintf(f, " %d:%.2f", m, x);
                     }
+                    std::fprintf(f, " #");
+                    for (const auto& vv : o.v) std::fprintf(f, " %g %g %g", vv.nrm[0], vv.nrm[1], vv.nrm[2]);
                     std::fprintf(f, "\n");
                     std::fclose(f);
                 }
