@@ -29,3 +29,4 @@
 0x000999d0  # a route record by id (Training: the course's two routes 0x4C / 0x4D)
 0x0006c680  # an enemy's attack interval reset (Training: the level's factor, no ramp over time)
 0x0009c280  # a player's route events each frame (Training: the Combat Exercise's first route has no enemies, as on the Wii)
+0x000b84f0  # init_stage_result_sub: the stage result's bonuses (Training: the Combat Exercise's LEVEL row, as on the Wii)

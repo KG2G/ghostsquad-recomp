@@ -1634,6 +1634,7 @@ u64 g_card_epoch = ~0ull;  // the frame the card entry screen's background was l
 constexpr u64 kGsFrame = 0xa1385d3f608c0af3ull;
 constexpr u64 kGsRankingBackground = 0x0a814f855fff6808ull;
 constexpr u64 kGsRankingSheet = 0x09183bfcac68a8d8ull;  // the score table's sprite sheet (rows, bottom band)
+constexpr u64 kGsResultBackground = 0xf4c23bf77f633b64ull;  // the mission result's map on the table (512x512, a little past 4:3)
 constexpr u64 kGsTitleLetters = 0xa026b7cacae8023aull;  // the sprite-built title's GHOST SQUAD letters (zoom in)
 constexpr u64 kGsCardHelp = 0x1ffa9e60cd17aa9eull;  // "How to use your IC card" (attract): blended over the demo's 3D
 constexpr u64 kGsTitleMap = 0x065f32849fbb0d75ull;  // the title screen's world map (the sprite-built title after a demo)  // THE TOP OF GHOST SQUAD (the score table) behind its rows
@@ -3344,6 +3345,9 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     const bool rank_fade = rank_bg || (rank_up && d.full_screen_2d && d.tex_used && d.tex[0].w == 640 && d.tex[0].h == 480) ||
                            (rank_up && d.flat2d && g_draw_tex0_hash == kGsRankingSheet && d.bx0 <= 1.0f &&
                             d.bx1 >= float(d.surf.width) - 1.0f);
+    // The mission result's background (the villa plan on the table): its 4:3 edges fade to black over 32 pixels.
+    const bool result_bg = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsResultBackground && d.bx0 <= 1.0f &&
+                           d.bx1 >= float(d.surf.width) - 1.0f;
     // The IC card help (attract): a 4:3 picture blended over the demo's 3D and HUD -- black bars, not the demo at the sides.
     const bool card_help_w = side_w > 0 && d.flat2d && g_draw_tex0_hash == kGsCardHelp && d.bx0 <= 1.0f &&
                              d.bx1 >= float(d.surf.width) - 1.0f;
@@ -3439,7 +3443,7 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // 4:3 pictures ending at the black bars: the outer 32 pixels darken to black (the attract movie kept 4:3, the title)
     // instead of a hard edge.
     // (The IC card help likewise, over 48 pixels: its wall is bright to the right edge; the title over 64, bright too.)
-    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || card_help || rank_fade)) {
+    if (side_w > 0 && ((movie && !movie_zoom && d.tex[0].w == 640) || title_map || card_help || rank_fade || result_bg)) {
         const float band = (card_help ? 48.0f : rank_fade ? 16.0f : movie_title || title_map ? 64.0f : 32.0f) * float(g_scale);
         g_draw_ubo.clip_x[0] = float(side_w) + band;
         g_draw_ubo.clip_x[1] = float(side_w + g_cur_native_w * g_scale) - band;
