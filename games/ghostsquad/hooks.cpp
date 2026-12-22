@@ -1055,6 +1055,24 @@ void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args) {
 // itself sees 0 (not reloading) as before. A reload takes over as usual; the gun comes back up after it.
 // The held gun turned toward the aim and kicked by shots: the position (+0x2A4, copy +0x2F8; camera space, y up)
 // and rotation (+0x2C8, copy +0x304; radians) the update just set. GSQUAD_TEST_GUN_AIM=px,py,yaw,pitch,kick_z,kick_pitch.
+// Player 2's displayed weapon = player 1's mirrored (user: it moved over a much wider range than player 1's): posed
+// as player 1's, then mirrored whole by its frame -- the matrix the player update hands the gun model (fn_000c1be0's
+// 0x446190, identity) negated in x for player 2's update call; the renderer winds mirrored triangles the other way
+// round (glb::flip_mirrored). (Mirroring only its place left the right-handed model turning about a pivot on its
+// wrong side.) GSQUAD_TEST_GUN_P2_OLD=1: the old placement.
+const bool kP2Mirror = std::getenv("GSQUAD_TEST_GUN_P2_OLD") == nullptr;
+struct GunMirror {
+    bool on = false;
+    explicit GunMirror(int p) {
+        constexpr uint32_t kFrame = 0x446190;
+        if (p != 1 || !kP2Mirror || rd<float>(kFrame) != 1.0f) return;
+        gpu::pgraph::glb::flip_mirrored(true);
+        wr<float>(kFrame, -1.0f), on = true;
+    }
+    ~GunMirror() {
+        if (on) wr<float>(0x446190, 1.0f);
+    }
+};
 void gun_follow(int p, uint32_t model, bool reloading) {
     struct K { float px, py, yaw, pitch, kz, kp; };
     static const K k = [] {
@@ -1212,8 +1230,10 @@ void gun_follow(int p, uint32_t model, bool reloading) {
             if (rd<float>(tab + 12) - rd<float>(0x2B67DC) == rd<float>(model + 0x2A4)) {
                 const uint32_t rot = tab - 0x18;
                 // (The game takes 0x2B67DC off the table's position.)
-                const float pos1[3] = {-(rd<float>(tab) - rd<float>(0x2B67DC)), rd<float>(model + 0x2A8), rd<float>(tab + 8) - rd<float>(0x2B67E4)},
-                            rot1[3] = {rd<float>(rot), -rd<float>(rot + 4), -rd<float>(rot + 8)};
+                // (kP2Mirror: player 1's own place and turn -- the whole gun mirrored by its frame, gun_mirror_p2)
+                const float sx = kP2Mirror ? 1.0f : -1.0f;
+                const float pos1[3] = {sx * (rd<float>(tab) - rd<float>(0x2B67DC)), rd<float>(model + 0x2A8), rd<float>(tab + 8) - rd<float>(0x2B67E4)},
+                            rot1[3] = {rd<float>(rot), sx * rd<float>(rot + 4), sx * rd<float>(rot + 8)};
                 for (uint32_t b : {0x2A4u, 0x2F8u})
                     for (uint32_t i = 0; i < 3; ++i) wr<float>(model + b + i * 4, pos1[i]);
                 for (uint32_t b : {0x2C8u, 0x304u})
@@ -1227,11 +1247,14 @@ void gun_follow(int p, uint32_t model, bool reloading) {
     static const float kP2Aim = std::getenv("GSQUAD_TEST_GUN_P2_AIM") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_AIM"))) : 1.0f;  // (its follow of the aim, sideways)
     static const float kP2Turn = std::getenv("GSQUAD_TEST_GUN_P2_TURN") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_TURN"))) : 0.5f;  // (its turn with the aim)
     static const float kP2Lift = std::getenv("GSQUAD_TEST_GUN_P2_LIFT") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_LIFT"))) : 0.008f;
-    // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
-    const float side = p == 0 ? 1.0f : -1.0f;
-    const float axs = p ? ax * kP2Aim : ax;
-    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + axs * k.px, B[1] + (p ? kP2Lift : 0.0f) + ay * k.py + kick * 0.003f - back[p] * 0.02f, B[2] + kick * k.kz + back[p] * 0.05f},
-                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + (p ? kP2Yaw : 0.0f) + (p ? ax * kP2Turn : ax) * k.yaw + r.yaw * k.kp * 0.5f,
+    // Each player's gun on their own side: player 2's turn toward the middle mirrored too. (kP2Mirror: player 2's
+    // posed as player 1's, its aim mirrored -- the mirror of the whole gun does the rest, so it moves as player 1's.)
+    const bool own = p == 0 || kP2Mirror;  // (posed as player 1's)
+    const float side = own ? 1.0f : -1.0f;
+    const float axs = p == 0 ? ax : kP2Mirror ? -ax : ax * kP2Aim;
+    const float axt = p == 0 ? ax : kP2Mirror ? -ax : ax * kP2Turn;
+    const float d_pos[3] = {side * B[0] - (own ? 0.0f : B[6]) * side + axs * k.px, B[1] + (own ? 0.0f : kP2Lift) + ay * k.py + kick * 0.003f - back[p] * 0.02f, B[2] + kick * k.kz + back[p] * 0.05f},
+                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + (own ? 0.0f : kP2Yaw) + axt * k.yaw + (p && kP2Mirror ? -1.0f : 1.0f) * r.yaw * k.kp * 0.5f,
                             side * (B[5] + back[p] * 0.08f) + r.roll * k.kp * 0.5f};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i] + tp[i]);
@@ -1301,7 +1324,10 @@ bool gun_update(Cpu& c) {
     if (rd<uint32_t>(obj + 0x1B0) != 0) {  // the game's own reload: run as it is, then put where the held gun is
         g.step = 0;
         g_gun_in_call = true;
-        guest_call(c, 0x0009de60, {rec});
+        {
+            GunMirror m(p);
+            guest_call(c, 0x0009de60, {rec});
+        }
         g_gun_in_call = false;
         uint32_t st = rd<uint32_t>(obj + 0x1B0);
         // From a held gun no slide up (it is up already) and none down at the end: the motion's end goes straight
@@ -1340,7 +1366,10 @@ bool gun_update(Cpu& c) {
     const int step = g.step;
     wr<uint32_t>(obj + 0x1B0, uint32_t(step));
     g_gun_in_call = true;
-    guest_call(c, 0x0009de60, {rec});
+    {
+        GunMirror m(p);
+        guest_call(c, 0x0009de60, {rec});
+    }
     g_gun_in_call = false;
     const uint32_t after = rd<uint32_t>(obj + 0x1B0);
     if (step == 1 && after) guest_call(c, 0x000c13e0, {model, 0});  // the motion stopped where it starts

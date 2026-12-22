@@ -46,6 +46,9 @@ void alias_texture(const u8* now, const u8* orig, size_t n);
 // the Combat Exercise is one player's).
 void hide_status(unsigned players);
 void hide_hud(bool on);  // (Training's firing range: the game's 2D HUD left out)
+// Fixed-function draws whose transform mirrors (negative determinant) get their triangles' winding reversed, so that
+// culling keeps their outside (the displayed weapon: player 2's is player 1's mirrored). The NV2A itself doesn't.
+void flip_mirrored(bool on);
 // Widescreen HUD: the next GPU-path draw's triangles as 640x480 screen bounds
 // {x0, y0, x1, y1} with their corner vertices (3 per triangle, relative to the draw's
 // lowest index) and its vertex count; empty: no per-triangle data.
