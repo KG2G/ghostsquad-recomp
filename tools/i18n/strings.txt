@@ -669,19 +669,19 @@ es: Relativo a la altura de la ventana (la de la pantalla a pantalla completa); 
 it: Relativa all'altezza della finestra (dello schermo a schermo intero); 100% = una larghezza pari al 5%.
 ja: ウィンドウの高さ (フルスクリーン時は画面の高さ) に対する大きさ。100%で幅がその5%になります。
 
-= Gun display
-de: Waffenanzeige
-fr: Affichage de l'arme
-es: Visualización del arma
-it: Visualizzazione dell'arma
-ja: 銃の表示
+= Display weapon
+de: Waffe anzeigen
+fr: Afficher l'arme
+es: Mostrar el arma
+it: Mostra l'arma
+ja: 武器の表示
 
-= Each player's gun held in view in their own corner of the picture: it follows the aim, kicks back on each shot and stays up through reloads.
-de: Die Waffe jedes Spielers ist in seiner eigenen Bildecke zu sehen: Sie folgt dem Zielen, schlägt bei jedem Schuss zurück und bleibt beim Nachladen oben.
-fr: L'arme de chaque joueur reste visible dans son propre coin de l'image : elle suit la visée, recule à chaque tir et reste levée pendant les rechargements.
-es: El arma de cada jugador se ve en su propia esquina de la imagen: sigue la puntería, retrocede con cada disparo y sigue en alto durante las recargas.
-it: L'arma di ogni giocatore resta visibile nel suo angolo dell'immagine: segue la mira, rincula a ogni colpo e resta alzata durante le ricariche.
-ja: 各プレイヤーの銃を画面のそれぞれの隅に表示します。照準に合わせて動き、撃つたびに反動し、リロード中も構えたままです。
+= Each player's weapon held in view in their own corner of the picture: it follows the aim, moves with each shot or throw and stays up through reloads.
+de: Die Waffe jedes Spielers ist in seiner eigenen Bildecke zu sehen: Sie folgt dem Zielen, bewegt sich bei jedem Schuss oder Wurf und bleibt beim Nachladen oben.
+fr: L'arme de chaque joueur reste visible dans son propre coin de l'image : elle suit la visée, bouge à chaque tir ou lancer et reste levée pendant les rechargements.
+es: El arma de cada jugador se ve en su propia esquina de la imagen: sigue la puntería, se mueve con cada disparo o lanzamiento y sigue en alto durante las recargas.
+it: L'arma di ogni giocatore resta visibile nel suo angolo dell'immagine: segue la mira, si muove a ogni colpo o lancio e resta alzata durante le ricariche.
+ja: 各プレイヤーの武器を画面のそれぞれの隅に表示します。照準に合わせて動き、撃つたび投げるたびに動き、リロード中も構えたままです。
 
 = Sinden lightgun border
 de: Sinden-Lightgun-Rahmen
