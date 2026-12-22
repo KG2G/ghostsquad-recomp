@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 36;
+constexpr int kVersion = 37;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1802,9 +1802,10 @@ fs::path game_dir() {
 }
 }  // namespace
 
-// Paradise mode's water gun sounds, as on the Wii (its cues GENERAL_SE_WATERPISTOL / RELOAD_WATER, snd/general_se.csb
-// elements .../general_se_par/bowgun.wav and reload_water.wav), in place of the arcade's crossbow shot and reload
-// (every player has the water gun) -> snd_gen.bin in the mode's folder. The arcade's bank (media/snd_gen.bin, loaded
+// The mode's sounds in the arcade's general bank -> snd_gen.bin in the mode's folder: the enemies' death cries (the
+// mode's VO_GENQ.csb, convert_sounds) and Paradise mode's water gun sounds, as on the Wii (its cues
+// GENERAL_SE_WATERPISTOL / RELOAD_WATER, snd/general_se.csb elements .../general_se_par/bowgun.wav and reload_water.wav),
+// in place of the arcade's crossbow shot and reload (every player has the water gun). The arcade's bank (media/snd_gen.bin, loaded
 // whole; sound id = cue << 16 | bank << 8 | 0xa9, the general bank 1):
 //   tones at 0xa44 + t * 0x40 (+2 u16 0x100 + sample, +9 transpose: -2 for 44.1 kHz samples, -14 for 22.05 kHz),
 //   samples at 0x75b4 + s * 0x14 {offset, loop start, sample count, flags (2 = Xbox ADPCM), stereo, u16 rate, bytes}.
@@ -1868,11 +1869,11 @@ Bytes adpcm_encode_mono(const std::vector<int16_t>& pcm, size_t blocks) {
     }
     return out;
 }
-void convert_sounds(const fs::path& wii, const fs::path& media, const fs::path& dir) {
-    if (g_mode != "paradise") return;
-    const Bytes csb = read_file(wii / "snd" / "general_se.csb");
+// A Wii sound bank's (.csb) elements whose path has `tag`: file name -> PCM at 22.05 kHz (linear resampling).
+std::map<std::string, std::vector<int16_t>> csb_sounds(const fs::path& file, const std::string& tag) {
+    const Bytes csb = read_file(file);
     const View d{csb.data(), csb.size()};
-    std::map<std::string, std::vector<int16_t>> wav;  // element file name -> PCM (22.05 kHz)
+    std::map<std::string, std::vector<int16_t>> out;
     for (const auto& table : utf_table(d, 0)) {
         const auto nm = table.find("name"), ut = table.find("utf");
         if (nm == table.end() || ut == table.end() || nm->second.s != "SOUND_ELEMENT" || !ut->second.data) continue;
@@ -1880,52 +1881,109 @@ void convert_sounds(const fs::path& wii, const fs::path& media, const fs::path& 
             const auto en = el.find("name"), ed = el.find("data");
             if (en == el.end() || ed == el.end() || !ed->second.data) continue;
             const std::string& path = en->second.s;
-            if (path.find("/general_se_par/") == std::string::npos) continue;
+            if (path.find(tag) == std::string::npos) continue;
             const auto w = utf_table(d, ed->second.off);
             if (w.empty() || !w[0].count("data") || !w[0].count("header") || !w[0].at("data").data || !w[0].at("header").data) continue;
-            if (w[0].count("sfreq") && w[0].at("sfreq").i != 22050) continue;
-            wav[path.substr(path.rfind('/') + 1)] =
+            std::vector<int16_t> pcm =
                 dsp_decode(d.sub(w[0].at("header").off, w[0].at("header").len), d.sub(w[0].at("data").off, w[0].at("data").len));
+            const int from = w[0].count("sfreq") ? int(w[0].at("sfreq").i) : 22050;
+            if (pcm.empty() || from <= 0) continue;
+            if (from != 22050) {
+                std::vector<int16_t> rs(size_t(double(pcm.size()) * 22050 / from));
+                for (size_t i = 0; i < rs.size(); ++i) {
+                    const double x = double(i) * from / 22050;
+                    const size_t a = std::min(size_t(x), pcm.size() - 1), b = std::min(a + 1, pcm.size() - 1);
+                    const double fr = x - double(size_t(x));
+                    rs[i] = int16_t(std::lround(pcm[a] * (1 - fr) + pcm[b] * fr));
+                }
+                pcm.swap(rs);
+            }
+            out[path.substr(path.rfind('/') + 1)] = std::move(pcm);
         }
     }
+    return out;
+}
+
+// One arcade sample (snd_gen.bin, played by `tone`) rewritten in its own place with a Wii sound at 22.05 kHz, at the
+// arcade sample's loudness (peak); the tone's transpose set for 22.05 kHz. `offset` / `bytes` checked when not 0.
+void put_sample(Bytes& a, uint32_t sample, uint32_t tone, uint32_t offset, uint32_t bytes, std::vector<int16_t> pcm,
+                const std::string& what) {
+    const View av{a.data(), a.size()};
+    const size_t rec = 0x75b4 + size_t(sample) * 0x14, tn = 0xa44 + size_t(tone) * 0x40;
+    av.need(rec, 0x14);
+    av.need(tn, 0x40);
+    if ((offset && av.le32(rec) != offset) || (bytes && av.le32(rec + 16) != bytes) || av.u8(rec + 12) != 2 ||
+        av.le32(tn) >> 16 != 0x100 + sample || av.u8(tn + 9) != 0xfe)
+        throw Bad("unexpected snd_gen.bin sample for " + what);
+    offset = av.le32(rec), bytes = av.le32(rec + 16);
+    av.need(offset, bytes);
+    if (pcm.empty()) throw Bad("Wii sound " + what + " empty");
+    const bool stereo = av.u8(rec + 13) != 0;
+    int peak_arc = 1, peak_in = 1;
+    if (!stereo)
+        for (int16_t s : adpcm_decode_mono(av.sub(offset, bytes), bytes / 36)) peak_arc = std::max(peak_arc, std::abs(int(s)));
+    else
+        peak_arc = 32767 * 3 / 4;
+    for (int16_t s : pcm) peak_in = std::max(peak_in, std::abs(int(s)));
+    const float g = float(peak_arc) / float(peak_in);
+    for (int16_t& s : pcm) s = int16_t(std::clamp(int(std::lround(s * g)), -32768, 32767));
+    const size_t blocks = std::min<size_t>((pcm.size() + 63) / 64, bytes / 36);
+    const Bytes enc = adpcm_encode_mono(pcm, blocks);
+    std::memcpy(a.data() + offset, enc.data(), enc.size());
+    const uint32_t count = uint32_t(blocks * 64), size = uint32_t(enc.size());
+    std::memcpy(a.data() + rec + 4, "\0\0\0\0", 4);
+    std::memcpy(a.data() + rec + 8, &count, 4);
+    a[rec + 12] = 2, a[rec + 13] = 0;
+    const uint16_t rate = 22050;
+    std::memcpy(a.data() + rec + 14, &rate, 2);
+    std::memcpy(a.data() + rec + 16, &size, 4);
+    a[tn + 9] = 0xf2;
+}
+
+void convert_sounds(const fs::path& wii, const fs::path& media, const fs::path& dir) {
     Bytes a = read_file(media / "snd_gen.bin");
     const View av{a.data(), a.size()};
-    static const uint8_t kCue[11] = {0xc0, 0xdf, 0x08, 0x5a, 0x01, 0x0a, 0xdf, 0x09, 0x50, 0x81, 0xff};
-    av.need(0x84d, sizeof kCue);
-    if (std::memcmp(a.data() + 0x84d, kCue, sizeof kCue) != 0) throw Bad("unexpected snd_gen.bin");
-    struct Job { const char* wav; uint32_t sample, tone, offset, bytes; };
-    for (const Job& j : {Job{"bowgun.wav", 0x98, 0x88, 0x3ea244, 0x11dc}, Job{"reload_water.wav", 0x25, 0x44, 0x105668, 0x6d68}}) {
-        const auto it = wav.find(j.wav);
-        if (it == wav.end() || it->second.empty()) throw Bad(std::string("Wii sound ") + j.wav + " missing");
-        const size_t rec = 0x75b4 + size_t(j.sample) * 0x14, tone = 0xa44 + size_t(j.tone) * 0x40;
-        if (av.le32(rec) != j.offset || av.le32(rec + 16) != j.bytes || av.u8(rec + 12) != 2 || av.le32(tone) >> 16 != 0x100 + j.sample ||
-            av.u8(tone + 9) != 0xfe)
-            throw Bad("unexpected snd_gen.bin sample");
-        av.need(j.offset, j.bytes);
-        // loudness: the arcade sample's peak (its first channel)
-        const bool stereo = av.u8(rec + 13) != 0;
-        int peak_arc = 1, peak_in = 1;
-        if (!stereo)
-            for (int16_t s : adpcm_decode_mono(av.sub(j.offset, j.bytes), j.bytes / 36)) peak_arc = std::max(peak_arc, std::abs(int(s)));
-        else
-            peak_arc = 32767 * 3 / 4;
-        std::vector<int16_t> pcm = it->second;
-        for (int16_t s : pcm) peak_in = std::max(peak_in, std::abs(int(s)));
-        const float g = float(peak_arc) / float(peak_in);
-        for (int16_t& s : pcm) s = int16_t(std::clamp(int(std::lround(s * g)), -32768, 32767));
-        const size_t blocks = std::min<size_t>((pcm.size() + 63) / 64, j.bytes / 36);
-        const Bytes enc = adpcm_encode_mono(pcm, blocks);
-        std::memcpy(a.data() + j.offset, enc.data(), enc.size());
-        const uint32_t count = uint32_t(blocks * 64), bytes = uint32_t(enc.size());
-        std::memcpy(a.data() + rec + 4, "\0\0\0\0", 4);
-        std::memcpy(a.data() + rec + 8, &count, 4);
-        a[rec + 12] = 2, a[rec + 13] = 0;
-        const uint16_t rate = 22050;
-        std::memcpy(a.data() + rec + 14, &rate, 2);
-        std::memcpy(a.data() + rec + 16, &bytes, 4);
-        a[tone + 9] = 0xf2;
+    int done = 0;
+    // The enemies' death cries: bank 7 (its cue table at 0x298 + 0x6f0) cues 1-4 -> tones 0xa1-0xa4 -> samples
+    // 0x5b-0x5e, the lines the Wii keeps in snd/VO_GENQ.csb as NC_X000_006Q .. 009Q (the arcade's media/voice/
+    // X000_006Q-009Q.adx are the same recordings, unused). The Wii mode's own bank replaces some with women's cries:
+    // Paradise all four, Ninja 008 / 009 (the kunoichi's). Cue 1's script checked (tone 0xa1 first).
+    {
+        static const uint8_t kCry[5] = {0xc0, 0xdf, 0x21, 0x6e, 0x81};
+        av.need(0x298 + 0x6f0, 8);
+        const size_t cue1 = 0x298 + size_t(av.le32(0x298 + 0x6f0 + 8));
+        av.need(cue1, sizeof kCry);
+        if (av.le32(0x298 + 0x6f0) < 5 || std::memcmp(a.data() + cue1, kCry, sizeof kCry) != 0)
+            throw Bad("unexpected snd_gen.bin cry cues");
+        for (const auto& [name, pcm] : csb_sounds(wii / "snd" / g_mode / "VO_GENQ.csb", voice_tag())) {
+            unsigned n = 0;
+            if (std::sscanf(name.c_str(), "NC_X000_%3uQ.wav", &n) != 1 || n < 6 || n > 9) continue;
+            put_sample(a, 0x5b + (n - 6), 0xa1 + (n - 6), 0, 0, pcm, name);
+            ++done;
+        }
     }
-    a[0x84d + 4] = 0x81;  // the crossbow cue: its first tone is the last
+    // Paradise mode's water gun sounds (skipped on their own when they fail: an import from before general_se.csb was copied).
+    if (g_mode == "paradise") {
+        const Bytes before = a;
+        try {
+            auto wav = csb_sounds(wii / "snd" / "general_se.csb", "/general_se_par/");
+            static const uint8_t kCue[11] = {0xc0, 0xdf, 0x08, 0x5a, 0x01, 0x0a, 0xdf, 0x09, 0x50, 0x81, 0xff};
+            av.need(0x84d, sizeof kCue);
+            if (std::memcmp(a.data() + 0x84d, kCue, sizeof kCue) != 0) throw Bad("unexpected snd_gen.bin");
+            struct Job { const char* wav; uint32_t sample, tone, offset, bytes; };
+            for (const Job& j : {Job{"bowgun.wav", 0x98, 0x88, 0x3ea244, 0x11dc}, Job{"reload_water.wav", 0x25, 0x44, 0x105668, 0x6d68}}) {
+                const auto it = wav.find(j.wav);
+                if (it == wav.end() || it->second.empty()) throw Bad(std::string("Wii sound ") + j.wav + " missing");
+                put_sample(a, j.sample, j.tone, j.offset, j.bytes, it->second, j.wav);
+                ++done;
+            }
+            a[0x84d + 4] = 0x81;  // the crossbow cue: its first tone is the last
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[ninja] water gun sounds: not converted (%s)\n", e.what());
+            a = before;
+        }
+    }
+    if (!done) return;
     std::ofstream f(dir / "snd_gen.bin", std::ios::binary);
     f.write(reinterpret_cast<const char*>(a.data()), std::streamsize(a.size()));
     if (!f) throw Bad("can't write snd_gen.bin");
@@ -2235,7 +2293,7 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         try {
             convert_sounds(wii, media, tmp);
         } catch (const std::exception& e) {
-            std::fprintf(stderr, "[ninja] water gun sounds: not converted (%s)\n", e.what());
+            std::fprintf(stderr, "[ninja] sounds (cries, water gun): not converted (%s)\n", e.what());
             fs::remove(tmp / "snd_gen.bin", ec);
         }
         try {

@@ -22,3 +22,4 @@
 0x0007e090  # the next flow state set (Wii modes: the profile goes to the mission select, not the instructions)
 0x00019690  # the HUD's weapon change (Wii modes: the mode's weapon gets its magazine row)
 0x000197a0  # the magazine's rounds drawn (Wii modes: no more than fit the bar)
+0x000d6590  # a sound played (Wii modes: no "can't fire" click inside the weapon's fire interval; Ninja: kunoichi cries)
