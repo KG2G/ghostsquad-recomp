@@ -62,6 +62,35 @@ struct Sheet {
 uint32_t be32(const std::vector<uint8_t>& d, size_t o) { return o + 4 <= d.size() ? uint32_t(d[o]) << 24 | uint32_t(d[o + 1]) << 16 | uint32_t(d[o + 2]) << 8 | d[o + 3] : 0; }
 uint16_t be16(const std::vector<uint8_t>& d, size_t o) { return o + 2 <= d.size() ? uint16_t(d[o] << 8 | d[o + 1]) : 0; }
 
+// CMPR pictures stretched over the screen show their 5/6-bit colour steps and 4x4 blocks as bands: each opaque texel
+// is averaged (1-2-1 weights) with its opaque neighbours that differ from it by little (<= 24 a channel) -- the steps
+// smooth out, real edges (and the small text sprites, which are left alone by size) stay sharp.
+void deband(std::vector<uint32_t>& px, int w, int h) {
+    const std::vector<uint32_t> src = px;
+    auto ch = [](uint32_t c, int k) { return int((c >> (8 * k)) & 0xFF); };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint32_t c = src[size_t(y) * size_t(w) + size_t(x)];
+            if ((c >> 24) != 255) continue;
+            float acc[3] = {}, wsum = 0;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int xx = x + dx, yy = y + dy;
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                    const uint32_t n = src[size_t(yy) * size_t(w) + size_t(xx)];
+                    if ((n >> 24) != 255) continue;
+                    bool near = true;
+                    for (int k = 0; k < 3; ++k) near = near && std::abs(ch(n, k) - ch(c, k)) <= 24;
+                    if (!near) continue;
+                    const float wt = float((dx ? 1 : 2) * (dy ? 1 : 2));
+                    for (int k = 0; k < 3; ++k) acc[k] += wt * float(ch(n, k));
+                    wsum += wt;
+                }
+            uint32_t o = c & 0xFF000000u;
+            for (int k = 0; k < 3; ++k) o |= uint32_t(std::lround(acc[k] / wsum)) << (8 * k);
+            px[size_t(y) * size_t(w) + size_t(x)] = o;
+        }
+}
 // GX texture formats 5 (RGB5A3) and 0xE (CMPR) to RGBA bytes (UiTexture: one uint32 per texel, bytes r g b a).
 bool decode(const std::vector<uint8_t>& d, size_t p, int fmt, int w, int h, std::vector<uint32_t>& out) {
     out.assign(size_t(w) * size_t(h), 0);
@@ -99,6 +128,7 @@ bool decode(const std::vector<uint8_t>& d, size_t p, int fmt, int w, int h, std:
                         put(tx + (sb & 1) * 4 + k % 4, ty + (sb >> 1) * 4 + k / 4, q[0], q[1], q[2], q[3]);
                     }
                 }
+        if (w >= 512) deband(out, w, h), deband(out, w, h);  // (the big pictures: backgrounds, the loading picture)
         return true;
     }
     return false;
