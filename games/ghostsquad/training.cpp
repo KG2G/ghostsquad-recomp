@@ -822,7 +822,10 @@ void run_exercise() {
             static bool clock_started = false, clock_stopped = false;
             if (g_vb - g_phase_vb < 2 && g_phase == Phase::kRun) clock_started = clock_stopped = false;
             if (route && route == g_route_a && frame < 1100.0f) {
-                wr<float>(o + 0x10C, 1100.0f);
+                // (both players' objects: the path the game follows is P1's even when P2 plays alone)
+                for (uint32_t p = 0; p < 2; ++p)
+                    if (const uint32_t po = rd<uint32_t>(kPlayers + p * kPlayerStride + 0xF4); ram(po) && rd<uint32_t>(po + 0x100) == g_route_a)
+                        wr<float>(po + 0x10C, 1100.0f);
                 obs_clock(false);
             }
             if (g_phase == Phase::kRun && time_attack_up()) {
@@ -841,7 +844,9 @@ void run_exercise() {
                 const int q = qte_result();
                 if (q == 1 && !clock_stopped) clock_stopped = true, obs_clock(false);
                 if (frame > 1600.0f && g_phase == Phase::kRun) {
-                    wr<uint32_t>(o + 0x168, rd<uint32_t>(o + 0x168) | 1);  // stage cleared
+                    for (uint32_t p = 0; p < 2; ++p)  // stage cleared (both objects, as the frame above)
+                        if (const uint32_t po = rd<uint32_t>(kPlayers + p * kPlayerStride + 0xF4); ram(po) && rd<uint32_t>(po + 0x100) == g_route_b)
+                            wr<uint32_t>(po + 0x168, rd<uint32_t>(po + 0x168) | 1);
                     phase(Phase::kCleared);
                 }
             }
