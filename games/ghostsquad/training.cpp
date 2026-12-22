@@ -525,7 +525,13 @@ enum Sound { kSndCursor, kSndChoose };
 std::mutex g_snd_m;
 std::shared_ptr<const std::vector<float>> g_snd[2];
 void load_sounds() {
-    const auto all = ninja::csb_sounds("work/wiidata/files/snd/system_se.csb", "/system_se/");
+    std::map<std::string, std::vector<int16_t>> all;
+    try {  // (missing -- an import made before the file was copied -- or unreadable: no sounds, no stop)
+        const fs::path f = "work/wiidata/files/snd/system_se.csb";
+        if (std::error_code ec; fs::exists(f, ec)) all = ninja::csb_sounds(f, "/system_se/");
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "[training] menu sounds: %s\n", e.what());
+    }
     const char* names[2] = {"select_cursol_ido.wav", "select_kettei.wav"};
     for (int k = 0; k < 2; ++k) {
         const auto it = all.find(names[k]);
@@ -1305,7 +1311,13 @@ void per_vblank(unsigned long vblank) {
     if (first) {
         first = false;
         load_log();
-        std::thread([] { load_music(), load_sounds(); }).detach();
+        std::thread([] {
+            try {
+                load_music(), load_sounds();
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "[training] menu music / sounds: %s\n", e.what());
+            }
+        }).detach();
         game_overlay::set_tick(&held_tick);
         // (the changed label's texture keeps its place in the widescreen HUD rules, which know it by content)
         if (const fs::path d = overlay_dir(); !d.empty()) {
