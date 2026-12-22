@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 33;
+constexpr int kVersion = 36;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -2029,9 +2029,28 @@ void convert_hud(const fs::path& wii, const fs::path& media, const fs::path& dir
     const Bytes gb = read_file(wii / "spr" / "ANIME_GAME.gvx");
     const View g{gb.data(), gb.size()};
     const bool ninja = g_mode == "ninja";
+    // The magazine's round icons: the Wii's HUD rows (0x803e8ab0 + weapon id * 0x18, the arcade's 0x2453B0: +0 / +4 / +8
+    // size and spacing, +0x0C bar style, +0x10 ?, +0x14 the round's sprite, set 0x114 = ANIME_GAME). The arcade has
+    // rows for ids 0-36 only (the Wii's ids read past them: garbage, a blue box).
+    const Bytes db = read_file(wii.parent_path() / "sys" / "main.dol");
+    const View dv{db.data(), db.size()};
+    auto doff = [&](uint32_t a) -> size_t {
+        for (int i = 0; i < 18; ++i) {
+            const uint32_t o = dv.be32(4 * i), at = dv.be32(0x48 + 4 * i), n = dv.be32(0x90 + 4 * i);
+            if (n && a >= at && a - at < n) return o + (a - at);
+        }
+        throw Bad("main.dol: address not in the program");
+    };
+    constexpr uint32_t kRows = 0x803e8ab0u;
+    const uint32_t wid = ninja ? 43 : 39;
+    if (dv.be32(doff(kRows + 25 * 0x18)) != 0x41000000u || dv.be32(doff(kRows + 25 * 0x18 + 0x0C)) != 1 ||
+        (dv.be32(doff(kRows + wid * 0x18 + 0x14)) >> 16) != 0x114)
+        throw Bad("main.dol: no HUD rows at their place");
+    uint32_t row[6];
+    for (uint32_t k = 0; k < 6; ++k) row[k] = dv.be32(doff(kRows + wid * 0x18 + 4 * k));
     const uint32_t ntex = g.be32(0), toff = g.be32(4), nspr = g.be32(8), soff = g.be32(12);
     std::vector<Rgba> spr;
-    for (uint32_t idx : {ninja ? 0x00u : 0x17u, ninja ? 0x16u : 0x18u}) {
+    for (uint32_t idx : {ninja ? 0x00u : 0x17u, ninja ? 0x16u : 0x18u, row[5] & 0xFFFFu}) {
         if (idx >= nspr) throw Bad("Wii sprite missing");
         const size_t r = size_t(soff) + idx * 0x20u;
         const uint32_t t = g.be32(r);
@@ -2042,6 +2061,32 @@ void convert_hud(const fs::path& wii, const fs::path& media, const fs::path& dir
                            g.be16(r + 26), g.be16(r + 28), g.be16(r + 30));
         if (spr.empty())  // the name: alpha from brightness
             for (size_t k = 0; k < s.px.size(); k += 4) s.px[k + 3] = std::max({s.px[k], s.px[k + 1], s.px[k + 2]});
+        if (spr.size() == 2 && s.w > 3 * s.h) {
+            // A whole gauge (the water tank, 130 x 20) where the arcade draws one icon a round: a slice of it a round,
+            // side by side (spacing = its width), the full tank for a full magazine
+            const uint32_t mag = dv.be32(doff(0x803e7350u + wid * 0x64u + 4));
+            const int sw = std::max(2, int((uint32_t(s.w) + std::max(mag, 1u) - 1) / std::max(mag, 1u)));
+            Rgba cut{sw, s.h, {}};
+            const int sx0 = (s.w - sw) / 2;
+            for (int y = 0; y < s.h; ++y)
+                cut.px.insert(cut.px.end(), s.px.begin() + (ptrdiff_t(y) * s.w + sx0) * 4, s.px.begin() + (ptrdiff_t(y) * s.w + sx0 + sw) * 4);
+            const float adv = float(sw), off = -float(sw) / 2;  // (the Wii's +4: minus half its 16-unit round)
+            std::memcpy(&row[0], &adv, 4);
+            std::memcpy(&row[1], &off, 4);
+            s = std::move(cut);
+        } else if (spr.size() == 2 && s.h > 24 && s.w % 2 == 0 && s.h % 2 == 0) {
+            // A round taller than the bar (the shuriken's 32 x 32 star): half size (2 x 2 texels averaged)
+            Rgba half{s.w / 2, s.h / 2, {}};
+            half.px.resize(size_t(half.w) * size_t(half.h) * 4);
+            for (int y = 0; y < half.h; ++y)
+                for (int x2 = 0; x2 < half.w; ++x2)
+                    for (int c = 0; c < 4; ++c) {
+                        int sum = 0;
+                        for (int k = 0; k < 4; ++k) sum += s.px[(size_t(2 * y + k / 2) * size_t(s.w) + size_t(2 * x2 + k % 2)) * 4 + size_t(c)];
+                        half.px[(size_t(y) * size_t(half.w) + size_t(x2)) * 4 + size_t(c)] = uint8_t(sum / 4);
+                    }
+            s = std::move(half);
+        }
         spr.push_back(std::move(s));
     }
     Bytes a = read_file(media / "spr_anime_game.xts");
@@ -2087,6 +2132,9 @@ void convert_hud(const fs::path& wii, const fs::path& media, const fs::path& dir
     f.write(reinterpret_cast<const char*>(a.data()), std::streamsize(a.size()));
     std::ofstream h(dir / "hud.txt");
     h << std::hex << (0x1130000u | aspr) << ' ' << (0x1130000u | (aspr + 1)) << '\n';
+    h << "row";  // (its round sprite the one added here)
+    for (int k = 0; k < 5; ++k) h << ' ' << row[k];
+    h << ' ' << (0x1130000u | (aspr + 2)) << '\n';
     if (!f || !h) throw Bad("can't write spr_anime_game.xts");
 }
 

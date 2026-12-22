@@ -20,3 +20,5 @@
 0x00019fc0  # a weapon id's parameters / type entry (Wii modes: the mode's own weapon, wii_weapon_lookup)
 0x00038fa0  # a player's profile menu opened (Wii modes: not opened, straight to the mission select)
 0x0007e090  # the next flow state set (Wii modes: the profile goes to the mission select, not the instructions)
+0x00019690  # the HUD's weapon change (Wii modes: the mode's weapon gets its magazine row)
+0x000197a0  # the magazine's rounds drawn (Wii modes: no more than fit the bar)
