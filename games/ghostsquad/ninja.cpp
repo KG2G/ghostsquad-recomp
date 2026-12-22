@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 40;
+constexpr int kVersion = 44;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -133,7 +133,9 @@ const std::vector<SetSpec>& set_specs() {
         for (int k = 0; k < 12; ++k) g.models.push_back({k, 0x2cd024u + 0x24u * uint32_t(k)});  // GRL_01..08, GRL_LOW_01/04/05/07
         r.push_back(g);
         r.push_back({"heisi", 26, {{0, 0x2ccf70}, {1, 0x2ccf94}}});                 // KEI_HEISI_B/C -> asigaru
-        r.push_back({"swat", 27, {{0, 0x2ccfb8}, {1, 0x2ccfdc}, {2, 0x2cd000}}});  // SWAT_RED, KEI_SWAT_C(_RED) -> jyounin, kunoichi
+        // (as the Wii's enemy type table 0x803fbffc +0x24 pairs them: SWAT_C_R = entry 2, the kunoichi -- her cries
+        //  follow the type, hooks.cpp ninja_cry; K_SWAT_C / K_SWAT_C_R = entries 0 / 1, jyounin)
+        r.push_back({"swat", 27, {{2, 0x2ccfb8}, {0, 0x2ccfdc}, {1, 0x2cd000}}});
         r.push_back({"kurofuku", 30, {{0, 0x2cd1d4}, {1, 0x2cd1f8}}});             // KUROFUKU_A/B -> asigaru
         r.push_back({"zimon", 33, {{3, 0x2ccf28}, {4, 0x2ccf4c},                   // HEISI_B/C -> kunoichi
                                    {0, 0x2cd438},                                  // ZIMON -> boss_tono_jmn
@@ -2124,17 +2126,26 @@ void convert_hud(const fs::path& wii, const fs::path& media, const fs::path& dir
             // side by side (spacing = its width), the full tank for a full magazine
             const uint32_t mag = dv.be32(doff(0x803e7350u + wid * 0x64u + 4));
             const int sw = std::max(2, int((uint32_t(s.w) + std::max(mag, 1u) - 1) / std::max(mag, 1u)));
-            Rgba cut{sw, s.h, {}};
-            const int sx0 = (s.w - sw) / 2;
+            // Each slice 2 texels wider on both sides (the tank is the same all along): neighbouring rounds overlap, no
+            // dark seams between them where filtering or the reload's moving rounds open a gap (user).
+            constexpr int kPad = 2;
+            const int cw = std::min(sw + 2 * kPad, int(s.w));
+            Rgba cut{cw, s.h, {}};
+            const int sx0 = (s.w - cw) / 2;
             for (int y = 0; y < s.h; ++y)
-                cut.px.insert(cut.px.end(), s.px.begin() + (ptrdiff_t(y) * s.w + sx0) * 4, s.px.begin() + (ptrdiff_t(y) * s.w + sx0 + sw) * 4);
-            const float adv = float(sw), off = -float(sw) / 2;  // (the Wii's +4: minus half its 16-unit round)
+                cut.px.insert(cut.px.end(), s.px.begin() + (ptrdiff_t(y) * s.w + sx0) * 4, s.px.begin() + (ptrdiff_t(y) * s.w + sx0 + cw) * 4);
+            const float adv = float(sw), off = -float(sw) / 2 - float(cw - sw) / 2;  // (the Wii's +4: minus half its 16-unit round)
             std::memcpy(&row[0], &adv, 4);
             std::memcpy(&row[1], &off, 4);
             s = std::move(cut);
         }
         // (A round icon -- the shuriken's 32 x 32 star -- stays as it is: drawn at the row's 16-unit spacing the stars
-        // overlap and fill the bar's height, as in the user's Wii picture; hooks.cpp wii_hud_rounds caps the count.)
+        // overlap and fill the bar's height, as in the user's Wii picture; hooks.cpp wii_hud_rounds caps the count.
+        // Its row's y offset (+8, the arcade's rows: -5 .. 4, + = down) moves it down to the bar's middle as there.)
+        else if (spr.size() == 2 && s.w == s.h && s.w > 24) {
+            const float dy = 2.0f;
+            std::memcpy(&row[2], &dy, 4);
+        }
         spr.push_back(std::move(s));
     }
     Bytes a = read_file(media / "spr_anime_game.xts");
