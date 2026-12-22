@@ -1,3 +1,4 @@
+#include "install.h"
 #include "platform.h"
 #include "settings.h"
 
@@ -575,11 +576,26 @@ bool save() {
     return bool(f);
 }
 
+bool game_modes_available() {
+#ifdef GSQUAD_WII
+    // (a small file: looked at again once a second, the import may have just finished)
+    static Uint64 when = 0;
+    static bool have = false;
+    const Uint64 now = SDL_GetTicks();
+    if (when == 0 || now - when > 1000) when = now ? now : 1, have = install::wii::installed();
+    return have;
+#else
+    return false;
+#endif
+}
+
 std::string get(const char* key) {
     const Option* o = find(key);
     if (o && o->env && overridden(key)) return std::getenv(o->env);
     auto it = g_values.find(key);
-    return it != g_values.end() ? it->second : (o ? o->def : "");
+    std::string v = it != g_values.end() ? it->second : (o ? o->def : "");
+    if (!std::strcmp(key, "game_mode") && v != "arcade" && !game_modes_available()) v = "arcade";
+    return v;
 }
 
 void set(const char* key, const std::string& value) {

@@ -819,6 +819,13 @@ void SDLCALL on_pick(void* which, const char* const* list, int) {
         ImGui::TextWrapped("%s", msg.c_str());
         ImGui::PopStyleColor();
     }
+    // The import's progress bar sits at the page's end: scroll there when it starts and when it ends (a few frames:
+    // the page's height settles).
+    static int last_state = 0, to_end = 0;
+    const int st = wp.state;
+    if (st != last_state && st != 0) to_end = 3;
+    last_state = st;
+    if (to_end > 0) --to_end, ImGui::SetScrollHereY(1.0f);
 }
 
 void game_files_page(SDL_Window* win, float label_w) {
@@ -1698,6 +1705,7 @@ bool run() {
             if (o.choices.empty() || std::strcmp(o.section, sec) || !on_page(o.section)) continue;
             if (settings::crosshair_row_hidden(o.key)) continue;  // (crosshair off; colors only for Standard)
             if (settings::preset_row_hidden(o.key)) continue;  // (the difficulty's four: only for Custom)
+            if (!std::strcmp(o.key, "game_mode") && !settings::game_modes_available()) continue;  // (Arcade only)
             if (std::strcmp(section, o.section)) {
                 section = o.section;
                 ImGui::Spacing();
@@ -1833,7 +1841,8 @@ bool run() {
         }
         {
             static bool first = true;
-            const bool missing = first && !install::installed();
+            // (GSQUAD_LAUNCHER_TAB=files, testing: this tab first)
+            const bool missing = first && (!install::installed() || (std::getenv("GSQUAD_LAUNCHER_TAB") && !std::strcmp(std::getenv("GSQUAD_LAUNCHER_TAB"), "files")));
             first = false;
             // A failed install shows why on this tab: switch to it once.
             static bool failed_shown = false;

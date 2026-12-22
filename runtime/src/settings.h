@@ -32,6 +32,9 @@ bool relocate(const std::string& dir);
 // Remove the per-user folder if nothing is left in it (everything lives in the player's own folder).
 void tidy_default_folder();
 std::string get(const char* key);
+// Game mode's choices other than Arcade (Training, Ninja, Paradise) only once the Wii files are imported (the row
+// is hidden until then and the setting reads as Arcade).
+bool game_modes_available();
 // A difficulty preset's values (difficulty_preset's choices) for difficulty, life, collision and gun_looseness, in that
 // order; nullptr for Custom.
 const char* const* preset_values(const std::string& preset);
