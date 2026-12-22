@@ -690,6 +690,7 @@ float attenuate(uint32_t vol) {
 }
 
 float g_music_volume = 1.0f, g_sfx_volume = 1.0f;
+std::atomic<bool> g_game_music_muted{false};  // (set_game_music_muted)
 
 // Music = streams and the stereo looping 16-bit buffers the CRI middleware decodes its ADX
 // music / movie sound into; sound effects = the rest (mono ADPCM effects and voices).
@@ -697,7 +698,7 @@ float g_music_volume = 1.0f, g_sfx_volume = 1.0f;
 bool is_music(uint32_t fmt) { return (fmt & FMT_STREAM) || ((fmt & FMT_STEREO) && (fmt & FMT_LOOP) && (fmt >> 30) != 2); }
 float category_gain(uint32_t fmt) {
     if (fmt & FMT_MULTIPASS) return 1.0f;
-    return is_music(fmt) ? g_music_volume : g_sfx_volume * g_sfx_mute_gain;
+    return is_music(fmt) ? (g_game_music_muted.load(std::memory_order_relaxed) ? 0.0f : g_music_volume) : g_sfx_volume * g_sfx_mute_gain;
 }
 
 void process_voice(uint16_t v, float (*mix)[kFrame]) {
@@ -1121,9 +1122,9 @@ void output(const float* buf, int frames) {
 
 // Our own music (host_music): mixed into what goes out; made alone while the game's sound stands still (held).
 struct HostMusic {
-    std::shared_ptr<const std::vector<float>> pcm;
-    size_t loop_from = 0, pos = 0;
-    float gain = 0, target = 0;
+    std::shared_ptr<const HostTrack> cur, want;
+    size_t pos = 0;
+    float gain = 0;
     std::vector<std::pair<std::shared_ptr<const std::vector<float>>, size_t>> sfx;  // (playing: sound, position)
 } g_host;
 std::mutex g_host_m;
@@ -1140,19 +1141,20 @@ bool host_mix(float* buf, int frames) {  // (adds; false: nothing to play)
         any = true;
     }
     std::erase_if(h.sfx, [](const auto& e) { return e.second >= e.first->size() / 2; });
-    if (!h.pcm || h.pcm->empty() || (h.gain <= 0 && h.target <= 0)) {
-        h.pos = 0;  // (silent: from the start next time)
-        return any;
-    }
-    const size_t n = h.pcm->size() / 2;
+    if (h.cur != h.want && h.gain <= 0) h.cur = h.want, h.pos = 0;  // (the next track, once the last one is out)
+    if (!h.cur || h.cur->pcm.empty()) return any;
+    const float target = h.cur == h.want ? 1.0f : 0.0f;
+    const auto& pcm = h.cur->pcm;
+    const size_t n = pcm.size() / 2;
     const float step = 1.0f / (0.3f * 48000.0f);
     for (int i = 0; i < frames; ++i) {
-        h.gain = h.target > h.gain ? std::min(h.target, h.gain + step) : std::max(h.target, h.gain - step);
-        if (h.pos >= n) h.pos = h.loop_from < n ? h.loop_from : 0;
+        h.gain = target > h.gain ? std::min(target, h.gain + step) : std::max(target, h.gain - step);
+        if (h.pos >= n) h.pos = h.cur->loop_from < n ? h.cur->loop_from : 0;
         const float g = h.gain * g_music_volume;
-        buf[2 * i] += (*h.pcm)[2 * h.pos] * g, buf[2 * i + 1] += (*h.pcm)[2 * h.pos + 1] * g;
+        buf[2 * i] += pcm[2 * h.pos] * g, buf[2 * i + 1] += pcm[2 * h.pos + 1] * g;
         ++h.pos;
     }
+    if (h.gain <= 0 && h.cur != h.want) h.cur = h.want, h.pos = 0;
     return true;
 }
 std::atomic<bool> g_quit{false}, g_thread_done{false};
@@ -1492,19 +1494,16 @@ void set_paused(bool paused) {
 }
 void set_volume(float v) { g_volume = v; }
 void set_game_muted(bool muted) { g_game_muted = muted; }
-void host_music(std::shared_ptr<const std::vector<float>> pcm, size_t loop_from) {
+void host_music_play(std::shared_ptr<const HostTrack> track) {
     std::lock_guard lk(g_host_m);
-    g_host.pcm = std::move(pcm), g_host.loop_from = loop_from, g_host.pos = 0;
+    g_host.want = std::move(track);
 }
+void set_game_music_muted(bool muted) { g_game_music_muted = muted; }
 void host_music_pause(bool paused) { g_host_paused = paused; }
 void host_sfx(std::shared_ptr<const std::vector<float>> pcm) {
     if (!pcm || pcm->empty()) return;
     std::lock_guard lk(g_host_m);
     if (g_host.sfx.size() < 8) g_host.sfx.emplace_back(std::move(pcm), 0);
-}
-void host_music_on(bool on) {
-    std::lock_guard lk(g_host_m);
-    g_host.target = on ? 1.0f : 0.0f;
 }
 void set_music_volume(float v) { g_music_volume = v; }
 void set_sfx_volume(float v) { g_sfx_volume = v; }
