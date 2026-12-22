@@ -407,6 +407,37 @@ bool wii_hud_rounds(Cpu& c) {
     c.esp += 4;  // (returned)
     return true;
 }
+// Ninja mode's kunoichi cry as women, as on the Wii: the enemy death code (fn around 0x70420-0x70600, edi the
+// enemy's model, its +0x0A the enemy type: the table 0x2CC648, 0x24 each, the Wii's 0x803fbffc) plays the death cries
+// 0x107A9 / 0x207A9 (bank 7 cues 1 / 2 = X000_006Q / 007Q, male). The Wii plays each type's own cry list there
+// (list[0] / list[1]): the kunoichi types (63 / 64 = zimon set models 3 / 4, 67 = swat set model 2) have cues 3 / 4
+// (008Q / 009Q), which Ninja mode's VO_GENQ.csb makes women's cries (ninja.cpp convert_sounds); every other type 1 / 2.
+void ninja_cry(Cpu& c) {
+    static const bool on = ninja::overlay_dir().filename() == "ninja";
+    if (!on) return;
+    const uint32_t ret = rd<uint32_t>(c.esp), id = rd<uint32_t>(c.esp + 4);
+    if ((ret != 0x000705fa && ret != 0x00070502 && ret != 0x00070539 && ret != 0x00070493) || (id != 0x107a9 && id != 0x207a9))
+        return;
+    if (!ram_addr(c.edi)) return;
+    const uint8_t type = rd<uint8_t>(c.edi + 0x0A);
+    const bool kunoichi = type == 63 || type == 64 || type == 67;
+    if (kunoichi) wr<uint32_t>(c.esp + 4, id + 0x20000);
+    static const bool trace = std::getenv("GSQUAD_TRACE_NINJA") != nullptr;
+    if (trace) std::fprintf(stderr, "[ninja] cry %x: enemy type %u%s\n", id, type, kunoichi ? " (kunoichi)" : "");
+}
+// The "can't fire" click (sound 0x3201A9, played by the weapon update fn_0001b850 at 0x1b9e3 for a pull that fired
+// nothing: an empty magazine, or a pull inside the fire interval): the mode's weapon keeps it for an empty magazine only.
+// Its interval is long (the shuriken's 14 vblanks), so quick pulls -- turbo's every 4 -- clicked between the throws,
+// heard as a reload sound (user). fn_000d6590(id), cdecl: skipped by popping the return address.
+bool wii_dry_click(Cpu& c) {
+    ninja_cry(c);
+    if (rd<uint32_t>(c.esp) != 0x0001b9ed || rd<uint32_t>(c.esp + 4) != 0x003201a9) return false;
+    const WiiWeapon& ww = wii_weapon();
+    const uint32_t slot = c.ebp;  // (the weapon update's ebp = its block's +0x20, the slot)
+    if (!ww.id || !ram_addr(slot) || rd<uint32_t>(slot + 8) != ww.id || rd<int32_t>(slot + 0x0C) <= 0) return false;
+    c.esp += 4;  // (returned)
+    return true;
+}
 bool wii_weapon_lookup(Cpu& c) {
     const WiiWeapon& w = wii_weapon();
     if (!w.id || c.eax != w.id) return false;
@@ -1242,6 +1273,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x00019fc0: return wii_weapon_lookup(c);
         case 0x00019690: return wii_hud_row(c);
         case 0x000197a0: return wii_hud_rounds(c);
+        case 0x000d6590: return wii_dry_click(c);  // (and ninja_cry)
         case 0x00038fa0: return wii_profile_menu(c);
         case 0x0007e090: wii_next_state(c); return false;
         case 0x0009ab50: return ninja_costume(c, 0x22C038);
