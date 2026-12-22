@@ -43,6 +43,7 @@
 #include "pause.h"
 #include "netplay.h"
 #include "pause_menu.h"
+#include "game_overlay.h"
 #include "log.h"
 #include "privacy.h"
 #include "launcher.h"
@@ -454,7 +455,9 @@ int main(int argc, char** argv) {
         lap("window events");
         io::input::update_mouse_mode();
         io::input::update_triggers(pause::active());  // (DualSense: free triggers in the pause menu)
-        if (!pause::active()) io::input::update();  // (paused: the game gets no input)
+        pause::game_hold(game_overlay::hold_requested());
+        if (!pause::active() || pause::game_held()) io::input::update();  // (paused: the game gets no input)
+        if (pause::game_held()) game_overlay::tick();  // (a game screen over the held game: its input and drawing)
         lap("input update");
         pause_menu::netplay_tick();
         pause_menu::frame(win);

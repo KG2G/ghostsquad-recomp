@@ -462,10 +462,10 @@ bool ui_ready() {
         pl.pushConstantRangeCount = 1;
         pl.pPushConstantRanges = &pc;
         VKCHECK(vkCreatePipelineLayout(g_dev, &pl, nullptr, &g_ui.layout));
-        VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 32};
+        VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64};  // (pause menu + the game module's screen, game_overlay)
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-        dp.maxSets = 32;
+        dp.maxSets = 64;
         dp.poolSizeCount = 1;
         dp.pPoolSizes = &ps;
         VKCHECK(vkCreateDescriptorPool(g_dev, &dp, nullptr, &g_ui.pool));

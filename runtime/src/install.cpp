@@ -672,6 +672,8 @@ bool wanted(const std::string& rel) {
     if (rel.rfind("mdl/objset_oso_", 0) == 0 || rel == "mdl/objset_common.gos" || rel == "mdl/objset_effect.gos") return true;
     // (and the game screen sprites: the modes' weapon names and icons on the HUD)
     if (rel == "spr/ANIME_GAME.gvx") return true;
+    // (and the Training menus' pictures: Training mode)
+    if (rel == "spr/TRAINING.gvx" || rel == "spr/TRAINING_MODE.gvx") return true;
     // (and the general sound effects: Paradise mode's water gun)
     if (rel == "snd/general_se.csb") return true;
     return rel.rfind("tex/texset_chr_ninja_", 0) == 0 || rel.rfind("tex/texset_chr_paradise_", 0) == 0;

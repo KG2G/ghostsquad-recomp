@@ -32,6 +32,7 @@ add_library(gsq_runtime STATIC
   ${PROJECT_SOURCE_DIR}/games/ghostsquad/hooks.cpp
   ${PROJECT_SOURCE_DIR}/games/ghostsquad/game_state.cpp
   ${PROJECT_SOURCE_DIR}/games/ghostsquad/ninja.cpp
+  ${PROJECT_SOURCE_DIR}/games/ghostsquad/training.cpp
   src/mmio.cpp
   src/kernel/kernel.cpp
   src/kernel/objects.cpp
@@ -123,7 +124,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/i18n/font_jp.inc.new
      "// Generated from third_party/fonts/NotoSansJP-subset.ttf (runtime/CMakeLists.txt).\nalignas(4) const unsigned char kJapaneseFont[] = {\n${GSQUAD_JP_HEX}};\n")
 configure_file(${CMAKE_CURRENT_BINARY_DIR}/i18n/font_jp.inc.new ${CMAKE_CURRENT_BINARY_DIR}/i18n/font_jp.inc COPYONLY)  # (unchanged: no rebuild)
 target_include_directories(gsq_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/i18n)
-target_sources(gsq_runtime PRIVATE src/gpu/smaa.cpp src/gpu/grade.cpp src/gpu/crosshair_image.cpp src/pause.cpp src/pause_menu.cpp)
+target_sources(gsq_runtime PRIVATE src/gpu/smaa.cpp src/gpu/grade.cpp src/gpu/crosshair_image.cpp src/pause.cpp src/pause_menu.cpp src/game_overlay.cpp)
 target_include_directories(gsq_runtime PRIVATE ${stb_SOURCE_DIR})
 target_include_directories(gsq_runtime PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/smaa ${smaa_SOURCE_DIR}/Textures)
 target_compile_options(gsq_runtime PRIVATE -Wall -Wextra)

@@ -1,0 +1,824 @@
+// Training mode (training.h): the Wii version's Training menu and Combat Exercise on the arcade game.
+//
+// The screens: the Training menu (Shooting Match, Quick Hit, Combat Exercise, Back), the exercise's level select (Lv.1
+// to 16, the Score Log) and, when an exercise run fails, Retry / End. They are drawn over the game (game_overlay) with
+// the Wii's own sprites (TRAINING_MODE.gvx = Wii sprite set 0x123, TRAINING.gvx = set 0x121; sprite numbers below are
+// the files' record numbers) and laid out here (the Wii's own layouts are animation scenes, aeauth_training*.bin, not
+// read). While one is open the game sees the controls let go (io::set_held) and the screen reads them itself; each
+// player's aim shows as a dot (the game's crosshair is off in Training mode).
+//
+// Shooting Match and Quick Hit (the firing range games) aren't there yet: their buttons are shown dimmed.
+#include "training.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game_overlay.h"
+#include "gsq/recomp.h"
+#include "gsq/memory.h"
+#include "gsq/helpers.h"
+#include "io/jvs.h"
+#include "kernel/mm.h"
+
+namespace gsq::training {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+#ifdef GSQUAD_WII
+constexpr bool kBuilt = true;
+#else
+constexpr bool kBuilt = false;
+#endif
+
+// ---- The Wii's sprite files (.gvx, big-endian): +0 textures, +4 offset table (texture i at table + 4 * count +
+// offset[i]: "GCIX" then "GVRT" at +16: +11 GX format, +12 u16 width, height, texels at +16), +8 sprites, +0xC records
+// (0x20 each: +0 texture, +0x18 u16 x0 y0 x1 y1 in texels, rows top-down).
+struct Sprite { int tex = -1, x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
+struct Sheet {
+    std::vector<std::shared_ptr<gpu::dev::UiTexture>> tex;
+    std::vector<Sprite> spr;
+};
+uint32_t be32(const std::vector<uint8_t>& d, size_t o) { return o + 4 <= d.size() ? uint32_t(d[o]) << 24 | uint32_t(d[o + 1]) << 16 | uint32_t(d[o + 2]) << 8 | d[o + 3] : 0; }
+uint16_t be16(const std::vector<uint8_t>& d, size_t o) { return o + 2 <= d.size() ? uint16_t(d[o] << 8 | d[o + 1]) : 0; }
+
+// GX texture formats 5 (RGB5A3) and 0xE (CMPR) to RGBA bytes (UiTexture: one uint32 per texel, bytes r g b a).
+bool decode(const std::vector<uint8_t>& d, size_t p, int fmt, int w, int h, std::vector<uint32_t>& out) {
+    out.assign(size_t(w) * size_t(h), 0);
+    auto put = [&](int x, int y, int r, int g, int b, int a) {
+        if (x < w && y < h) out[size_t(y) * size_t(w) + size_t(x)] = uint32_t(r) | uint32_t(g) << 8 | uint32_t(b) << 16 | uint32_t(a) << 24;
+    };
+    if (fmt == 5) {
+        if (p + size_t(w) * size_t(h) * 2 > d.size()) return false;
+        for (int ty = 0; ty < h; ty += 4)
+            for (int tx = 0; tx < w; tx += 4)
+                for (int k = 0; k < 16; ++k, p += 2) {
+                    const uint16_t c = be16(d, p);
+                    if (c & 0x8000) put(tx + k % 4, ty + k / 4, ((c >> 10) & 31) * 255 / 31, ((c >> 5) & 31) * 255 / 31, (c & 31) * 255 / 31, 255);
+                    else put(tx + k % 4, ty + k / 4, ((c >> 8) & 15) * 17, ((c >> 4) & 15) * 17, (c & 15) * 17, ((c >> 12) & 7) * 255 / 7);
+                }
+        return true;
+    }
+    if (fmt == 0xE) {
+        if (p + size_t(w) * size_t(h) / 2 > d.size()) return false;
+        for (int ty = 0; ty < h; ty += 8)
+            for (int tx = 0; tx < w; tx += 8)
+                for (int sb = 0; sb < 4; ++sb, p += 8) {
+                    const uint16_t c0 = be16(d, p), c1 = be16(d, p + 2);
+                    const uint32_t idx = be32(d, p + 4);
+                    int pal[4][4];
+                    auto unpack = [](uint16_t c, int* o) { o[0] = ((c >> 11) & 31) * 255 / 31, o[1] = ((c >> 5) & 63) * 255 / 63, o[2] = (c & 31) * 255 / 31, o[3] = 255; };
+                    unpack(c0, pal[0]), unpack(c1, pal[1]);
+                    for (int c = 0; c < 3; ++c) {
+                        if (c0 > c1) pal[2][c] = (2 * pal[0][c] + pal[1][c]) / 3, pal[3][c] = (pal[0][c] + 2 * pal[1][c]) / 3;
+                        else pal[2][c] = (pal[0][c] + pal[1][c]) / 2, pal[3][c] = 0;
+                    }
+                    pal[2][3] = 255, pal[3][3] = c0 > c1 ? 255 : 0;
+                    for (int k = 0; k < 16; ++k) {
+                        const int* q = pal[(idx >> (30 - 2 * k)) & 3];
+                        put(tx + (sb & 1) * 4 + k % 4, ty + (sb >> 1) * 4 + k / 4, q[0], q[1], q[2], q[3]);
+                    }
+                }
+        return true;
+    }
+    return false;
+}
+
+bool load_sheet(const fs::path& file, int id_base, Sheet& s) {
+    std::ifstream f(file, std::ios::binary);
+    const std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const uint32_t ntex = be32(d, 0), table = be32(d, 4), nspr = be32(d, 8), recs = be32(d, 12);
+    if (d.size() < 16 || ntex == 0 || ntex > 16 || nspr > 1000) return false;
+    for (uint32_t i = 0; i < ntex; ++i) {
+        const size_t g = size_t(table) + 4 * ntex + be32(d, table + 4 * i) + 16;
+        if (g + 16 > d.size() || std::memcmp(d.data() + g, "GVRT", 4) != 0) return false;
+        auto t = std::make_shared<gpu::dev::UiTexture>();
+        t->id = id_base + int(i);
+        t->w = be16(d, g + 12), t->h = be16(d, g + 14);
+        t->version = 1;
+        if (t->w <= 0 || t->h <= 0 || t->w > 2048 || t->h > 2048 || !decode(d, g + 16, d[g + 11], t->w, t->h, t->px)) return false;
+        s.tex.push_back(std::move(t));
+    }
+    for (uint32_t i = 0; i < nspr; ++i) {
+        const size_t r = size_t(recs) + 0x20 * i;
+        Sprite sp{int(be32(d, r)), be16(d, r + 0x18), be16(d, r + 0x1A), be16(d, r + 0x1C), be16(d, r + 0x1E)};
+        if (sp.tex < 0 || size_t(sp.tex) >= s.tex.size()) sp.tex = -1;
+        s.spr.push_back(sp);
+    }
+    return true;
+}
+
+Sheet g_mode_sheet, g_tr_sheet;  // TRAINING_MODE.gvx (set 0x123), TRAINING.gvx (set 0x121)
+bool g_loaded = false, g_load_failed = false;
+bool load() {
+    if (g_loaded || g_load_failed) return g_loaded;
+    const fs::path spr = "work/wiidata/files/spr";
+    if (load_sheet(spr / "TRAINING_MODE.gvx", 0x7A000000, g_mode_sheet) && load_sheet(spr / "TRAINING.gvx", 0x7A000010, g_tr_sheet))
+        return g_loaded = true;
+    std::fprintf(stderr, "[training] the Wii's Training pictures (spr/TRAINING*.gvx) aren't in the Wii import: import the Wii "
+                         "files again (Game files page)\n");
+    g_load_failed = true;
+    return false;
+}
+
+// ---- Drawing: quads in the game's 640x480 screen, one command per texture change.
+struct Draw {
+    std::shared_ptr<gpu::dev::UiDraw> d = std::make_shared<gpu::dev::UiDraw>();
+    std::map<int, std::shared_ptr<const gpu::dev::UiTexture>> used;
+    float clip_ext = 0;  // (wide_fill: the command's clip reaches past the 4:3 screen, over the widescreen sides)
+    void quad(const std::shared_ptr<gpu::dev::UiTexture>& t, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+              float v1, uint32_t col) {
+        if (!t) return;
+        used[t->id] = t;
+        if (d->cmds.empty() || d->cmds.back().tex != t->id || d->cmds.back().clip[0] != -clip_ext ||
+            d->vtx.size() - d->cmds.back().vtx_off > 60000) {
+            gpu::dev::UiCmd c{};
+            c.clip[0] = -clip_ext, c.clip[1] = -clip_ext, c.clip[2] = 640 + clip_ext, c.clip[3] = 480 + clip_ext;
+            c.tex = t->id;
+            c.idx_off = uint32_t(d->idx.size()), c.idx_count = 0, c.vtx_off = uint32_t(d->vtx.size());
+            d->cmds.push_back(c);
+        }
+        auto& c = d->cmds.back();
+        const auto b = uint16_t(d->vtx.size() - c.vtx_off);
+        d->vtx.push_back({x0, y0, u0, v0, col});
+        d->vtx.push_back({x1, y0, u1, v0, col});
+        d->vtx.push_back({x1, y1, u1, v1, col});
+        d->vtx.push_back({x0, y1, u0, v1, col});
+        for (int k : {0, 1, 2, 0, 2, 3}) d->idx.push_back(uint16_t(b + k));
+        c.idx_count += 6;
+    }
+    // Sprite n of a sheet with its top-left at (x, y), `scale` times its size (or w x h when given).
+    void sprite(const Sheet& s, int n, float x, float y, float scale = 1, uint32_t col = 0xFFFFFFFF, float w = 0, float h = 0, bool flip = false) {
+        if (n < 0 || size_t(n) >= s.spr.size() || s.spr[size_t(n)].tex < 0) return;
+        const Sprite& p = s.spr[size_t(n)];
+        const auto& t = s.tex[size_t(p.tex)];
+        if (w <= 0) w = float(p.x1 - p.x0) * scale, h = float(p.y1 - p.y0) * scale;
+        float u0 = float(p.x0) / float(t->w), u1 = float(p.x1) / float(t->w);
+        if (flip) std::swap(u0, u1);
+        quad(t, x, y, x + w, y + h, u0, float(p.y0) / float(t->h), u1, float(p.y1) / float(t->h), col);
+    }
+    // ... centred on (cx, cy).
+    void centred(const Sheet& s, int n, float cx, float cy, float scale = 1, uint32_t col = 0xFFFFFFFF, bool flip = false) {
+        if (n < 0 || size_t(n) >= s.spr.size()) return;
+        const Sprite& p = s.spr[size_t(n)];
+        sprite(s, n, cx - float(p.x1 - p.x0) * scale / 2, cy - float(p.y1 - p.y0) * scale / 2, scale, col, 0, 0, flip);
+    }
+    float width(const Sheet& s, int n, float scale = 1) const {
+        return n >= 0 && size_t(n) < s.spr.size() ? float(s.spr[size_t(n)].x1 - s.spr[size_t(n)].x0) * scale : 0;
+    }
+    // A plain colour (a texel of a solid sprite): the backdrop.
+    void fill(float x0, float y0, float x1, float y1, uint32_t col) {
+        // (the middle texel of TRAINING_MODE sprite 21, a black octagon: solid)
+        const Sprite& p = g_mode_sheet.spr[21];
+        const auto& t = g_mode_sheet.tex[size_t(p.tex)];
+        const float u = (float(p.x0 + p.x1) / 2) / float(t->w), v = (float(p.y0 + p.y1) / 2) / float(t->h);
+        quad(t, x0, y0, x1, y1, u, v, u, v, col);
+    }
+    // A fill from colour a (left) to b (right).
+    void fill_h(float x0, float y0, float x1, float y1, uint32_t a, uint32_t b) {
+        fill(x0, y0, x1, y1, a);
+        auto& v = d->vtx;
+        v[v.size() - 3].col = b, v[v.size() - 2].col = b;  // (the quad's top-right, bottom-right)
+    }
+    // A fill over the whole window (the widescreen sides too).
+    void wide_fill(uint32_t col) {
+        clip_ext = 4000;
+        fill(-4000, -4000, 4640, 4480, col);
+        clip_ext = 0;
+    }
+    std::shared_ptr<const gpu::dev::UiDraw> done(uint64_t version) {
+        for (const auto& [id, t] : used) d->textures.push_back(t);
+        d->version = version;
+        return d;
+    }
+};
+uint32_t rgba(int r, int g, int b, int a = 255) { return uint32_t(r) | uint32_t(g) << 8 | uint32_t(b) << 16 | uint32_t(a) << 24; }
+constexpr uint32_t kWhite = 0xFFFFFFFF;
+
+// TRAINING_MODE.gvx sprites (set 0x123)
+enum : int {
+    kMapBg = 0, kTxtNoReticle = 1, kHelpCombat = 2, kHelpQuick = 3, kEmblem = 4, kBackTxt = 5, kCursorDot = 6,
+    kTitleTraining = 16, kIconCombat = 17, kFrameRed = 18, kFrameSilver = 20, kBackPlateRed = 22, kTitleLine = 24,
+    kNameCombat = 25, kNameQuick = 26, kNameShoot = 27, kIconShoot = 28, kIconQuick = 29, kHelpShoot = 31, kButtonBase = 32,
+    kBackPlateLight = 33, kBackPlate = 34,
+};
+// TRAINING.gvx sprites (set 0x121)
+enum : int {
+    kTrLoadImg = 0, kTrMapBg = 3, kTrEnsyuPic = 2, kTrHelpReturn = 37, kTrHelpLevel = 35, kTrHelpLog = 36, kTrLevelSelect = 39, kTrHighScore = 40,
+    kTrScoreLog = 41, kTrEnd = 60, kTrRetry = 61, kTrPlateYellow = 62, kTrPlateRed = 63, kTrPlateMetal = 64, kTrStart = 74,
+    kTrBackTxt = 79, kTrBackLight = 80, kTrBackPlate = 81, kTrCombatName = 96, kTrArrow = 113, kTrLvTxt = 147,
+    kTrLvDigit0 = 161,     // MIS_SEL_LV_TXT0 .. 9 = 161 down to 152
+    kTrScoreNum0 = 181,    // SCORE_NUM0 .. 9 = 181 down to 172
+    kTrScoreLv = 31,       // "Lv." small
+    kTrScoreLvDigit0 = 120,  // SCORE_LV0..6 = 120 down to 114; 7, 8, 9 = 85, 84, 83
+    kTrLog = 121, kTrP1 = 163, kTrP2 = 162,
+};
+int lv_digit(int d) { return kTrLvDigit0 - d; }
+int score_digit(int d) { return kTrScoreNum0 - d; }
+int score_lv_digit(int d) { return d <= 6 ? kTrScoreLvDigit0 - d : 85 - (d - 7); }
+
+// ---- Input: what each player does on our screens (the raw controls; the game sees them let go).
+struct Pointer {
+    float x = 320, y = 240;
+    bool on = false;                         // aimed at the screen
+    bool shot = false, start = false, action = false;  // pressed this vblank
+};
+std::array<Pointer, 2> g_ptr;
+std::array<io::GunState, 2> g_last{};
+void read_input() {
+    const io::CabinetState st = io::raw_state();
+    for (int p = 0; p < 2; ++p) {
+        const io::GunState& g = st.gun[p];
+        Pointer& q = g_ptr[size_t(p)];
+        io::aim_point(p, q.x, q.y);
+        q.on = !g.offscreen && q.x >= 0 && q.x < 640 && q.y >= 0 && q.y < 480;
+        q.shot = g.trigger && !g_last[size_t(p)].trigger;
+        q.start = g.start && !g_last[size_t(p)].start;
+        q.action = (g.change && !g_last[size_t(p)].change) || (g.pedal && !g_last[size_t(p)].pedal);
+        g_last[size_t(p)] = g;
+    }
+}
+bool inside(const Pointer& p, float x0, float y0, float x1, float y1) { return p.on && p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1; }
+
+// ---- The Score Log (the Wii's: the last 5 runs and the best, with level and player; kept in RAM there, saved here).
+struct LogEntry { long score = 0; int level = 0, player = 0; };
+struct ScoreLog {
+    std::vector<LogEntry> last;  // newest first, at most 5
+    LogEntry best{-1, 0, 0};
+};
+ScoreLog g_log;
+const char* kLogFile = "work/hdd/training_combat_log.txt";
+void load_log() {
+    std::ifstream f(kLogFile);
+    std::string kind;
+    LogEntry e;
+    while (f >> kind >> e.score >> e.level >> e.player)
+        if (kind == "best") g_log.best = e;
+        else if (kind == "run" && g_log.last.size() < 5) g_log.last.push_back(e);
+}
+void save_log() {
+    std::error_code ec;
+    fs::create_directories(fs::path(kLogFile).parent_path(), ec);
+    std::ofstream f(kLogFile);
+    f << "best " << g_log.best.score << ' ' << g_log.best.level << ' ' << g_log.best.player << '\n';
+    for (const auto& e : g_log.last) f << "run " << e.score << ' ' << e.level << ' ' << e.player << '\n';
+}
+void log_run(long score, int level, int player) {
+    g_log.last.insert(g_log.last.begin(), {score, level, player});
+    if (g_log.last.size() > 5) g_log.last.resize(5);
+    if (score > g_log.best.score) g_log.best = {score, level, player};
+    save_log();
+}
+
+// ---- The screens.
+enum class Screen { kNone, kMenu, kLevel, kRetry, kLoading };
+Screen g_screen = Screen::kNone;
+bool g_playing = false;
+int g_level = 0;   // 0..15 (Lv.1..16)
+int g_player = 0;  // who plays the exercise (who pressed START)
+int g_hover_menu = -1, g_hover_level = -1;
+uint64_t g_version = 1;
+
+void backdrop(Draw& d, const Sheet& s, int map) {
+    d.wide_fill(rgba(0, 0, 0));
+    d.fill(0, 0, 640, 480, rgba(28, 30, 52));
+    d.sprite(s, map, 0, 0, 1, rgba(255, 255, 255, 110), 640, 480);
+}
+void dots(Draw& d) {  // each player's aim
+    for (int p = 0; p < 2; ++p)
+        if (g_ptr[size_t(p)].on) d.centred(g_mode_sheet, kCursorDot, g_ptr[size_t(p)].x, g_ptr[size_t(p)].y, 1.6f, p == 0 ? rgba(255, 90, 90) : rgba(110, 160, 255));
+}
+// A "Back" button (bottom right): plate, its light when aimed at.
+constexpr float kBackX0 = 470, kBackY0 = 420, kBackX1 = 606, kBackY1 = 466;
+void back_button(Draw& d, bool hover) {
+    const Sheet& s = g_mode_sheet;
+    d.sprite(s, hover ? kBackPlateLight : kBackPlate, kBackX0, kBackY0, 1, kWhite, kBackX1 - kBackX0, kBackY1 - kBackY0);
+    d.centred(s, kBackTxt, (kBackX0 + kBackX1) / 2, (kBackY0 + kBackY1) / 2, 0.9f, hover ? rgba(40, 30, 0) : kWhite);
+}
+
+// The Training menu: three buttons (picture in a green panel, silver frame, red when aimed at; name below) and Back.
+struct MenuButton { int icon, name, help; bool ready; };
+const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, false}, {kIconQuick, kNameQuick, kHelpQuick, false},
+                             {kIconCombat, kNameCombat, kHelpCombat, true}};
+constexpr float kMenuY = 215, kMenuSize = 150;
+float menu_x(int i) { return 130.0f + 190.0f * float(i); }
+void draw_menu(Draw& d) {
+    const Sheet& s = g_mode_sheet;
+    backdrop(d, s, kMapBg);
+    d.centred(s, kEmblem, 320, 250, 0.9f, rgba(255, 255, 255, 28));
+    d.sprite(s, kTitleTraining, 24, 22, 0.85f);
+    d.sprite(s, kTitleLine, 16, 82, 1, kWhite, 608, 4);
+    d.sprite(s, kTxtNoReticle, 18, 90, 0.9f);
+    for (int i = 0; i < 3; ++i) {
+        const MenuButton& b = kMenu[i];
+        const bool hover = g_hover_menu == i;
+        const uint32_t col = b.ready ? kWhite : rgba(110, 110, 110, 200);
+        const float cx = menu_x(i);
+        d.centred(s, kButtonBase, cx, kMenuY, kMenuSize / 158.0f * 0.92f, col);
+        d.centred(s, b.icon, cx, kMenuY, 0.8f, col);
+        d.centred(s, hover ? kFrameRed : kFrameSilver, cx, kMenuY, kMenuSize / 182.0f * (hover ? 1.04f : 1.0f), col);
+        d.centred(s, b.name, cx, kMenuY + kMenuSize / 2 + 34, 0.82f, col);
+    }
+    if (g_hover_menu >= 0) d.centred(s, kMenu[g_hover_menu].help, 320, 395, 0.9f);
+    back_button(d, g_hover_menu == 3);
+    dots(d);
+}
+
+// The Combat Exercise level select: Lv. and the level number between two arrows, START, Back; the Score Log
+// (best, last 5) on the right.
+constexpr float kLvCy = 190, kArrowL = 70, kArrowR = 330, kStartCx = 200, kStartCy = 318;
+void number(Draw& d, long v, float right, float y, float scale, int (*digit)(int), float step) {  // right-aligned
+    std::string t = std::to_string(std::max(0L, v));
+    float x = right;
+    for (auto it = t.rbegin(); it != t.rend(); ++it) {
+        x -= step * scale;
+        d.sprite(g_tr_sheet, digit(*it - '0'), x, y, scale);
+    }
+}
+void draw_level(Draw& d) {
+    const Sheet& s = g_tr_sheet;
+    backdrop(d, s, kTrMapBg);
+    d.sprite(s, kTrLevelSelect, 24, 22, 0.9f);
+    d.sprite(g_mode_sheet, kTitleLine, 16, 82, 1, kWhite, 608, 4);
+    d.sprite(s, kTrCombatName, 24, 92, 0.85f);
+    // Level: arrows left (mirrored) and right of "Lv. NN".
+    d.centred(s, kTrArrow, kArrowL, kLvCy, g_hover_level == 0 ? 1.15f : 1.0f, kWhite, true);
+    d.centred(s, kTrArrow, kArrowR, kLvCy, g_hover_level == 1 ? 1.15f : 1.0f);
+    const int lv = g_level + 1;
+    d.sprite(s, kTrLvTxt, 100, kLvCy - 35);
+    if (lv >= 10) d.sprite(s, lv_digit(lv / 10), 180, kLvCy - 35);
+    d.sprite(s, lv_digit(lv % 10), lv >= 10 ? 240 : 210, kLvCy - 35);
+    // START on a metal plate (yellow light when aimed at).
+    const bool hs = g_hover_level == 2;
+    if (hs) d.centred(s, kTrPlateYellow, kStartCx, kStartCy, 1.1f, rgba(255, 255, 255, 200));
+    d.centred(s, kTrPlateMetal, kStartCx, kStartCy, 1.1f);
+    d.centred(s, kTrStart, kStartCx, kStartCy, 0.8f);
+    // The Score Log: best, then the last five (score, Lv., player).
+    const float lx = 400;
+    d.sprite(s, kTrHighScore, lx, 130, 0.7f);
+    float y = 165;
+    auto row = [&](const LogEntry& e, float yy, float scale) {
+        number(d, e.score, 600, yy, scale, score_digit, 20);
+        d.sprite(s, kTrScoreLv, lx, yy, scale * 0.8f);
+        const int l = e.level + 1;
+        if (l >= 10) d.sprite(s, score_lv_digit(l / 10), lx + 26 * scale, yy - 2, scale * 0.8f);
+        d.sprite(s, score_lv_digit(l % 10), lx + (l >= 10 ? 42 : 30) * scale, yy - 2, scale * 0.8f);
+    };
+    if (g_log.best.score >= 0) row(g_log.best, y, 1.0f);
+    y += 52;
+    d.sprite(s, kTrScoreLog, lx, y - 4, 0.45f);
+    y += 42;
+    for (const auto& e : g_log.last) row(e, y, 0.8f), y += 32;
+    d.centred(s, kTrHelpLevel, 320, 400, 1.0f);
+    back_button(d, g_hover_level == 3);
+    dots(d);
+}
+
+// Retry / End after a failed run (over the game's picture, dimmed).
+void draw_retry(Draw& d) {
+    const Sheet& s = g_tr_sheet;
+    d.wide_fill(rgba(0, 0, 0, 150));
+    for (int i = 0; i < 2; ++i) {
+        const float cx = 200.0f + 240.0f * float(i), cy = 240;
+        const bool hover = g_hover_level == i;
+        if (hover) d.centred(s, kTrPlateYellow, cx, cy, 1.15f, rgba(255, 255, 255, 200));
+        d.centred(s, kTrPlateMetal, cx, cy, 1.15f);
+        d.centred(s, i == 0 ? kTrRetry : kTrEnd, cx, cy, 0.75f, hover ? rgba(40, 30, 0) : kWhite);
+    }
+    dots(d);
+}
+
+void publish() {
+    if (g_screen == Screen::kNone) {
+        game_overlay::set(nullptr);
+        return;
+    }
+    Draw d;
+    switch (g_screen) {
+        case Screen::kMenu: draw_menu(d); break;
+        case Screen::kLevel: draw_level(d); break;
+        case Screen::kRetry: draw_retry(d); break;
+        case Screen::kLoading:
+            d.wide_fill(rgba(0, 0, 0));
+            d.sprite(g_tr_sheet, kTrLoadImg, 0, 0, 1, kWhite, 640, 480);
+            // (its left and right edges fade into the black sides)
+            d.fill_h(0, 0, 40, 480, rgba(0, 0, 0), rgba(0, 0, 0, 0));
+            d.fill_h(600, 0, 640, 480, rgba(0, 0, 0, 0), rgba(0, 0, 0));
+            break;
+        default: break;
+    }
+    game_overlay::set(d.done(++g_version));
+}
+
+// ---- The game side (set up in the exercise's part below).
+void start_exercise();
+enum class Phase { kIdle, kStarting, kSelect, kRun, kCleared, kFailed, kExit };
+void phase(Phase p);
+Phase g_phase = Phase::kIdle;
+bool g_retry_after_exit = false;
+
+void open(Screen s) {
+    g_screen = s;
+    g_hover_menu = g_hover_level = -1;
+    std::fprintf(stderr, "[training] screen %d\n", int(s));
+}
+
+// Who shot what on each screen.
+void run_menu() {
+    g_hover_menu = -1;
+    for (int p = 0; p < 2; ++p) {
+        const Pointer& q = g_ptr[size_t(p)];
+        int at = -1;
+        for (int i = 0; i < 3; ++i)
+            if (inside(q, menu_x(i) - kMenuSize / 2, kMenuY - kMenuSize / 2, menu_x(i) + kMenuSize / 2, kMenuY + kMenuSize / 2 + 60)) at = i;
+        if (inside(q, kBackX0, kBackY0, kBackX1, kBackY1)) at = 3;
+        if (at >= 0 && at < 3 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
+        if (at >= 0) g_hover_menu = at;
+        if (!q.shot || at < 0) continue;
+        if (at == 3) open(Screen::kNone);
+        else if (kMenu[at].ready) g_player = p, open(Screen::kLevel);
+        return;
+    }
+}
+void run_level() {
+    g_hover_level = -1;
+    for (int p = 0; p < 2; ++p) {
+        const Pointer& q = g_ptr[size_t(p)];
+        int at = -1;
+        if (inside(q, kArrowL - 30, kLvCy - 40, kArrowL + 30, kLvCy + 40)) at = 0;
+        if (inside(q, kArrowR - 30, kLvCy - 40, kArrowR + 30, kLvCy + 40)) at = 1;
+        if (inside(q, kStartCx - 110, kStartCy - 55, kStartCx + 110, kStartCy + 55)) at = 2;
+        if (inside(q, kBackX0, kBackY0, kBackX1, kBackY1)) at = 3;
+        if (at >= 0) g_hover_level = at;
+        // (the Action button steps the level up, as on the Wii)
+        if (q.action) g_level = (g_level + 1) % 16;
+        if (q.start) at = 2;
+        else if (!q.shot || at < 0) continue;
+        if (at == 0) g_level = (g_level + 15) % 16;
+        if (at == 1) g_level = (g_level + 1) % 16;
+        if (at == 3) open(Screen::kMenu);
+        if (at == 2) {
+            g_player = p;
+            start_exercise();
+        }
+        return;
+    }
+}
+void run_retry() {
+    g_hover_level = -1;
+    for (int p = 0; p < 2; ++p) {
+        const Pointer& q = g_ptr[size_t(p)];
+        int at = -1;
+        for (int i = 0; i < 2; ++i)
+            if (inside(q, 200.0f + 240.0f * float(i) - 110, 240 - 55, 200.0f + 240.0f * float(i) + 110, 240 + 55)) at = i;
+        if (at >= 0) g_hover_level = at;
+        if (!q.shot || at < 0) continue;
+        if (g_phase == Phase::kFailed) {
+            // (the game held behind the screen: let go, and out of the game first)
+            g_retry_after_exit = at == 0;
+            open(at == 0 ? Screen::kLoading : Screen::kMenu);
+            phase(Phase::kExit);
+        } else if (at == 0 && g_phase == Phase::kExit) g_retry_after_exit = true, open(Screen::kLoading);
+        else if (at == 0) start_exercise();
+        else open(Screen::kMenu);
+        return;
+    }
+}
+
+// ---- The exercise (the game side): the Wii's Combat Exercise (stage id 13 there) on the arcade's mission 1.
+// The course: the restaurant, two routes (records {id, path, event list, next route, map section}) the arcade
+// doesn't have, built here as the Wii has them: 0x4C = path 8 with the tail of route 9's event list (from its entry
+// at path frame 1100; the camera jumps there at once), then 0x4D = path 9 with route 10's list up to the Time
+// Attack (frame 1450) and a new end. get_stg_route_info (fn_00099ad0, the stage's first route) and
+// get_route_from_index (fn_000999d0, ids 0..0x4B only) answer with them while the exercise runs.
+// Flow: Start pressed for the player (the controls are ours otherwise) -> the Wii modes' short way to the mission
+// select (hooks.cpp wii_next_state) -> the select ctrl (fn_000d07e0, its record: +4 panel, +0x50 step, +0x54[3]
+// levels) commits mission 1 at the chosen level at once -> GameStart / GameLoop on our routes.
+// Rules (as the Wii): the enemies' attack interval = the arcade's base x kLevelMul[level], no ramp over time
+// (ene_reset_attack_interval fn_0006c680); the clear clock (the observer, task 0x29 +0 bit 1; +0x2C the frames)
+// runs from the second route's start to the Time Attack's success; the Time Attack's time up = the run failed
+// (Retry / End); dying by enemies never ends in game over (the continue countdown, record +0x19C, kept up).
+// Success: past frame 1600 the stage is cleared (player object +0x168 bit 0) -> the arcade's mission result ->
+// back at the mission select the game is sent out (GameExit, state 34) and our level select comes back.
+constexpr uint32_t kGw = 0x458460, kPlayers = 0x465A20, kPlayerStride = 0x1AC;
+constexpr uint32_t kRoute9List = 0x2b07f8, kRoute10List = 0x2b0980;
+constexpr float kLevelMul[16] = {1, 1, .75f, .75f, .75f, .5f, .5f, .5f, .5f, .25f, .25f, .25f, .25f, 0, 0, 0};
+unsigned long g_phase_vb = 0, g_vb = 0;
+uint32_t g_info = 0, g_route_a = 0, g_route_b = 0;  // pool memory
+
+bool ram(uint32_t a) { return a >= 0x1000 && a < 0x08000000; }
+uint32_t task_data(uint32_t id) {
+    for (uint32_t t = 0x451030, n = 0; ram(t) && n < 512; t = rd<uint32_t>(t + 0x38), ++n)
+        if (rd<uint32_t>(t) == id && rd<uint32_t>(t + 4) == id) return rd<uint32_t>(t + 0x10);
+    return 0;
+}
+int flow() { return rd<int32_t>(kGw); }
+void set_flow(int st) {  // fn_0007e090
+    if (flow() != st) wr<int32_t>(kGw + 4, st);
+}
+uint32_t player_obj() {
+    const uint32_t o = rd<uint32_t>(kPlayers + uint32_t(g_player) * kPlayerStride + 0xF4);
+    return ram(o) ? o : 0;
+}
+void phase(Phase p) {
+    g_phase = p, g_phase_vb = g_vb;
+    std::fprintf(stderr, "[training] phase %d (flow state %d)\n", int(p), flow());
+}
+void build_routes() {
+    if (g_info) return;
+    // Route 10's list up to `12 5ab <sound>` (word 118), then the Wii's end.
+    constexpr uint32_t kKeep = 119;
+    constexpr uint32_t kEnd[] = {0x00, 0x5dc, 0x10000, 0x09, 0x640, 0x10, 1, 0x11, 0x641, 0, 2, 5, 0x02, 0xffffffffu, 0x18, 0xffffffffu};
+    // Route 9's list from its entry at frame 0x44C (words 78-96, to its end), as the Wii has it.
+    constexpr uint32_t kTailFrom = 78, kTailTo = 97;
+    const uint32_t na = kTailTo - kTailFrom;
+    const uint32_t n = kKeep + uint32_t(std::size(kEnd));
+    const uint32_t mem = kernel::mm::pool_alloc(12 + 2 * 0x14 + (n + na) * 4);
+    if (!mem) return;
+    g_info = mem, g_route_a = mem + 12, g_route_b = mem + 12 + 0x14;
+    const uint32_t list_b = mem + 12 + 2 * 0x14, list_a = list_b + n * 4;
+    for (uint32_t i = 0; i < kKeep; ++i) wr<uint32_t>(list_b + i * 4, rd<uint32_t>(kRoute10List + i * 4));
+    for (uint32_t i = 0; i < std::size(kEnd); ++i) wr<uint32_t>(list_b + (kKeep + i) * 4, kEnd[i]);
+    for (uint32_t i = kTailFrom; i < kTailTo; ++i) wr<uint32_t>(list_a + (i - kTailFrom) * 4, rd<uint32_t>(kRoute9List + i * 4));
+    if (rd<uint32_t>(kRoute9List + kTailFrom * 4) != 0x11 || rd<uint32_t>(kRoute9List + kTailFrom * 4 + 4) != 0x44c ||
+        rd<uint32_t>(kRoute9List + (kTailTo - 2) * 4) != 0x18 || rd<uint32_t>(kRoute10List + 113 * 4) != 0x5aa)
+        std::fprintf(stderr, "[training] route lists not as expected\n");
+    // (The records' own ids are the normal routes' (9, 10), the next-route link 0x4D: what the stage is drawn and lit
+    // by -- the area table by route id and path frame, osoaClipArea -- knows 9 and 10 only; the Wii added its ids.)
+    const uint32_t a[5] = {9, 8, list_a, 0x4d, 7}, b[5] = {10, 9, list_b, 0xffffffffu, 0xffffffffu};
+    for (uint32_t i = 0; i < 5; ++i) wr<uint32_t>(g_route_a + i * 4, a[i]), wr<uint32_t>(g_route_b + i * 4, b[i]);
+    wr<uint32_t>(g_info, g_route_a), wr<uint32_t>(g_info + 4, 0), wr<uint32_t>(g_info + 8, 0);
+}
+bool exercising() { return g_phase == Phase::kSelect || g_phase == Phase::kRun || g_phase == Phase::kCleared; }
+void obs_clock(bool on) {
+    const uint32_t w = task_data(0x29);
+    if (!ram(w)) return;
+    const uint8_t b = rd<uint8_t>(w);
+    wr<uint8_t>(w, on ? uint8_t(b | 2) : uint8_t(b & ~2));
+}
+// The Time Attack's result (QTE slot 0: task 0x33 data + 4; +0 bit 0 in use, +0xC -1 pending / 0 failed / 1 done).
+// A Time Attack's time ran out (any QTE slot: task 0x33 data + 4 + slot * 0x98, +0 bit 0 in use, +0x24 its init
+// fn_000ada60 = the time attack's; +0x94 its private data: +0 frames left, +4 total, +8 time-up flag). On the Wii the
+// exercise's time attacks end the run at once (1000 damage, then Retry / End).
+// GSQUAD_TRAINING_HOLD_CLOCK=1 (testing): their time never runs down.
+bool time_attack_up() {
+    static const bool hold = std::getenv("GSQUAD_TRAINING_HOLD_CLOCK") != nullptr;
+    const uint32_t d = task_data(0x33);
+    if (!ram(d)) return false;
+    for (uint32_t i = 0; i < 8; ++i) {
+        const uint32_t q = d + 4 + i * 0x98;
+        if (!(rd<uint32_t>(q) & 1) || rd<uint32_t>(q + 0x24) != 0x000ada60) continue;
+        const uint32_t pv = rd<uint32_t>(q + 0x94);
+        if (!ram(pv)) continue;
+        if (hold) wr<int32_t>(pv, rd<int32_t>(pv + 4));
+        if (rd<int32_t>(pv + 8) != 0) return true;
+    }
+    return false;
+}
+int qte_result() {
+    const uint32_t d = task_data(0x33);
+    if (!ram(d) || !(rd<uint32_t>(d + 4) & 1)) return -1;
+    return rd<int32_t>(d + 4 + 0xC);
+}
+
+void start_exercise() {
+    std::fprintf(stderr, "[training] Combat Exercise, level %d, player %d\n", g_level + 1, g_player + 1);
+    build_routes();
+    g_playing = true;
+    open(Screen::kLoading);
+    phase(Phase::kStarting);
+}
+void end_exercise(bool retry) {
+    g_retry_after_exit = retry;
+    phase(Phase::kExit);
+}
+
+void run_exercise() {
+    const int st = flow();
+    switch (g_phase) {
+        case Phase::kIdle: break;
+        case Phase::kStarting: {
+            // Start for the player, pressed and let go, until the game has started.
+            const unsigned long t = g_vb - g_phase_vb;
+            io::force_start(t % 30 < 8 ? 1u << g_player : 0);
+            if (st >= 2 && st <= 7) io::force_start(0), phase(Phase::kSelect);
+            else if (t > 60 * 90) io::force_start(0), end_exercise(false);  // didn't start
+            break;
+        }
+        case Phase::kSelect:
+            if (st == 14) open(Screen::kNone), phase(Phase::kRun);
+            break;
+        case Phase::kFailed: break;  // (Retry / End up, the game held; run_retry goes on)
+        case Phase::kRun:
+        case Phase::kCleared: {
+            const uint32_t o = player_obj();
+            const uint32_t route = o ? rd<uint32_t>(o + 0x100) : 0;
+            const float frame = o ? rd<float>(o + 0x10C) : 0;
+            static bool clock_started = false, clock_stopped = false;
+            if (g_vb - g_phase_vb < 2 && g_phase == Phase::kRun) clock_started = clock_stopped = false;
+            if (route && route == g_route_a && frame < 1100.0f) {
+                wr<float>(o + 0x10C, 1100.0f);
+                obs_clock(false);
+            }
+            if (g_phase == Phase::kRun && time_attack_up()) {
+                // (The Wii: 1000 damage, then Retry / End. Here Retry / End at once, the game held still behind it.)
+                std::fprintf(stderr, "[training] Time Attack: time up\n");
+                phase(Phase::kFailed);
+                open(Screen::kRetry);
+                break;
+            }
+            if (route && route == g_route_b) {
+                if (!clock_started && frame <= 10.0f) {
+                    clock_started = true;
+                    if (const uint32_t w = task_data(0x29); ram(w)) wr<int32_t>(w + 0x28, 0), wr<int32_t>(w + 0x2C, 0);
+                    obs_clock(true);
+                }
+                const int q = qte_result();
+                if (q == 1 && !clock_stopped) clock_stopped = true, obs_clock(false);
+                if (frame > 1600.0f && g_phase == Phase::kRun) {
+                    wr<uint32_t>(o + 0x168, rd<uint32_t>(o + 0x168) | 1);  // stage cleared
+                    phase(Phase::kCleared);
+                }
+            }
+            // No game over: the continue countdown kept up (record +0x19C).
+            const uint32_t rec = kPlayers + uint32_t(g_player) * kPlayerStride;
+            if (rd<uint8_t>(rec + 8) == 8 && rd<int16_t>(rec + 0x19C) < 600) wr<int16_t>(rec + 0x19C, 1439);
+            if (g_phase == Phase::kCleared && st == 7) {
+                const long score = rd<int32_t>(rec + 0x30);
+                std::fprintf(stderr, "[training] cleared: score %ld\n", score);
+                log_run(score, g_level, g_player);
+                end_exercise(false);
+                open(Screen::kLevel);
+            }
+            if (st == 26 || st == 0) end_exercise(false), open(Screen::kLevel);  // (out some other way)
+            break;
+        }
+        case Phase::kExit:
+            // The game sent out of its game (GameExit) and back to the attract.
+            if (st != 34 && st >= 2 && st < 34) set_flow(34);
+            if (g_vb - g_phase_vb > 30 && (st < 2 || st > 34)) {
+                g_playing = false;
+                phase(Phase::kIdle);
+                const bool retry = g_retry_after_exit;
+                g_retry_after_exit = false;
+                if (retry) start_exercise();
+            }
+            if (g_vb - g_phase_vb > 60 * 30) g_playing = false, phase(Phase::kIdle);
+            break;
+    }
+}
+
+// The hooks (hooks.cpp guest_hook sends these entries here while Training mode is on).
+bool select_ctrl(Cpu& c) {  // fn_000d07e0(SEL_STAGE*)
+    const uint32_t s = rd<uint32_t>(c.esp + 4);
+    if (g_phase != Phase::kSelect || !ram(s)) return false;
+    const int32_t step = rd<int32_t>(s + 0x50);
+    // Choosing (step 1), once the panels are open: the countdown runs out now, with mission 1 (panel 0) and the
+    // chosen level as the choice. (Written once: the panel set every frame restarts its preview each time.)
+    if (step == 1 && rd<int32_t>(s) > 1 && rd<int32_t>(s) < 1800 - 90) {
+        wr<int32_t>(s + 4, 0);
+        for (uint32_t i = 0; i < 3; ++i) wr<int32_t>(s + 0x54 + i * 4, g_level), wr<int32_t>(s + 0x64 + i * 4, g_level);
+        wr<int32_t>(s, 1);
+    }
+    return false;
+}
+bool route_info(Cpu& c) {  // fn_00099ad0(stage id) -> {first route, 0, 0}
+    if (!exercising() || !g_info) return false;
+    c.eax = g_info;
+    c.esp += 4;
+    return true;
+}
+bool route_from_index(Cpu& c) {  // fn_000999d0(id) -> route record
+    const uint32_t id = rd<uint32_t>(c.esp + 4);
+    if (!g_info || (id != 0x4c && id != 0x4d)) return false;
+    c.eax = id == 0x4c ? g_route_a : g_route_b;
+    c.esp += 4;
+    return true;
+}
+// The route's event runner (fn_0009c280(player record), every frame): on the first route past frame 1100 the Wii
+// removes every enemy each frame (its 0x800bbd64; the arcade's fn_0006c340: the 24 enemy slots at [0x450FE4]) --
+// the guards met on the way to the basement door aren't part of the exercise. The second route's enemies (the
+// basement Time Attack on) come after.
+bool route_events(Cpu& c) {
+    if (g_phase != Phase::kRun || !g_route_a) return false;
+    const uint32_t rec = rd<uint32_t>(c.esp + 4), o = ram(rec) ? rd<uint32_t>(rec + 0xF4) : 0;
+    if (!ram(o) || rd<uint32_t>(o + 0x100) != g_route_a || rd<float>(o + 0x10C) < 1100.0f) return false;
+    const Cpu saved = c;
+    call_indirect(c, 0x0006c340, 0);
+    c = saved;
+    return false;
+}
+bool g_attack_in_call = false;
+bool attack_interval(Cpu& c) {  // fn_0006c680(eax ENEMY*, mode): enemy work (+0x14) +0x28 interval, +0x3C count
+    if (g_attack_in_call || !exercising()) return false;
+    const uint32_t e = c.eax, w = ram(e) ? rd<uint32_t>(e + 0x14) : 0;
+    if (!ram(w)) return false;
+    const int32_t old_iv = rd<int32_t>(w + 0x28), old_n = rd<int32_t>(w + 0x3C);
+    g_attack_in_call = true;
+    const Cpu saved = c;
+    jump_indirect(c, 0x0006c680);
+    c = saved;
+    g_attack_in_call = false;
+    if (rd<int32_t>(w + 0x3C) == 0 && (old_n != 0 || rd<int32_t>(w + 0x28) != old_iv)) {
+        // Reset: base (byte 0x21B47C[type], seconds) / (missions done + 1) / (level 0 ? 1 : 2) x the level's factor.
+        const int lv = std::clamp(rd<int32_t>(kGw + 0x30), 0, 15), count = rd<int8_t>(kGw + 0x40);
+        const float base = float(rd<uint8_t>(0x21B47C + rd<uint32_t>(w + 0x40)));
+        const float t = base / float(count + 1) / float(std::min(lv, 1) + 1) * kLevelMul[lv];
+        wr<int32_t>(w + 0x28, int32_t(std::lround(t * 60.0f)));
+    }
+    c.esp += 4;  // (returned)
+    return true;
+}
+
+}  // namespace
+
+bool on() {
+    static const bool v = [] {
+        const char* m = std::getenv("GSQUAD_GAME_MODE");
+        return kBuilt && m && !std::strcmp(m, "training") && fs::exists("work/wiidata/import.txt");
+    }();
+    return v;
+}
+bool playing() { return g_playing; }
+bool active() { return on() && g_phase != Phase::kIdle; }
+
+bool guest_hook(Cpu& c, uint32_t entry) {
+    if (!on()) return false;
+    switch (entry) {
+        case 0x000d07e0: return select_ctrl(c);
+        case 0x00099ad0: return route_info(c);
+        case 0x000999d0: return route_from_index(c);
+        case 0x0006c680: return attack_interval(c);
+        case 0x0009c280: return route_events(c);
+    }
+    return false;
+}
+
+// While the game is held behind Retry / End (the window loop's pass, game_overlay::tick): that screen goes on.
+// Our menus hold the game still (nothing of the attract plays behind them, not even its sound) -- not while the
+// game is still being sent out of a finished run (it must run for that) or started.
+bool want_hold() {
+    return (g_screen == Screen::kMenu || g_screen == Screen::kLevel || g_screen == Screen::kRetry) &&
+           (g_phase == Phase::kIdle || g_phase == Phase::kFailed);
+}
+void held_tick() {
+    read_input();
+    switch (g_screen) {
+        case Screen::kMenu: run_menu(); break;
+        case Screen::kLevel: run_level(); break;
+        case Screen::kRetry: run_retry(); break;
+        default: break;
+    }
+    game_overlay::request_hold(want_hold());
+    publish();
+}
+
+void per_vblank(unsigned long vblank) {
+    if (!on()) return;
+    g_vb = vblank;
+    static bool first = true;
+    if (first) {
+        first = false;
+        load_log();
+        game_overlay::set_tick(&held_tick);
+        // GSQUAD_TRAINING_LEVEL=1..16 (testing): the level select starts there.
+        if (const char* l = std::getenv("GSQUAD_TRAINING_LEVEL")) g_level = std::clamp(std::atoi(l) - 1, 0, 15);
+        // GSQUAD_TRAINING_OPEN=menu|level|retry|start (testing): that screen at once.
+        if (const char* t = std::getenv("GSQUAD_TRAINING_OPEN"))
+        {
+            // (start: the exercise at once -- test scripts run by vblanks, which stand still while a menu holds the game)
+            if (!std::strcmp(t, "start")) start_exercise();
+            else open(!std::strcmp(t, "level") ? Screen::kLevel : !std::strcmp(t, "retry") ? Screen::kRetry : Screen::kMenu);
+        }
+    }
+    read_input();
+    if (g_screen == Screen::kNone && !g_playing) {
+        // In the attract: Start opens the Training menu (the game doesn't see it: the controls are held).
+        for (const Pointer& q : g_ptr)
+            if (q.start) open(Screen::kMenu);
+    }
+    if (g_screen != Screen::kNone && !load()) g_screen = Screen::kNone;
+    switch (g_screen) {
+        case Screen::kMenu: run_menu(); break;
+        case Screen::kLevel: run_level(); break;
+        case Screen::kRetry: run_retry(); break;
+        default: break;
+    }
+    run_exercise();
+    io::set_held(!g_playing || g_screen != Screen::kNone);
+    game_overlay::request_hold(want_hold());
+    publish();
+}
+
+}  // namespace gsq::training

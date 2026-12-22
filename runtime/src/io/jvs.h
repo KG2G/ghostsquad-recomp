@@ -77,6 +77,12 @@ bool script_shot(std::string& name);  // a picture asked for since the last call
 void request_shot(const std::string& name);  // ask for a picture (the next new one, to work/checks/NAME.ppm)
 void det_latch(uint64_t vblank);  // deterministic mode: the controls the game sees from this vblank on
 CabinetState state();  // thread-safe snapshot (buttons: what the game is being shown)
+// A screen of our own over the game (the Wii Training menus, games/ghostsquad/training.cpp) takes the controls: while
+// held, the game sees every player's buttons let go (coins still count). raw_state() = the controls themselves.
+void set_held(bool held);
+void force_start(unsigned player_mask);  // Start shown pressed for these players (bit 0 = P1), held or not
+bool held();
+CabinetState raw_state();
 // The game polls the controls (one I/O board message).
 void begin_poll();
 unsigned long long poll_count();  // polls so far (for the log)

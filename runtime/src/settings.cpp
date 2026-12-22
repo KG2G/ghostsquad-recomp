@@ -143,13 +143,13 @@ const std::vector<Option> kOptions = {
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
 #ifdef GSQUAD_WII  // (the Wii modes: work in progress, CMake option GSQUAD_WII)
     {"game_mode", "GSQUAD_GAME_MODE", "Game", "Game mode",
-     "Arcade: the game as in the arcade.\nNinja / Paradise: the Wii version's modes, converted from your own Wii "
+     "Arcade: the game as in the arcade.\nTraining: the Wii version's Training menu (Start opens it): Combat Exercise, a "
+     "short part of mission 1 for one player at a level of your choice, played without the crosshair. Free play.\n"
+     "Ninja / Paradise: the Wii version's modes, converted from your own Wii "
      "files: their enemies, bosses, props and voice lines, every player with the mode's weapon (shuriken / water gun) and "
      "in Ninja mode the ninja costume; Start goes straight to the mission select (no IC card, no profile). Import the "
      "Wii files on the Game files page first (without them the game stays as in the arcade).",
-     {{"arcade", "Arcade"}, {"ninja", "Ninja"}, {"paradise", "Paradise"}}, "arcade"},
-    // (Training: the Wii version's Training menu and mini-games, to come; its play hides the crosshair --
-    // GSQUAD_GAME_MODE=training does that already, nv2a.cpp)
+     {{"arcade", "Arcade"}, {"training", "Training"}, {"ninja", "Ninja"}, {"paradise", "Paradise"}}, "arcade"},
 #endif
     {"freeplay", "GSQUAD_FREEPLAY", "Game", "Free play",
      "Start and continue without coins.", {{"0", "Off (coins)"}, {"1", "On"}}, "0"},
@@ -590,7 +590,7 @@ std::string get(const char* key) {
     if (o && o->env && overridden(key)) return std::getenv(o->env);
     auto it = g_values.find(key);
     std::string v = it != g_values.end() ? it->second : (o ? o->def : "");
-    if (!std::strcmp(key, "game_mode") && v != "arcade" && (!game_modes_available() || v == "training")) v = "arcade";  // (an older settings.ini's Training)
+    if (!std::strcmp(key, "game_mode") && v != "arcade" && !game_modes_available()) v = "arcade";
     return v;
 }
 

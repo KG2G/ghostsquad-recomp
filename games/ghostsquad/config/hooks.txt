@@ -24,3 +24,8 @@
 0x00019690  # the HUD's weapon change (Wii modes: the mode's weapon gets its magazine row)
 0x000197a0  # the magazine's rounds drawn (Wii modes: no more than fit the bar)
 0x000d6590  # a sound played (Wii modes: no "can't fire" click inside the weapon's fire interval; Ninja: kunoichi cries)
+0x000d07e0  # the mission select's ctrl (Training: Combat Exercise picks mission 1 at the chosen level at once)
+0x00099ad0  # a stage's first route (Training: the Combat Exercise course)
+0x000999d0  # a route record by id (Training: the course's two routes 0x4C / 0x4D)
+0x0006c680  # an enemy's attack interval reset (Training: the level's factor, no ramp over time)
+0x0009c280  # a player's route events each frame (Training: the Combat Exercise's first route has no enemies, as on the Wii)
