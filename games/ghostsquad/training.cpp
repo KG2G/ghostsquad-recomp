@@ -461,7 +461,7 @@ void dots(Draw& d) {
     for (int p = 0; p < 2; ++p) {
         const Pointer& q = g_ptr[size_t(p)];
         if (!q.on || !active_player(p)) continue;
-        if (p != 0 && g_screen != Screen::kMenu) continue;  // (Combat Exercise screens: P1's alone)
+        if (p != g_player && g_screen != Screen::kMenu) continue;  // (Combat Exercise screens: its player's alone)
         const gpu::CrosshairLook look = gpu::crosshair_look(p);
         if (!look.on) {
             d.centred(g_mode_sheet, kCursorDot, q.x, q.y, 1.6f, p == 0 ? rgba(255, 90, 90) : rgba(110, 160, 255));
@@ -640,16 +640,15 @@ void run_menu() {
         for (int i = 0; i < 3; ++i)
             if (inside(q, menu_x(i) - kMenuSize / 2, kMenuY - kMenuSize / 2, menu_x(i) + kMenuSize / 2, kMenuY + kMenuSize / 2 + 60)) at = i;
         if (at >= 0 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
-        if (at == 2 && p != 0) at = -1;            // Combat Exercise: P1 only (as the Wii's menu says)
         if (at >= 0) g_hover_menu = at;
         if (!q.shot || at < 0) continue;
-        g_player = 0, open(Screen::kLevel);
+        g_player = p, open(Screen::kLevel);  // (the Combat Exercise is one player's: who chose it)
         return;
     }
 }
 void run_level() {
     g_hover_level = -1;
-    for (int p = 0; p < 1; ++p) {  // (Combat Exercise: P1 only)
+    for (int p = g_player; p == g_player; ++p) {  // (the exercise's player alone)
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
         if (inside(q, kArrowL - 30, kLvCy - 40, kArrowL + 30, kLvCy + 40)) at = 0;
@@ -665,7 +664,6 @@ void run_level() {
         if (at == 1) g_level = (g_level + 1) % 16;
         if (at == 3) open(Screen::kMenu);
         if (at == 2) {
-            g_player = 0;
             start_exercise();
         }
         return;
@@ -673,7 +671,7 @@ void run_level() {
 }
 void run_retry() {
     g_hover_level = -1;
-    for (int p = 0; p < 1; ++p) {  // (Combat Exercise: P1 only)
+    for (int p = g_player; p == g_player; ++p) {  // (the exercise's player alone)
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
         for (int i = 0; i < 2; ++i)
@@ -1060,7 +1058,11 @@ void per_vblank(unsigned long vblank) {
         if (const char* t = std::getenv("GSQUAD_TRAINING_OPEN"))
         {
             // (start: the exercise at once -- test scripts run by vblanks, which stand still while a menu holds the game)
-            if (!std::strcmp(t, "start")) start_exercise();
+            if (!std::strcmp(t, "start")) {
+                // (GSQUAD_TRAINING_PLAYER=2: P2 plays it)
+                if (const char* w = std::getenv("GSQUAD_TRAINING_PLAYER"); w && *w == '2') g_player = 1;
+                start_exercise();
+            }
             else open(!std::strcmp(t, "level") ? Screen::kLevel : !std::strcmp(t, "retry") ? Screen::kRetry : Screen::kMenu);
         }
     }
@@ -1076,8 +1078,10 @@ void per_vblank(unsigned long vblank) {
     }
     run_exercise();
     io::set_held(!g_playing || g_screen != Screen::kNone);
-    io::set_players_off(2);  // (P2 never joins the game: the Combat Exercise is P1's)
-    gpu::pgraph::glb::hide_p2_status(true);  // (so no "PRESS START BUTTON" for P2 either)
+    // The Combat Exercise is one player's (P1 or P2, who chose it): the other one never joins the game, and their
+    // "PRESS START BUTTON" isn't shown.
+    io::set_players_off(1u << (1 - g_player));
+    gpu::pgraph::glb::hide_status(1u << (1 - g_player));
     game_overlay::request_hold(want_hold());
     // A screen of ours over the game while it runs on behind (into the exercise: the arcade's mission select and its
     // "Mission 1"; out of it): its sound effects and voices silenced, the music plays on -- the Wii has no such voice.

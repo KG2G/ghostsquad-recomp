@@ -42,8 +42,9 @@ bool samples_wide_target(const detail::Texture& t);
 // A texture changed on purpose (a mode's converted sprites added into an atlas) keeps the original's place in the
 // texture rules (wide HUD etc., which go by content hash): now / orig = the n texture bytes as changed / as shipped.
 void alias_texture(const u8* now, const u8* orig, size_t n);
-// P2's status line at the bottom right ("PRESS START BUTTON") left out (Training: the Combat Exercise is P1's alone).
-void hide_p2_status(bool hide);
+// These players' status lines ("PRESS START BUTTON", their bottom corner) left out: bit 0 P1, bit 1 P2 (Training:
+// the Combat Exercise is one player's).
+void hide_status(unsigned players);
 // Widescreen HUD: the next GPU-path draw's triangles as 640x480 screen bounds
 // {x0, y0, x1, y1} with their corner vertices (3 per triangle, relative to the draw's
 // lowest index) and its vertex count; empty: no per-triangle data.
