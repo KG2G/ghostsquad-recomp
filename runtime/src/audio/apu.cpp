@@ -1070,6 +1070,7 @@ SDL_AudioStream* g_stream = nullptr;
 FILE* g_wav = nullptr;
 uint32_t g_wav_bytes = 0;
 float g_volume = 1.0f;
+std::atomic<bool> g_game_muted{false};
 
 void wav_header() {
     if (!g_wav) return;
@@ -1093,8 +1094,11 @@ void output(const float* buf, int frames) {
     // ~100 ms release) instead of being clipped, which crackles like static.
     static float gain = 1.0f;
     constexpr float kCeiling = 0.95f, kRelease = 1.0f / (0.1f * 48000.0f);
+    static float mute_gain = 1.0f;  // (set_game_muted: faded, not cut)
+    const float mute_to = g_game_muted.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
     for (int i = 0; i < frames; ++i) {
-        const float l = buf[2 * i] * g_volume, r = buf[2 * i + 1] * g_volume;
+        mute_gain += std::clamp(mute_to - mute_gain, -1.0f / 2400.0f, 1.0f / 2400.0f);
+        const float l = buf[2 * i] * g_volume * mute_gain, r = buf[2 * i + 1] * g_volume * mute_gain;
         const float peak = std::max(std::fabs(l), std::fabs(r));
         if (peak * gain > kCeiling) gain = kCeiling / peak;
         else gain = std::min(1.0f, gain + kRelease);
@@ -1437,6 +1441,7 @@ void set_paused(bool paused) {
     if (paused && g_stream) SDL_ClearAudioStream(g_stream);  // silence now, not after the queued 50 ms
 }
 void set_volume(float v) { g_volume = v; }
+void set_game_muted(bool muted) { g_game_muted = muted; }
 void set_music_volume(float v) { g_music_volume = v; }
 void set_sfx_volume(float v) { g_sfx_volume = v; }
 void set_request_tag(uint32_t cmd) { g_request_tag.store(cmd, std::memory_order_relaxed); }
