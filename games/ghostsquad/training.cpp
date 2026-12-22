@@ -7,7 +7,8 @@
 // read). While one is open the game sees the controls let go (io::set_held) and the screen reads them itself; each
 // player's aim shows as a dot (the game's crosshair is off in Training mode).
 //
-// Shooting Match and Quick Hit (the firing range games) aren't there yet: their buttons are shown dimmed.
+// The Shooting Match runs on the firing range (its rules and screens: "The Shooting Match" below). Quick Hit isn't
+// there yet: its button is shown dimmed.
 #include "training.h"
 
 #include <algorithm>
@@ -146,7 +147,7 @@ bool load_sheet(const fs::path& file, int id_base, Sheet& s) {
     std::ifstream f(file, std::ios::binary);
     const std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     const uint32_t ntex = be32(d, 0), table = be32(d, 4), nspr = be32(d, 8), recs = be32(d, 12);
-    if (d.size() < 16 || ntex == 0 || ntex > 16 || nspr > 1000) return false;
+    if (d.size() < 16 || ntex == 0 || ntex > 64 || nspr > 1000) return false;
     for (uint32_t i = 0; i < ntex; ++i) {
         const size_t g = size_t(table) + 4 * ntex + be32(d, table + 4 * i) + 16;
         if (g + 16 > d.size() || std::memcmp(d.data() + g, "GVRT", 4) != 0) return false;
@@ -227,9 +228,8 @@ struct Draw {
     std::map<int, std::shared_ptr<const gpu::dev::UiTexture>> used;
     float clip_ext = 0;  // (wide_fill: the command's clip reaches past the 4:3 screen, over the widescreen sides)
     bool add = false;    // additive drawing (the Wii's glows and lights)
-    void quad(const std::shared_ptr<gpu::dev::UiTexture>& t, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
-              float v1, uint32_t col) {
-        if (!t) return;
+    // The command for texture t (a new one when the texture, clip or blending changes): its first new vertex's index.
+    gpu::dev::UiCmd* cmd(const std::shared_ptr<const gpu::dev::UiTexture>& t, uint16_t& base) {
         used[t->id] = t;
         if (d->cmds.empty() || d->cmds.back().tex != t->id || d->cmds.back().clip[0] != -clip_ext || d->cmds.back().add != add ||
             d->vtx.size() - d->cmds.back().vtx_off > 60000) {
@@ -240,14 +240,30 @@ struct Draw {
             c.idx_off = uint32_t(d->idx.size()), c.idx_count = 0, c.vtx_off = uint32_t(d->vtx.size());
             d->cmds.push_back(c);
         }
-        auto& c = d->cmds.back();
-        const auto b = uint16_t(d->vtx.size() - c.vtx_off);
+        base = uint16_t(d->vtx.size() - d->cmds.back().vtx_off);
+        return &d->cmds.back();
+    }
+    void quad(const std::shared_ptr<gpu::dev::UiTexture>& t, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+              float v1, uint32_t col) {
+        if (!t) return;
+        uint16_t b;
+        auto* c = cmd(t, b);
         d->vtx.push_back({x0, y0, u0, v0, col});
         d->vtx.push_back({x1, y0, u1, v0, col});
         d->vtx.push_back({x1, y1, u1, v1, col});
         d->vtx.push_back({x0, y1, u0, v1, col});
         for (int k : {0, 1, 2, 0, 2, 3}) d->idx.push_back(uint16_t(b + k));
-        c.idx_count += 6;
+        c->idx_count += 6;
+    }
+    // One triangle (the target board's).
+    void tri(const std::shared_ptr<const gpu::dev::UiTexture>& t, const gpu::dev::UiVert& a, const gpu::dev::UiVert& b,
+             const gpu::dev::UiVert& e) {
+        if (!t) return;
+        uint16_t base;
+        auto* c = cmd(t, base);
+        d->vtx.push_back(a), d->vtx.push_back(b), d->vtx.push_back(e);
+        for (int k : {0, 1, 2}) d->idx.push_back(uint16_t(base + k));
+        c->idx_count += 3;
     }
     // Sprite n of a sheet with its top-left at (x, y), `scale` times its size (or w x h when given).
     void sprite(const Sheet& s, int n, float x, float y, float scale = 1, uint32_t col = 0xFFFFFFFF, float w = 0, float h = 0, bool flip = false) {
@@ -565,26 +581,33 @@ done:
     return tr;
 }
 std::mutex g_music_m;
-std::shared_ptr<const audio::apu::HostTrack> g_track_menu, g_track_combat;
+std::shared_ptr<const audio::apu::HostTrack> g_track_menu, g_track_combat, g_track_match_load, g_track_match;
 void load_music() {
     auto m = load_track("bgm018.adx"), c = load_track("bgm013.adx");
+    // (the Shooting Match's, as the Wii's: bgm110 on its loading picture, bgm016 while it runs)
+    auto ml = load_track("bgm110.adx"), mm = load_track("bgm016.adx");
     std::lock_guard lk(g_music_m);
-    g_track_menu = m, g_track_combat = c;
+    g_track_menu = m, g_track_combat = c, g_track_match_load = ml, g_track_match = mm;
 }
-// The menus' sounds, as the Wii's (snd/system_se.csb of the Wii import: the cursor on a choice, a choice made).
-enum Sound { kSndCursor, kSndChoose };
+// The menus' sounds, as the Wii's (snd/system_se.csb of the Wii import: the cursor on a choice, a choice made), and the
+// Shooting Match's (system_se: panels opening / closing, the 3-2-1 beeps, the clock's last seconds and the result's
+// count, a result row coming up; se_sansou.csb: the door kick under its "Quit").
+enum Sound { kSndCursor, kSndChoose, kSndWindow, kSndCount, kSndTime, kSndRow, kSndKick, kSndN };
 std::mutex g_snd_m;
-std::shared_ptr<const std::vector<float>> g_snd[2];
+std::shared_ptr<const std::vector<float>> g_snd[kSndN];
 void load_sounds() {
     std::map<std::string, std::vector<int16_t>> all;
-    try {  // (missing -- an import made before the file was copied -- or unreadable: no sounds, no stop)
-        const fs::path f = "work/wiidata/files/snd/system_se.csb";
-        if (std::error_code ec; fs::exists(f, ec)) all = ninja::csb_sounds(f, "/system_se/");
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "[training] menu sounds: %s\n", e.what());
-    }
-    const char* names[2] = {"select_cursol_ido.wav", "select_kettei.wav"};
-    for (int k = 0; k < 2; ++k) {
+    for (const char* f : {"system_se", "se_sansou"})
+        try {  // (missing -- an import made before the file was copied -- or unreadable: no sounds, no stop)
+            const fs::path file = fs::path("work/wiidata/files/snd") / (std::string(f) + ".csb");
+            if (std::error_code ec; fs::exists(file, ec)) all.merge(ninja::csb_sounds(file, std::string("/") + f + "/"));
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[training] sounds (%s): %s\n", f, e.what());
+        }
+    const char* names[kSndN] = {"select_cursol_ido.wav", "select_kettei.wav", "window_open_close_012.wav", "select_count_down.wav",
+                                "event_time_count_down.wav", "clear_hyouji_1.wav", "door_kick.wav"};
+    int n = 0;
+    for (int k = 0; k < kSndN; ++k) {
         const auto it = all.find(names[k]);
         if (it == all.end() || it->second.empty()) continue;
         const std::vector<int16_t>& m = it->second;  // (22.05 kHz mono -> 48 kHz stereo)
@@ -597,8 +620,9 @@ void load_sounds() {
         }
         std::lock_guard lk(g_snd_m);
         g_snd[k] = out;
+        ++n;
     }
-    std::fprintf(stderr, "[training] menu sounds: %s\n", g_snd[0] && g_snd[1] ? "loaded" : "missing (snd/system_se.csb not imported)");
+    std::fprintf(stderr, "[training] sounds: %d of %d loaded\n", n, int(kSndN));
 }
 void sound(Sound k) {
     std::shared_ptr<const std::vector<float>> p;
@@ -623,7 +647,7 @@ std::vector<uint8_t> label_texture(const std::vector<uint8_t>& a) {
 }
 
 // ---- The screens.
-enum class Screen { kNone, kMenu, kLevel, kRetry, kLoading, kBlack };
+enum class Screen { kNone, kMenu, kLevel, kRetry, kLoading, kBlack, kMatch };  // (kMatch: the Shooting Match's, over the running game)
 Screen g_screen = Screen::kNone;
 bool g_playing = false;
 int g_level = 0;   // 0..15 (Lv.1..16)
@@ -710,7 +734,7 @@ void back_button(Draw& d, bool hover) {
 // silver frame (red when aimed at) with silver corner pieces at its cut corners, the name inside at the bottom; the
 // title at the top right over a red line, the subtitle below; the world map and the emblem behind.
 struct MenuButton { int icon, name, help; bool ready; };
-const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, false}, {kIconQuick, kNameQuick, kHelpQuick, false},
+const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, true}, {kIconQuick, kNameQuick, kHelpQuick, false},
                              {kIconCombat, kNameCombat, kHelpCombat, true}};
 constexpr float kMenuY = 217, kMenuSize = 182;
 float menu_x(int i) { return 108.0f + 212.0f * float(i); }
@@ -950,6 +974,10 @@ void draw_retry(Draw& d) {
     dots(d);
 }
 
+enum class Game { kCombat, kShooting };
+Game g_game = Game::kCombat;  // (what the game is started for)
+void draw_match(Draw& d);  // (the Shooting Match's screen: below)
+
 // The loading picture's opacity: it fades out into the mission once the arcade's own briefing has gone.
 float g_loading_alpha = 1.0f;
 float g_black_alpha = 1.0f;  // (the black's opacity: the Combat Exercise's end fades it in along the path)
@@ -964,7 +992,9 @@ void publish() {
         case Screen::kMenu: draw_menu(d); break;
         case Screen::kLevel: draw_level(d); break;
         case Screen::kRetry: draw_retry(d); break;
+        case Screen::kMatch: draw_match(d); break;
         case Screen::kLoading: {
+            if (g_game == Game::kShooting) draw_match(d);  // (the range's board under the fading picture)
             // One layer, so that it all fades out evenly (a picture over a black fill, both fading, kept the
             // picture's 4:3 edge darker than the sides): the black sides, then the picture with its left and right
             // edges darkened into them by the vertex colours.
@@ -999,6 +1029,7 @@ void publish() {
 
 // ---- The game side (set up in the exercise's part below).
 void start_exercise();
+void start_match();
 enum class Phase { kIdle, kStarting, kSelect, kRun, kCleared, kFailed, kExit };
 void phase(Phase p);
 Phase g_phase = Phase::kIdle;
@@ -1019,7 +1050,10 @@ void open(Screen s) {
 // Who shot what on each screen.
 void run_menu() {
     if (g_pick >= 0) {  // (picked: its animation, then the next screen)
-        if (now() - g_pick_t >= kPickDone) open(Screen::kLevel);
+        if (now() - g_pick_t >= kPickDone) {
+            if (g_pick == 0) start_match();
+            else open(Screen::kLevel);
+        }
         return;
     }
     hover_sound(g_hover_sounded, g_hover_menu);  // (last tick's)
@@ -1040,7 +1074,7 @@ void run_menu() {
 }
 void run_level() {
     if (g_pick >= 0) {  // (the card shot: its animation, then the exercise)
-        if (now() - g_pick_t >= kPickDone) start_exercise();
+        if (now() - g_pick_t >= kPickDone) g_game = Game::kCombat, start_exercise();
         return;
     }
     hover_sound(g_hover_sounded, g_hover_level);
@@ -1247,15 +1281,600 @@ bool range_camera(Cpu& c, uint32_t entry) {  // set_camera_normal(pos*, rot*) / 
     return false;
 }
 bool range_fov(Cpu& c) {  // set_camera_fovx(float radians)
-    // (67 degrees: the room as big as in the Wii's (16:9) picture; its own camera says 60 over a 4:3 view)
-    static const float fov = std::getenv("GSQUAD_TEST_RANGE_FOV") ? std::strtof(std::getenv("GSQUAD_TEST_RANGE_FOV"), nullptr) * 0.017453293f : 1.1693706f;
+    // (60 degrees over the 4:3 picture, as the Wii's camera: f = 554 in 640 units)
+    static const float fov = std::getenv("GSQUAD_TEST_RANGE_FOV") ? std::strtof(std::getenv("GSQUAD_TEST_RANGE_FOV"), nullptr) * 0.017453293f : 1.0471976f;
     if (g_range) wr<float>(c.esp + 4, fov);
     return false;
 }
 
+void end_exercise(bool retry);
+// ---- The Shooting Match (the Wii's Training "Shooting Match", its unit 0x801a79e4..): on the firing range (range_set),
+// each joined player in turn: the instructions (Action to go on), 3-2-1-START, then 10 shots in 10 s at the target
+// board 6 m away; "PLAYER n" / "Quit", the board flown up to the camera with its holes, the result (Score, Shot speed =
+// the time left, Total = Score x the seconds left when more than one is left); after the last player the rank table,
+// then Retry (the other board) / End. The Wii's logic runs at 30 ticks a second: its tick counts are doubled here.
+// The game itself runs on behind (mission 1 with nothing in it, the camera pinned): the players' shots are the game's
+// (its gun sounds, recoil), each one scored here from where it was aimed (shot()); the board, its holes and the
+// screens are ours, drawn over the game's picture (the Wii's own target models and sprites).
+enum class MP { kOff, kSetup, kInstr, kInstrClose, kCount, kShoot, kTail, kEndText, kZoom, kResult, kResultWait, kResultClose,
+                kRankIn, kRank, kChoose, kChosen };
+struct MatchPlayer { bool played = false; long score = 0, total = 0; int left = 0; };  // (left: vblanks on the clock)
+struct Hole { float x, y; };
+struct Match {
+    MP step = MP::kOff;
+    unsigned long step_vb = 0;
+    int board = 0;           // 0 the square board, 1 the tall one (Retry switches)
+    int cur = 0;             // whose turn
+    unsigned players = 1;    // who plays (bit per player)
+    int shots = 0, hits = 0; // this turn's
+    long score = 0;
+    int clock = 600;         // vblanks left (10 s)
+    bool clock_on = false;
+    int tail = 0;            // (the clock runs 4 Wii ticks on after the round ends)
+    float z = -6.0f;         // the board's place (its zoom)
+    std::vector<Hole> holes;
+    std::array<MatchPlayer, 2> res{};
+    int rows = 0;            // result rows shown (1 Score, 2 Shot speed, 3 Total)
+    long shown_total = 0;
+    int choice = -1, hover = -1, hover_sounded = -1;
+} g_m;
+unsigned long since() { return g_vb - g_m.step_vb; }
+void mstep(MP s) {
+    g_m.step = s, g_m.step_vb = g_vb;
+}
+
+// The boards: the Wii's models (objset_oso_training.gos 0 / 40) as triangles with their texture coordinates kept inside
+// 0..1 (the Wii repeats its textures; ours are clamped: each triangle is cut at the repeat lines), drawn far to near.
+struct BoardTri { float x[3], y[3], z[3], u[3], v[3]; uint32_t col[3]; int tex; float mz; };
+struct Board { std::vector<BoardTri> tris; float face = 0; };
+std::array<Board, 2> g_boards;
+std::vector<std::shared_ptr<gpu::dev::UiTexture>> g_board_tex;  // mato, mato_parts, mato_long; the hole
+Sheet g_ag_sheet;  // ANIME_GAME.gvx (set 0x114): the clock's frame
+std::atomic<bool> g_match_ready{false};
+bool g_match_failed = false;
+struct PV { float p[3], uv[2], c[4]; };
+std::vector<PV> clip_axis(const std::vector<PV>& in, int axis, float lo, float hi) {
+    auto clip = [&](const std::vector<PV>& poly, float lim, bool keep_above) {
+        std::vector<PV> out;
+        for (size_t i = 0; i < poly.size(); ++i) {
+            const PV& a = poly[i];
+            const PV& b = poly[(i + 1) % poly.size()];
+            const float da = keep_above ? a.uv[axis] - lim : lim - a.uv[axis], db = keep_above ? b.uv[axis] - lim : lim - b.uv[axis];
+            if (da >= 0) out.push_back(a);
+            if ((da >= 0) != (db >= 0)) {
+                const float t = da / (da - db);
+                PV m;
+                for (int k = 0; k < 3; ++k) m.p[k] = a.p[k] + (b.p[k] - a.p[k]) * t;
+                for (int k = 0; k < 2; ++k) m.uv[k] = a.uv[k] + (b.uv[k] - a.uv[k]) * t;
+                for (int k = 0; k < 4; ++k) m.c[k] = a.c[k] + (b.c[k] - a.c[k]) * t;
+                m.uv[axis] = lim;
+                out.push_back(m);
+            }
+        }
+        return out;
+    };
+    std::vector<PV> r = clip(in, lo, true);
+    return r.size() >= 3 ? clip(r, hi, false) : std::vector<PV>{};
+}
+void add_board_tri(Board& b, const ninja::TargetTri& t, int tex) {
+    std::vector<PV> poly(3);
+    for (int c = 0; c < 3; ++c) {
+        poly[size_t(c)] = {{t.x[c], t.y[c], t.z[c]}, {t.u[c], t.v[c]},
+                           {float(t.col[c] >> 24), float((t.col[c] >> 16) & 0xFF), float((t.col[c] >> 8) & 0xFF), float(t.col[c] & 0xFF)}};
+    }
+    auto range = [&](const std::vector<PV>& p, int axis, int& k0, int& k1) {
+        float lo = 1e9f, hi = -1e9f;
+        for (const PV& v : p) lo = std::min(lo, v.uv[axis]), hi = std::max(hi, v.uv[axis]);
+        k0 = int(std::floor(lo + 1e-4f)), k1 = int(std::ceil(hi - 1e-4f)) - 1;
+        if (k1 < k0) k1 = k0;
+    };
+    int u0, u1;
+    range(poly, 0, u0, u1);
+    for (int ku = u0; ku <= u1; ++ku) {
+        std::vector<PV> pu = u0 == u1 ? poly : clip_axis(poly, 0, float(ku), float(ku + 1));
+        if (pu.size() < 3) continue;
+        int v0, v1;
+        range(pu, 1, v0, v1);
+        for (int kv = v0; kv <= v1; ++kv) {
+            std::vector<PV> pv = v0 == v1 ? pu : clip_axis(pu, 1, float(kv), float(kv + 1));
+            for (size_t i = 1; i + 1 < pv.size(); ++i) {
+                BoardTri o{};
+                const PV* vs[3] = {&pv[0], &pv[i], &pv[i + 1]};
+                for (int c = 0; c < 3; ++c) {
+                    o.x[c] = vs[c]->p[0], o.y[c] = vs[c]->p[1], o.z[c] = vs[c]->p[2];
+                    o.u[c] = std::clamp(vs[c]->uv[0] - float(ku), 0.0f, 1.0f), o.v[c] = std::clamp(vs[c]->uv[1] - float(kv), 0.0f, 1.0f);
+                    o.col[c] = uint32_t(std::lround(vs[c]->c[0])) | uint32_t(std::lround(vs[c]->c[1])) << 8 |
+                               uint32_t(std::lround(vs[c]->c[2])) << 16 | uint32_t(std::lround(vs[c]->c[3])) << 24;
+                }
+                o.tex = tex;
+                o.mz = (o.z[0] + o.z[1] + o.z[2]) / 3;
+                b.tris.push_back(o);
+            }
+        }
+    }
+}
+// A bullet hole: a dark ragged spot (the Wii's hole decal isn't in the import).
+std::shared_ptr<gpu::dev::UiTexture> make_hole() {
+    auto t = std::make_shared<gpu::dev::UiTexture>();
+    constexpr int n = 32;
+    t->id = 0x7A200010, t->w = t->h = n, t->version = 1, t->px.resize(n * n);
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const float dx = (float(x) + 0.5f) / n * 2 - 1, dy = (float(y) + 0.5f) / n * 2 - 1, r = std::hypot(dx, dy), a = std::atan2(dy, dx);
+            const float edge = 0.62f + 0.10f * std::sin(a * 5 + 1.3f) + 0.06f * std::sin(a * 11 + 0.4f);
+            const float core = clamp01((edge - r) / 0.12f), rim = clamp01((edge + 0.3f - r) / 0.3f) * 0.45f;
+            const float al = std::max(core, rim);
+            const int c = int(14 + 40 * (1 - core));
+            t->px[size_t(y * n + x)] = uint32_t(c) | uint32_t(c) << 8 | uint32_t(c) << 16 | uint32_t(al * 255 + 0.5f) << 24;
+        }
+    return t;
+}
+// The texture pack's (texset_oso_training.gts: +8 count, +0xC offsets; each entry: +4 its name, then "GVRT").
+std::map<std::string, std::shared_ptr<gpu::dev::UiTexture>> load_gts(const fs::path& file, const std::vector<std::string>& names, int id_base) {
+    std::map<std::string, std::shared_ptr<gpu::dev::UiTexture>> r;
+    const std::vector<uint8_t> d = read_all(file);
+    const uint16_t n = be16(d, 8);
+    for (uint16_t i = 0; i < n; ++i) {
+        const uint32_t o = be32(d, 0xC + 4u * i), e = i + 1 < n ? be32(d, 0xC + 4u * (i + 1)) : uint32_t(d.size());
+        if (o + 0x24 > d.size() || e > d.size() || e <= o) break;
+        std::string name;
+        for (size_t k = 0; k < 0x20 && d[o + 4 + k]; ++k) name += char(d[o + 4 + k]);
+        if (const auto dot = name.rfind('.'); dot != std::string::npos) name.resize(dot);
+        const auto want = std::find(names.begin(), names.end(), name);
+        if (want == names.end()) continue;
+        size_t g = o;
+        while (g + 16 <= e && std::memcmp(d.data() + g, "GVRT", 4) != 0) ++g;
+        if (g + 16 > e) continue;
+        auto t = std::make_shared<gpu::dev::UiTexture>();
+        t->id = id_base + int(want - names.begin()), t->w = be16(d, g + 12), t->h = be16(d, g + 14), t->version = 1;
+        if (t->w > 0 && t->h > 0 && t->w <= 2048 && t->h <= 2048 && decode(d, g + 16, d[g + 11], t->w, t->h, t->px)) r[name] = t;
+    }
+    return r;
+}
+void load_match() {
+    const fs::path wii = "work/wiidata/files";
+    const std::vector<std::string> names = {"mato", "mato_parts", "mato_long"};
+    auto tex = load_gts(wii / "tex" / "texset_oso_training.gts", names, 0x7A200000);
+    std::vector<std::shared_ptr<gpu::dev::UiTexture>> list;
+    for (const auto& nm : names) {
+        if (!tex.count(nm)) throw std::runtime_error("target texture " + nm + " missing");
+        list.push_back(tex[nm]);
+    }
+    list.push_back(make_hole());
+    for (int b = 0; b < 2; ++b) {
+        Board bd;
+        bd.face = -1e9f;
+        for (const auto& t : ninja::range_target(wii, b == 0 ? 0 : 40)) {
+            const auto it = std::find(names.begin(), names.end(), t.tex);
+            if (it == names.end()) continue;
+            add_board_tri(bd, t, int(it - names.begin()));
+            if (t.tex != "mato_parts") bd.face = std::max({bd.face, t.z[0], t.z[1], t.z[2]});
+        }
+        std::stable_sort(bd.tris.begin(), bd.tris.end(), [](const BoardTri& a, const BoardTri& c) { return a.mz < c.mz; });
+        g_boards[size_t(b)] = std::move(bd);
+    }
+    Sheet ag;
+    if (!load_sheet(wii / "spr" / "ANIME_GAME.gvx", 0x7A000040, ag)) throw std::runtime_error("spr/ANIME_GAME.gvx unreadable");
+    g_ag_sheet = std::move(ag);
+    g_board_tex = std::move(list);
+    std::fprintf(stderr, "[training] Shooting Match: boards %zu / %zu triangles\n", g_boards[0].tris.size(), g_boards[1].tris.size());
+}
+
+// Where a point of the board (metres around the rings' centre; the board at z) is on the 640x480 screen: the Wii's camera at
+// (0, 1.5, 0) looking down -z, 60 degrees across the 4:3 picture.
+constexpr float kF = 554.2563f;  // 320 / tan(30 degrees)
+bool project(float x, float y, float z, float& sx, float& sy) {
+    if (z > -0.05f) return false;
+    sx = 320 + kF * x / -z, sy = 240 - kF * y / -z;
+    return true;
+}
+void draw_board(Draw& d) {
+    const Board& b = g_boards[size_t(g_m.board & 1)];
+    d.clip_ext = 4000;
+    for (const BoardTri& t : b.tris) {
+        gpu::dev::UiVert v[3];
+        bool ok = true;
+        for (int c = 0; c < 3; ++c) {
+            ok = ok && project(t.x[c], t.y[c], t.z[c] + g_m.z, v[c].x, v[c].y);
+            v[c].u = t.u[c], v[c].v = t.v[c], v[c].col = t.col[c];
+        }
+        if (ok) d.tri(g_board_tex[size_t(t.tex)], v[0], v[1], v[2]);
+    }
+    // the holes (on the board's face; 6 cm)
+    for (const Hole& h : g_m.holes) {
+        float x0, y0, x1, y1;
+        const float z = b.face + 0.002f + g_m.z, r = 0.03f;
+        if (project(h.x - r, h.y + r, z, x0, y0) && project(h.x + r, h.y - r, z, x1, y1))
+            d.quad(g_board_tex[3], x0, y0, x1, y1, 0, 0, 1, 1, kWhite);
+    }
+    d.clip_ext = 0;
+}
+
+// TRAINING.gvx sprites of the match
+enum : int {
+    kTmPrompt = 34, kTmTxtHit = 54, kTmPanelEdge = 75, kTmPanelGrid = 184, kTmAim = 98, kTmNoShoot = 99, kTmQuit = 78,
+    kTmPlayer1 = 105, kTmCount3 = 109, kTmHit = 106, kTmResult = 73, kTmRankHead = 66, kTmRankLine = 72, kTmDash = 6,
+};
+int player_sprite(int p) { return 105 - p; }      // PLAYER 1..4
+int count_sprite(int n) { return 112 - n; }        // 3 -> 109, 2 -> 110, 1 -> 111
+int hit_digit(int d) { return 95 - d; }            // red 0..9
+int rank_digit(int d) {                            // gold 0..9
+    static const int k[10] = {170, 169, 168, 167, 166, 165, 164, 69, 68, 67};
+    return k[std::clamp(d, 0, 9)];
+}
+int rank_sprite(int i) { static const int k[4] = {108, 71, 70, 112}; return k[i & 3]; }
+void digits_right(Draw& d, const Sheet& s, const std::string& t, float right, float y, float scale, int (*digit)(int), float step) {
+    float x = right;
+    for (auto it = t.rbegin(); it != t.rend(); ++it) {
+        x -= step * scale;
+        if (*it >= '0' && *it <= '9') d.sprite(s, digit(*it - '0'), x, y, scale);
+    }
+}
+// A panel opening (k 0..1: its height from a line)
+void panel(Draw& d, float cx, float cy, float w, float h, float k) {
+    if (k <= 0) return;
+    const Sheet& s = g_tr_sheet;
+    const float e = 29, hh = h * k, y0 = cy - hh / 2;
+    d.sprite(s, kTmPanelEdge, cx - w / 2, y0, 1, kWhite, e, hh, true);
+    d.sprite(s, kTmPanelGrid, cx - w / 2 + e, y0, 1, kWhite, w - 2 * e, hh);
+    d.sprite(s, kTmPanelEdge, cx + w / 2 - e, y0, 1, kWhite, e, hh);
+}
+// The clock (top middle, as the Wii's event clock): seconds and hundredths in its green frame.
+void draw_clock(Draw& d) {
+    if (size_t(321) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 321, 320 - 171.0f / 2, 26, 1, kWhite, 171, 51);
+    const int t = std::max(0, g_m.clock);
+    const int sec = t / 60, hund = (t % 60) * 100 / 60;
+    char a[16], b[16];
+    std::snprintf(a, sizeof a, "%d", sec), std::snprintf(b, sizeof b, "%02d", hund);
+    digits_right(d, g_tr_sheet, a, 311, 38, 0.8f, score_digit, 20);
+    // the seconds mark
+    d.solid(314, 39, 316.5f, 47, kWhite), d.solid(319, 39, 321.5f, 47, kWhite);
+    digits_right(d, g_tr_sheet, b, 370, 45, 0.62f, score_digit, 22);
+}
+float pop(unsigned long t, float from = 1.35f, unsigned long len = 8) {  // a sprite's scale coming in
+    return t >= len ? 1.0f : from + (1.0f - from) * ease_out(float(t) / float(len));
+}
+float fade_k(unsigned long t, unsigned long len = 8) { return clamp01(double(t) / double(len)); }
+uint32_t alpha(float a) { return rgba(255, 255, 255, int(255 * std::clamp(a, 0.0f, 1.0f))); }
+
+void draw_match(Draw& d) {
+    if (!g_match_ready) return;
+    const unsigned long t = since();
+    const Sheet& s = g_tr_sheet;
+    const MP st = g_m.step;
+    draw_board(d);
+    // the board's "don't shoot yet" mark, until START
+    if (st == MP::kSetup || st == MP::kInstr || st == MP::kInstrClose || st == MP::kCount)
+        d.centred(s, kTmNoShoot, 320, 240, 0.78f, rgba(255, 255, 255, 210));
+    draw_clock(d);
+    if (st == MP::kShoot || st == MP::kTail) {  // "N hit"
+        char n[8];
+        std::snprintf(n, sizeof n, "%d", g_m.hits);
+        digits_right(d, s, n, 538, 384, 0.55f, hit_digit, 46);
+        d.sprite(s, kTmHit, 536, 398, 0.9f);
+    }
+    if (st == MP::kInstr || st == MP::kInstrClose) {
+        const float k = st == MP::kInstr ? ease_out(fade_k(t, 8)) : 1 - ease_out(fade_k(t, 8));
+        panel(d, 321, 220, 279, 189, k);
+        if (k >= 1) {
+            d.centred(s, kTmAim, 321, 195, 0.97f);
+            d.centred(s, kTmTxtHit, 320, 261, 0.97f);
+        }
+        d.centred(s, player_sprite(g_m.cur), 320, 346, 0.87f, alpha(k));
+        if (st == MP::kInstr && t >= 8) help_bar(d, kTmPrompt, s, 162, 402);
+    }
+    if (st == MP::kCount) {
+        const int n = int(t / 60);
+        if (n < 3) d.centred(s, count_sprite(3 - n), 320, 232, pop(t % 60));
+    }
+    if (st == MP::kShoot && t < 40) d.centred(s, kTrStart, 320, 232, pop(t), alpha(1 - fade_k(t > 28 ? t - 28 : 0, 12)));
+    if (st == MP::kEndText) {
+        if (t >= 30) d.centred(s, player_sprite(g_m.cur), 319, 199, 0.87f);
+        if (t >= 60) d.centred(s, kTmQuit, 320, 272, 0.95f * pop(t - 60, 1.4f, 6));
+    }
+    if (st == MP::kResult || st == MP::kResultWait || st == MP::kResultClose) {
+        const MatchPlayer& r = g_m.res[size_t(g_m.cur)];
+        const float a = st == MP::kResultClose ? 1 - fade_k(t, 8) : 1;
+        d.sprite(s, kTmResult, 19, 119, 1, alpha(a));
+        if (a >= 1) {
+            if (g_m.rows >= 1) digits_right(d, s, std::to_string(r.score), 165, 156, 1, score_digit, 20);
+            if (g_m.rows >= 2) {
+                char hs[8];
+                std::snprintf(hs, sizeof hs, "%02d", (r.left % 60) * 100 / 60);
+                digits_right(d, s, std::to_string(r.left / 60), 85, 219, 1, score_digit, 20);
+                digits_right(d, s, hs, 133, 219, 1, score_digit, 20);
+            }
+            if (g_m.rows >= 3) digits_right(d, s, std::to_string(g_m.shown_total), 165, 284, 1, score_digit, 20);
+        }
+        if (st == MP::kResultWait) help_bar(d, kTmPrompt, s, 162, 402);
+    }
+    if (st == MP::kRankIn || st == MP::kRank || st == MP::kChoose || st == MP::kChosen) {
+        const float bk = st == MP::kRankIn ? fade_k(t, 16) : 1;
+        d.wide_fill(rgba(0, 0, 0, int(170 * bk)));
+        const float a = st == MP::kRankIn ? fade_k(t > 22 ? t - 22 : 0, 12) : 1;
+        // (each joined player's Total, best first; ties share a rank)
+        std::vector<std::pair<long, int>> rows;
+        for (int p = 0; p < 2; ++p)
+            if (g_m.res[size_t(p)].played) rows.push_back({g_m.res[size_t(p)].total, p});
+        std::stable_sort(rows.begin(), rows.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+        if (a > 0) {
+            d.sprite(s, kTmRankHead, 358, 25, 0.92f, alpha(a));
+            for (int i = 0; i < 4; ++i) {
+                const float ly = 100.6f + 50.3f * float(i);
+                d.sprite(s, kTmRankLine, 161, ly - 12, 1, alpha(a), 305, 24);
+                int rank = i;
+                if (size_t(i) < rows.size())
+                    while (rank > 0 && rows[size_t(rank - 1)].first == rows[size_t(i)].first) --rank;
+                d.sprite(s, rank_sprite(rank), 173, ly - 34, 0.8f, alpha(a));
+                if (size_t(i) < rows.size() && a >= 1) {
+                    d.sprite(s, rows[size_t(i)].second == 0 ? kTrP1 : kTrP2, 258, ly - 33, 0.6f);
+                    digits_right(d, s, std::to_string(rows[size_t(i)].first), 451, ly - 35, 0.78f, rank_digit, 30);
+                } else if (a >= 1) {
+                    d.sprite(s, kTmDash, 258, ly - 26, 1, kWhite, 35, 14);
+                    d.sprite(s, kTmDash, 368, ly - 26, 1, kWhite, 69, 14);
+                }
+            }
+        }
+        if (st == MP::kRank) help_bar(d, kTmPrompt, s, 162, 402);
+        if (st == MP::kChoose || st == MP::kChosen) {
+            for (int i = 0; i < 2; ++i) {
+                const float cx = i == 0 ? 208 : 433, cy = 390;
+                const bool lit = g_m.hover == i || (st == MP::kChosen && g_m.choice == i);
+                d.add = true;
+                d.centred(s, lit ? kTrPlateYellow : kTrPlateRed, cx, cy, 0.86f, rgba(255, 255, 255, lit ? 230 : 150));
+                d.add = false;
+                d.centred(s, kTrPlateMetal, cx, cy, 0.83f);
+                d.centred(s, i == 0 ? kTrRetry : kTrEnd, cx, cy, 0.8f);
+            }
+            dots(d);
+        }
+    }
+}
+
+// The game side of the match: who may shoot (the turn's player, while the round runs), their gun single shot with its
+// magazine kept full (the Wii's weapon 37: 10 rounds, one per pull; the round counts its 10 shots itself).
+uint32_t weapon_in_hand(int p) {
+    const uint32_t d = task_data(3);
+    if (!ram(d)) return 0;
+    const uint32_t b = d + uint32_t(p) * 0x650 + 0x18, w = rd<uint32_t>(b + 0x20);
+    return w >= b + 0x24 && w < b + 0x31C && ram(rd<uint32_t>(w)) ? w : 0;
+}
+bool match_shooting() { return g_game == Game::kShooting && (g_m.step == MP::kShoot || g_m.step == MP::kTail) && g_m.shots < 10; }
+// The match's screens own the controls but while the round runs.
+bool match_holds() { return g_game == Game::kShooting && g_screen == Screen::kMatch && !match_shooting(); }
+void next_turn(int from) {
+    for (int p = from; p < 2; ++p)
+        if (g_m.players & (1u << p)) {
+            g_m.cur = p;
+            mstep(MP::kSetup);
+            return;
+        }
+    mstep(MP::kRankIn);
+}
+void begin_match() {
+    const unsigned keep_board = unsigned(g_m.board);
+    g_m = Match{};
+    g_m.board = int(keep_board);
+    for (int p = 0; p < 2; ++p)
+        if (g_joined[size_t(p)]) g_m.players |= 1u << p;
+    std::fprintf(stderr, "[training] Shooting Match: players %u, board %d\n", g_m.players, g_m.board);
+    next_turn(0);
+}
+// A shot of the turn's player (a round gone from their magazine, which is kept full): the Wii's test -- the aim's ray
+// against the board's quad (4 cm in front of its centre, 6 m away), then the distance to the rings' centre: < 7.5 cm
+// 100, 15 80, 22.5 60, 30 40, 37.5 20; farther = a miss.
+void match_shot() {
+    float x, y;
+    io::shot_point(g_m.cur, x, y);
+    ++g_m.shots;
+    constexpr float kFace = 5.96f;
+    const float hx = (x - 320) / kF * kFace, hy = -(y - 240) / kF * kFace;  // (on the board's plane, around its centre)
+    // its quad (Wii 0x804a19c0 / 0x804a19f0) and the hit point kept 2 cm inside it (0x804a1a20)
+    const bool tall = g_m.board == 1;
+    const float qx = tall ? 0.43f : 0.58f, qy0 = tall ? -1.105f : -0.73f, qy1 = tall ? 0.693f : 0.73f;
+    bool hit = false;
+    int pts = 0;
+    if (hx >= -qx && hx <= qx && hy >= qy0 && hy <= qy1) {
+        const float cx = std::clamp(hx, -qx + 0.02f, qx - 0.02f), cy = std::clamp(hy, qy0 + 0.02f, qy1 - 0.02f);
+        const float dd = std::sqrt(cx * cx + cy * cy + 0.04f * 0.04f);
+        for (int i = 0; i < 5; ++i)
+            if (dd < 0.075f * float(i + 1)) {
+                hit = true, pts = 100 - 20 * i;
+                break;
+            }
+        if (hit) g_m.holes.push_back({cx, cy});
+    }
+    if (hit) ++g_m.hits, g_m.score += pts;
+    std::fprintf(stderr, "[training] vblank %lu: P%d shot %d at %.0f,%.0f: %s %d (score %ld)\n", g_vb, g_m.cur + 1, g_m.shots, x, y,
+                 hit ? "hit" : "miss", pts, g_m.score);
+}
+// The clock's sounds in its last seconds (Wii ticks r left: every 30 above 5 s, every 10 above 3 s, 5 above 1 s, then 2).
+void clock_beep() {
+    if (g_m.clock <= 0 || g_m.clock % 2) return;
+    const int r = g_m.clock / 2;
+    const int every = r > 210 ? 0 : r > 150 ? 30 : r > 90 ? 10 : r > 30 ? 5 : 2;
+    if (every && r % every == 0) sound(kSndTime);
+}
+void run_match() {
+    const unsigned long t = since();
+    // the turn's player's shots: rounds gone from the magazine since the last vblank
+    if (const uint32_t w = weapon_in_hand(g_m.cur); w && match_shooting()) {
+        const int size = rd<int32_t>(rd<uint32_t>(w) + 4), mag = rd<int32_t>(w + 0x0C);
+        for (int k = size > 0 && size < 1000 ? size - mag : 0; k > 0 && match_shooting(); --k) match_shot();
+    }
+    // GSQUAD_TRAINING_SHOTS=n (testing): the window (our screen included) every n vblanks -> work/sm/<vblank>.ppm
+    static const int every = std::getenv("GSQUAD_TRAINING_SHOTS") ? std::atoi(std::getenv("GSQUAD_TRAINING_SHOTS")) : 0;
+    if (every > 0 && g_vb % unsigned(every) == 0) {
+        std::error_code ec;
+        fs::create_directories("work/sm", ec);
+        char f[64];
+        std::snprintf(f, sizeof f, "work/sm/%06lu.ppm", g_vb);
+        gpu::request_window_shot(f);
+    }
+    // the players' guns: one shot a pull, the magazine full
+    for (int p = 0; p < 2; ++p)
+        if (const uint32_t w = weapon_in_hand(p)) {
+            wr<int32_t>(w + 0x20, 1);
+            const int size = rd<int32_t>(rd<uint32_t>(w) + 4);
+            if (size > 0 && size < 1000) wr<int32_t>(w + 0x0C, size);
+        }
+    if (g_m.clock_on) {
+        clock_beep();
+        if (g_m.clock > 0) --g_m.clock;
+    }
+    MatchPlayer& me = g_m.res[size_t(g_m.cur & 1)];
+    switch (g_m.step) {
+        case MP::kOff: break;
+        case MP::kSetup:
+            if (t == 0) {
+                g_m.shots = g_m.hits = 0, g_m.score = 0, g_m.clock = 600, g_m.clock_on = false, g_m.z = -6.0f, g_m.holes.clear();
+                g_m.rows = 0, g_m.shown_total = 0;
+            }
+            if (t >= 12) mstep(MP::kInstr), sound(kSndWindow);
+            break;
+        case MP::kInstr:
+            if (t >= 12 && (g_ptr[size_t(g_m.cur)].action || g_ptr[size_t(g_m.cur)].start)) mstep(MP::kInstrClose), sound(kSndWindow);
+            break;
+        case MP::kInstrClose:
+            if (t >= 10) mstep(MP::kCount);
+            break;
+        case MP::kCount:
+            if (t % 60 == 0 && t < 180) sound(kSndCount);
+            if (t >= 182) {
+                sound(kSndChoose);
+                g_m.clock_on = true;
+                mstep(MP::kShoot);
+            }
+            break;
+        case MP::kShoot:
+            if (g_m.shots >= 10 || g_m.clock <= 0) mstep(MP::kTail);
+            break;
+        case MP::kTail:
+            if (t >= 8) {
+                g_m.clock_on = false;
+                me.played = true, me.score = g_m.score, me.left = g_m.clock;
+                // Total = Score x the seconds left (truncated), Score alone with a second or less left
+                me.total = me.left <= 60 || me.score == 0 ? me.score : long(double(me.score) * double(me.left) / 60.0);
+                std::fprintf(stderr, "[training] Shooting Match: P%d score %ld, %d hits, %.2f s left, total %ld\n", g_m.cur + 1, me.score,
+                             g_m.hits, me.left / 60.0, me.total);
+                mstep(MP::kEndText);
+            }
+            break;
+        case MP::kEndText:
+            if (t == 60) sound(kSndKick);
+            if (t >= 120) mstep(MP::kZoom);
+            break;
+        case MP::kZoom:  // (the board up to the camera with its holes: 7.5 cm a Wii tick, 61 ticks)
+            g_m.z = std::min(-1.425f, -6.0f + 0.0375f * float(t + 1));
+            if (t + 1 >= 122) mstep(MP::kResult);
+            break;
+        case MP::kResult:
+            // a row every 16 Wii ticks: Score, Shot speed, Total (= Score); then, with more than a second left, the
+            // Total counted up to Score x seconds over 16 steps, ticking on every other one
+            if (t > 0 && t % 32 == 0 && g_m.rows < 3) {
+                ++g_m.rows, sound(kSndRow);
+                if (g_m.rows == 3) g_m.shown_total = me.score;
+            }
+            if (g_m.rows == 3 && t > 96) {
+                const bool counts = me.left > 60 && me.score != 0;
+                const unsigned long k = (t - 96) / 2;
+                if (!counts || k >= 16) {
+                    g_m.shown_total = me.total;
+                    if (!counts || t >= 96 + 32 + 32) mstep(MP::kResultWait);
+                } else if ((t - 96) % 2 == 0) {
+                    g_m.shown_total = me.score + long(double(me.total - me.score) * double(k) / 15.0);
+                    if (k % 2 == 0) sound(kSndTime);
+                }
+            }
+            break;
+        case MP::kResultWait:
+            if (t >= 8 && (g_ptr[size_t(g_m.cur)].action || g_ptr[size_t(g_m.cur)].start)) mstep(MP::kResultClose), sound(kSndWindow);
+            break;
+        case MP::kResultClose:
+            if (t >= 10) {
+                g_m.z = -6.0f, g_m.holes.clear();
+                next_turn(g_m.cur + 1);
+            }
+            break;
+        case MP::kRankIn:
+            if (t >= 40) mstep(MP::kRank);
+            break;
+        case MP::kRank:
+            for (int p = 0; p < 2; ++p)
+                if ((g_m.players & (1u << p)) && t >= 8 && (g_ptr[size_t(p)].action || g_ptr[size_t(p)].start)) {
+                    sound(kSndWindow);
+                    mstep(MP::kChoose);
+                    break;
+                }
+            break;
+        case MP::kChoose: {
+            hover_sound(g_m.hover_sounded, g_m.hover);
+            g_m.hover = -1;
+            for (int p = 0; p < 2; ++p) {
+                const Pointer& q = g_ptr[size_t(p)];
+                if (!(g_m.players & (1u << p))) continue;
+                int at = -1;
+                for (int i = 0; i < 2; ++i) {
+                    const float cx = i == 0 ? 208 : 433;
+                    if (inside(q, cx - 87, 390 - 46, cx + 87, 390 + 46)) at = i;
+                }
+                if (at >= 0) g_m.hover = at;
+                if (q.shot && at >= 0 && t >= 8) {
+                    sound(kSndChoose);
+                    g_m.choice = at;
+                    mstep(MP::kChosen);
+                    break;
+                }
+            }
+            break;
+        }
+        case MP::kChosen:
+            if (t >= 20) {
+                if (g_m.choice == 0) {  // Retry: the other board, everyone again
+                    g_m.board ^= 1;
+                    begin_match();
+                } else {
+                    mstep(MP::kOff);
+                    end_exercise(false);
+                    open(Screen::kMenu);
+                }
+            }
+            break;
+    }
+}
+void start_match() {
+    g_game = Game::kShooting;
+    g_m = Match{};
+    if (!g_match_ready && !g_match_failed) {
+        try {
+            load_match();
+            g_match_ready = true;
+        } catch (const std::exception& e) {
+            g_match_failed = true;
+            std::fprintf(stderr, "[training] Shooting Match: %s\n", e.what());
+        }
+    }
+    if (!g_match_ready) {
+        open(Screen::kMenu);
+        return;
+    }
+    g_player = 0;
+    start_exercise();
+    range_set(true);
+}
+
+// Who is sent into the game (Start pressed for them): the Combat Exercise's player; the match's players.
+unsigned starters() {
+    if (g_game == Game::kCombat) return 1u << g_player;
+    unsigned m = 0;
+    for (int p = 0; p < 2; ++p)
+        if (g_joined[size_t(p)]) m |= 1u << p;
+    return m;
+}
+
 void start_exercise() {
     g_result_started = false;
-    std::fprintf(stderr, "[training] Combat Exercise, level %d, player %d\n", g_level + 1, g_player + 1);
+    if (g_game == Game::kCombat) std::fprintf(stderr, "[training] Combat Exercise, level %d, player %d\n", g_level + 1, g_player + 1);
     build_routes();
     g_playing = true;
     open(Screen::kLoading);
@@ -1275,7 +1894,7 @@ void run_exercise() {
         case Phase::kStarting: {
             // Start for the player, pressed and let go, until the game has started.
             const unsigned long t = g_vb - g_phase_vb;
-            io::force_start(t % 30 < 8 ? 1u << g_player : 0);
+            io::force_start(t % 30 < 8 ? starters() : 0);
             if (st >= 2 && st <= 7) io::force_start(0), phase(Phase::kSelect);
             else if (t > 60 * 90) io::force_start(0), end_exercise(false);  // didn't start
             break;
@@ -1286,6 +1905,18 @@ void run_exercise() {
         case Phase::kFailed: break;  // (Retry / End up, the game held; run_retry goes on)
         case Phase::kRun:
         case Phase::kCleared: {
+            if (g_game == Game::kShooting) {
+                // (the loading picture fades out over the range and its board; then the match)
+                const unsigned long t = g_vb - g_phase_vb;
+                if (g_screen == Screen::kLoading) {
+                    g_loading_alpha = t <= kLoadingOutFrom ? 1.0f : 1.0f - float(t - kLoadingOutFrom) / float(kLoadingOutEnd - kLoadingOutFrom);
+                    if (t >= kLoadingOutEnd) g_loading_alpha = 1.0f, open(Screen::kMatch);
+                }
+                if (g_screen == Screen::kMatch && g_m.step == MP::kOff && g_phase == Phase::kRun) begin_match();
+                if (g_m.step != MP::kOff) run_match();
+                if (st == 26 || st == 0) end_exercise(false), open(Screen::kMenu);  // (out some other way)
+                break;
+            }
             if (g_screen == Screen::kLoading) {
                 // The arcade's "MISSION 1" briefing still shows for ~40 vblanks into state 14, fading into the
                 // mission: our loading picture stays up over it, then fades out into the mission itself.
@@ -1360,12 +1991,13 @@ void run_exercise() {
             if (st != 34 && st >= 2 && st < 34) set_flow(34);
             if (g_vb - g_phase_vb > 30 && (st < 2 || st > 34)) {
                 g_playing = false;
+                range_set(false), g_m.step = MP::kOff;
                 phase(Phase::kIdle);
                 const bool retry = g_retry_after_exit;
                 g_retry_after_exit = false;
                 if (retry) start_exercise();
             }
-            if (g_vb - g_phase_vb > 60 * 30) g_playing = false, phase(Phase::kIdle);
+            if (g_vb - g_phase_vb > 60 * 30) g_playing = false, range_set(false), g_m.step = MP::kOff, phase(Phase::kIdle);
             break;
     }
 }
@@ -1402,7 +2034,10 @@ bool route_from_index(Cpu& c) {  // fn_000999d0(id) -> route record
 // the guards met on the way to the basement door aren't part of the exercise. The second route's enemies (the
 // basement Time Attack on) come after.
 bool route_events(Cpu& c) {
-    if (g_range) {  // (the range: no events at all)
+    if (g_range) {  // (the range: no events at all, and no enemies -- mission 1's own would shoot past the camera)
+        const Cpu saved = c;
+        call_indirect(c, 0x0006c340, 0);
+        c = saved;
         c.esp += 4;
         return true;
     }
@@ -1552,9 +2187,12 @@ void update_music() {
     {
         std::lock_guard lk(g_music_m);
         t = g_screen == Screen::kMenu ? g_track_menu : g_screen == Screen::kLevel || loading ? g_track_combat : nullptr;
+        // (the Shooting Match: bgm110 under its loading picture, bgm016 from the range on; the mission's never)
+        if (g_game == Game::kShooting && g_playing)
+            t = g_screen == Screen::kLoading && g_phase != Phase::kRun ? g_track_match_load : g_screen == Screen::kMatch || g_screen == Screen::kLoading ? g_track_match : nullptr;
     }
     audio::apu::host_music_play(t);
-    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || loading);
+    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || loading || (g_game == Game::kShooting && g_playing));
 }
 void held_tick() {
     read_input();
@@ -1592,14 +2230,12 @@ void per_vblank(unsigned long vblank) {
         }
         // GSQUAD_TRAINING_LEVEL=1..16 (testing): the level select starts there.
         if (const char* l = std::getenv("GSQUAD_TRAINING_LEVEL")) g_level = std::clamp(std::atoi(l) - 1, 0, 15);
-        // GSQUAD_TRAINING_OPEN=menu|level|retry|start (testing): that screen at once.
+        // GSQUAD_TRAINING_OPEN=menu|level|retry|start|shoot (testing): that screen at once.
         if (const char* t = std::getenv("GSQUAD_TRAINING_OPEN"))
         {
             // (start: the exercise at once -- test scripts run by vblanks, which stand still while a menu holds the game)
-            if (!std::strcmp(t, "range")) {  // (the firing range's room, nothing else yet)
-                start_exercise();
-                range_set(true);
-            } else if (!std::strcmp(t, "start")) {
+            if (!std::strcmp(t, "shoot")) start_match();
+            else if (!std::strcmp(t, "start")) {
                 // (GSQUAD_TRAINING_PLAYER=2: P2 plays it)
                 if (const char* w = std::getenv("GSQUAD_TRAINING_PLAYER"); w && *w == '2') g_player = 1;
                 start_exercise();
@@ -1618,11 +2254,17 @@ void per_vblank(unsigned long vblank) {
         default: break;
     }
     run_exercise();
-    io::set_held(!g_playing || g_screen != Screen::kNone);
-    // The Combat Exercise is one player's (P1 or P2, who chose it): the other one never joins the game, and their
-    // "PRESS START BUTTON" isn't shown.
-    io::set_players_off(1u << (1 - g_player));
-    gpu::pgraph::glb::hide_status(1u << (1 - g_player));
+    io::set_held(!g_playing || (g_screen != Screen::kNone && g_screen != Screen::kMatch) || match_holds());
+    if (g_game == Game::kShooting) {
+        // The match: everyone who plays joins the game; then only the turn's player shoots.
+        io::set_players_off(g_screen == Screen::kMatch ? 3u & ~(1u << g_m.cur) : 3u & ~starters());
+        gpu::pgraph::glb::hide_status(3u);
+    } else {
+        // The Combat Exercise is one player's (P1 or P2, who chose it): the other one never joins the game, and their
+        // "PRESS START BUTTON" isn't shown.
+        io::set_players_off(1u << (1 - g_player));
+        gpu::pgraph::glb::hide_status(1u << (1 - g_player));
+    }
     game_overlay::request_hold(want_hold());
     update_music();
     // A screen of ours over the game while it runs on behind (into the exercise: the arcade's mission select and its
@@ -1633,8 +2275,9 @@ void per_vblank(unsigned long vblank) {
     // (The arcade's mission-start sound bite starts with state 14, under our loading picture: silent to its end.
     // The voices come back with state 14 though: the commander's first line starts while our picture fades out.)
     // (not under the Combat Exercise's end black: the stage clear's slam plays there, as on the Wii)
-    const bool m = g_screen != Screen::kNone && g_screen != Screen::kBlack && !want_hold();
-    g_voices_silenced = m && g_phase != Phase::kRun;
+    // (the match: the game's own sounds -- the shots -- go on under its screen; its voices never: the range has none)
+    const bool m = g_screen != Screen::kNone && g_screen != Screen::kBlack && g_screen != Screen::kMatch && !want_hold();
+    g_voices_silenced = (m && g_phase != Phase::kRun) || (g_game == Game::kShooting && g_playing);
     if (m != muted) {
         muted = m;
         audio::apu::set_game_muted(m);

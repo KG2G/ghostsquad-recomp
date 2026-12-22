@@ -26,6 +26,10 @@ bool convert(const std::filesystem::path& wii, const std::filesystem::path& medi
 // The Training firing range's room (Wii objset_stage_training.gos "training_stage") appended to mdl_stage1.bin /
 // tex_stage1.bin, written to `dir`; returns the room's object index in the set. Throws on failure.
 uint32_t convert_range(const std::filesystem::path& wii, const std::filesystem::path& media, const std::filesystem::path& dir);
+// A Shooting Match target board (objset_oso_training.gos entry: 0 square, 40 tall): triangles in metres around its
+// rings' centre (the model's own space: drawn 6 m in front of the camera, at its height), with each one's texture name (no extension) and vertex colours (RGBA8).
+struct TargetTri { float x[3], y[3], z[3], u[3], v[3]; uint32_t col[3]; std::string tex; };
+std::vector<TargetTri> range_target(const std::filesystem::path& wii, int entry);
 // A Wii sound bank's (.csb) elements whose path has `tag`: file name -> mono PCM at 22.05 kHz.
 std::map<std::string, std::vector<int16_t>> csb_sounds(const std::filesystem::path& file, const std::string& tag);
 }  // namespace gsq::ninja
