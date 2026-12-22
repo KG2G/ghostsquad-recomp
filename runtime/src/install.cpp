@@ -678,6 +678,8 @@ bool wanted(const std::string& rel) {
     if (rel == "snd/general_se.csb") return true;
     // (and the system sounds: the Training menus' cursor and choice sounds)
     if (rel == "snd/system_se.csb") return true;
+    // (and the Shooting Match's door-kick sound under its "Quit")
+    if (rel == "snd/se_sansou.csb") return true;
     // (and the Training firing range: its room and the targets' textures -- Shooting Match, Quick Hit)
     if (rel == "mdl/objset_stage_training.gos" || rel == "tex/texset_stage_training.gts" || rel == "tex/texset_oso_training.gts") return true;
     return rel.rfind("tex/texset_chr_ninja_", 0) == 0 || rel.rfind("tex/texset_chr_paradise_", 0) == 0;
