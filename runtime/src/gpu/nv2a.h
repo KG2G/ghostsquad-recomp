@@ -53,6 +53,11 @@ int script_fast();
 void perf_mark();
 std::string perf_since_mark();
 void set_crosshair(const char* which, float size);  // which: "on" (both players), "p1", "p2", "off"
+// The crosshair settings for player p (for screens that draw it themselves: training.cpp's menus): shown, its colour
+// (0xRRGGBB), size (1 = 100%: 5% of the screen's height across), and whether a custom image may be used
+// (crosshair::get; not with the "Game cursor" style).
+struct CrosshairLook { bool on = true; uint32_t rgb = 0xFF2828; float size = 1; bool custom = true; };
+CrosshairLook crosshair_look(int p);
 
 void shutdown();
 

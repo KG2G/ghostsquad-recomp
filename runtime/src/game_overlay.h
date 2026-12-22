@@ -22,4 +22,8 @@ void tick();
 // (the pause menu, already in window pixels; may be null) drawn after it. nullptr when neither is shown.
 std::shared_ptr<const gpu::dev::UiDraw> combined(float x, float y, float w, float h, std::shared_ptr<const gpu::dev::UiDraw> top);
 
+// The 4:3 screen's height in window pixels at the latest combined() (0 before the first): for drawing things a set
+// number of window pixels big (the crosshairs).
+float screen_height();
+
 }  // namespace gsq::game_overlay

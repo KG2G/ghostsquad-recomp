@@ -27,7 +27,10 @@
 
 #include "audio/apu.h"
 #include "game_overlay.h"
+#include "gpu/crosshair_image.h"
 #include "gpu/gl_backend.h"
+#include "gpu/nv2a.h"
+#include "io/input.h"
 #include "gsq/recomp.h"
 #include "gsq/memory.h"
 #include "gsq/helpers.h"
@@ -192,6 +195,15 @@ struct Draw {
         quad(t, x0, y0, x1, y1, u, v, u, v, col);
     }
     // A fill from colour a (left) to b (right).
+    // A true colour (a white texel; fill() tints a black one): the crosshair.
+    void solid(float x0, float y0, float x1, float y1, uint32_t col) {
+        static const auto white = [] {
+            auto t = std::make_shared<gpu::dev::UiTexture>();
+            t->id = 0x7A1000FF, t->w = t->h = 1, t->version = 1, t->px = {0xFFFFFFFFu};
+            return t;
+        }();
+        quad(white, x0, y0, x1, y1, 0.5f, 0.5f, 0.5f, 0.5f, col);
+    }
     void fill_h(float x0, float y0, float x1, float y1, uint32_t a, uint32_t b) {
         fill(x0, y0, x1, y1, a);
         auto& v = d->vtx;
@@ -241,6 +253,7 @@ struct Pointer {
     bool shot = false, start = false, action = false;  // pressed this vblank
 };
 std::array<Pointer, 2> g_ptr;
+std::array<bool, 2> g_joined{true, false};  // active players: P1 from the start, P2 once they press a button
 std::array<io::GunState, 2> g_last{};
 void read_input() {
     const io::CabinetState st = io::raw_state();
@@ -253,13 +266,25 @@ void read_input() {
         q.start = g.start && !g_last[size_t(p)].start;
         q.action = (g.change && !g_last[size_t(p)].change) || (g.pedal && !g_last[size_t(p)].pedal);
         g_last[size_t(p)] = g;
+        if (q.shot || q.start || q.action) g_joined[size_t(p)] = true;
+        q.on = q.on && g_joined[size_t(p)];  // (an inactive player's aim neither points at nor shoots anything)
     }
-    // GSQUAD_TEST_CLICKS=sec:x:y,... (testing): P1 shoots at (x, y) of the 640x480 screen at those run times.
+    // GSQUAD_TEST_AIM=x,y (testing): P1 aims there (on our screens) whatever the mouse does.
+    static const char* taim = std::getenv("GSQUAD_TEST_AIM");
+    if (float ax, ay; taim && std::sscanf(taim, "%f,%f", &ax, &ay) == 2) g_ptr[0].x = ax, g_ptr[0].y = ay, g_ptr[0].on = true;
+    // GSQUAD_TEST_CLICKS=sec:x:y,... (testing): P1 shoots at (x, y) of the 640x480 screen at those run times; sec:shot
+    // saves the window (work/training_shot.ppm).
     static const char* clicks = std::getenv("GSQUAD_TEST_CLICKS");
     if (clicks && *clicks) {
         double t;
         float x, y;
-        if (std::sscanf(clicks, "%lf:%f:%f", &t, &x, &y) == 3 && log::uptime() >= t) {
+        char what[8] = {};
+        if (std::sscanf(clicks, "%lf:%7[a-z]", &t, what) == 2 && !std::strcmp(what, "shot") && log::uptime() >= t) {
+            gpu::request_window_shot("work/training_shot.ppm");  // (sec:shot -- the window as shown, overlays included)
+            std::fprintf(stderr, "[training] %.2f s: test window shot\n", log::uptime());
+            const char* n = std::strchr(clicks, ',');
+            clicks = n ? n + 1 : "";
+        } else if (std::sscanf(clicks, "%lf:%f:%f", &t, &x, &y) == 3 && log::uptime() >= t) {
             g_ptr[0] = {x, y, true, true, false, false};
             std::fprintf(stderr, "[training] %.2f s: test click %.0f,%.0f\n", log::uptime(), x, y);
             const char* n = std::strchr(clicks, ',');
@@ -425,9 +450,50 @@ void backdrop(Draw& d, const Sheet& s, int map) {
     d.fill(0, 0, 640, 480, rgba(28, 30, 52));
     d.sprite(s, map, 0, 0, 1, rgba(255, 255, 255, 110), 640, 480);
 }
-void dots(Draw& d) {  // each player's aim
-    for (int p = 0; p < 2; ++p)
-        if (g_ptr[size_t(p)].on) d.centred(g_mode_sheet, kCursorDot, g_ptr[size_t(p)].x, g_ptr[size_t(p)].y, 1.6f, p == 0 ? rgba(255, 90, 90) : rgba(110, 160, 255));
+// Each active player's crosshair, as set in the launcher (style, size, colour, custom picture); the Wii's dot for a
+// player whose crosshair is off (our screens need something to aim with).
+bool active_player(int p) {
+    float x, y;
+    return g_joined[size_t(p)] && io::input::crosshair(p, x, y);
+}
+void dots(Draw& d) {
+    const float sh = game_overlay::screen_height(), u = sh > 1 ? 480.0f / sh : 1.0f;  // (window pixels -> ours)
+    for (int p = 0; p < 2; ++p) {
+        const Pointer& q = g_ptr[size_t(p)];
+        if (!q.on || !active_player(p)) continue;
+        const gpu::CrosshairLook look = gpu::crosshair_look(p);
+        if (!look.on) {
+            d.centred(g_mode_sheet, kCursorDot, q.x, q.y, 1.6f, p == 0 ? rgba(255, 90, 90) : rgba(110, 160, 255));
+            continue;
+        }
+        const float s = (sh > 1 ? sh : 480.0f) * look.size;  // (as the renderer's: 5% of the screen height across at 100%)
+        if (look.custom)
+            if (const auto* img = gpu::crosshair::get(p, std::max(8, int(s * 0.05f + 0.5f)))) {
+                static std::array<std::shared_ptr<gpu::dev::UiTexture>, 2> tex;
+                auto& t = tex[size_t(p)];
+                if (!t || t->version != img->version || t->w != img->w || t->h != img->h) {
+                    t = std::make_shared<gpu::dev::UiTexture>();
+                    t->id = 0x7A100000 + p, t->w = img->w, t->h = img->h, t->version = img->version;
+                    t->px.resize(img->px.size());
+                    for (size_t k = 0; k < img->px.size(); ++k) {
+                        const uint32_t c = img->px[k];  // 0xAARRGGBB -> r g b a bytes
+                        t->px[k] = ((c >> 16) & 0xFF) | (c & 0xFF00) | ((c & 0xFF) << 16) | (c & 0xFF000000u);
+                    }
+                }
+                const float w = float(img->w) * u, h = float(img->h) * u;
+                d.quad(t, q.x - w / 2, q.y - h / 2, q.x + w / 2, q.y + h / 2, 0, 0, 1, 1, kWhite);
+                continue;
+            }
+        // The standard crosshair: four arms (outlined) and a centre dot, in window pixels as the renderer draws it.
+        const float arm = std::max(3.0f, std::round(s * 0.0183f)) * u, th = std::max(2.0f, std::round(s * 0.0045f)) * u,
+                    gap = std::max(2.0f, std::round(s * 0.0067f)) * u, o = u;
+        const uint32_t col = rgba(int(look.rgb >> 16) & 0xFF, int(look.rgb >> 8) & 0xFF, int(look.rgb) & 0xFF);
+        const float arms[4][4] = {{q.x - gap - arm, q.y - th / 2, arm, th}, {q.x + gap, q.y - th / 2, arm, th},
+                                  {q.x - th / 2, q.y - gap - arm, th, arm}, {q.x - th / 2, q.y + gap, th, arm}};
+        for (const auto& a : arms) d.fill(a[0] - o, a[1] - o, a[0] + a[2] + o, a[1] + a[3] + o, rgba(0, 0, 0));
+        for (const auto& a : arms) d.solid(a[0], a[1], a[0] + a[2], a[1] + a[3], col);
+        d.solid(q.x - th / 2, q.y - th / 2, q.x + th / 2, q.y + th / 2, col);
+    }
 }
 // A "Back" button (bottom right): plate, its light when aimed at.
 constexpr float kBackX0 = 470, kBackY0 = 420, kBackX1 = 606, kBackY1 = 466;
