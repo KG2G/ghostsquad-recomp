@@ -30,6 +30,8 @@ uint32_t convert_range(const std::filesystem::path& wii, const std::filesystem::
 // rings' centre (the model's own space: drawn 6 m in front of the camera, at its height), with each one's texture name (no extension) and vertex colours (RGBA8).
 struct TargetTri { float x[3], y[3], z[3], u[3], v[3]; uint32_t col[3]; std::string tex; };
 std::vector<TargetTri> range_target(const std::filesystem::path& wii, int entry);
+// ... by the entry's name (the Quick Hit targets: training_quickhit_b_1 etc.).
+std::vector<TargetTri> range_target(const std::filesystem::path& wii, const std::string& name);
 // A Wii sound bank's (.csb) elements whose path has `tag`: file name -> mono PCM at 22.05 kHz.
 std::map<std::string, std::vector<int16_t>> csb_sounds(const std::filesystem::path& file, const std::string& tag);
 }  // namespace gsq::ninja
