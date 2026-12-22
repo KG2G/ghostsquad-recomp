@@ -1738,7 +1738,16 @@ void clock_beep() {
 void match_guns() {
     // (A slot: +0 parameters (0x244000 + id * 0x64), +4 type entry (0x244E78 + id * 0x24: name, HUD pictures),
     // +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.)
-    constexpr uint32_t kM209 = 11, kM209Param = 0x244000 + kM209 * 0x64, kM209Type = 0x244E78 + kM209 * 0x24;
+    constexpr uint32_t kM209 = 11, kM209Type = 0x244E78 + kM209 * 0x24;
+    // its parameters copied (0x244000 + id * 0x64), the firing modes the shot selector offers (+0x5C, bit n = n rounds
+    // a pull) cut down to single shots, as the Wii's match
+    static uint32_t kM209Param = 0;
+    if (!kM209Param) {
+        constexpr uint32_t orig = 0x244000 + kM209 * 0x64;
+        if (!(kM209Param = kernel::mm::pool_alloc(0x64))) return;
+        for (uint32_t k = 0; k < 0x64; k += 4) wr<uint32_t>(kM209Param + k, rd<uint32_t>(orig + k));
+        wr<uint32_t>(kM209Param + 0x5C, 2);
+    }
     for (int p = 0; p < 2; ++p)
         if (const uint32_t w = weapon_in_hand(p)) {
             if (rd<uint32_t>(w) != kM209Param) {

@@ -1726,6 +1726,8 @@ constexpr u64 kGsHudTextures[] = {
     0xa23942c5f5756af0ull,  // tutorial: lesson names, arrows
 };
 std::atomic<unsigned> g_hide_status{0};  // (hide_status)
+std::atomic<bool> g_flip_mirrored{false};  // (flip_mirrored)
+bool g_ff_flip = false;                     // the fixed-function draw being made mirrors (draw_ff -> draw_gpu)
 std::atomic<bool> g_hide_hud{false};       // (hide_hud)
 constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull, kGsPanelAtlas2 = 0xdf57be6d336d659cull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
@@ -3958,7 +3960,7 @@ bool draw_gpu(const DrawState& d, const GpuArrays& arr, const std::vector<u32>& 
     ps.emplace(g_prof_vbo);
 
     // Face culling on the GPU (NV2A meaning; the device maps it to its own orientation).
-    g_dc.rs.front_ccw = d.front_ccw;
+    g_dc.rs.front_ccw = d.front_ccw != g_ff_flip;
     if (d.cull && !g_no_cull) g_dc.rs.cull = d.cull_face == 0x404 ? dev::kCullFront : d.cull_face == 0x405 ? dev::kCullBack : dev::kCullBoth;
     // GSQUAD_DBG_VB=hex[,hex...] + GSQUAD_DBG_MODE=nocull|nodepth|both (testing): change the state of draws from these arrays.
     {
@@ -4099,6 +4101,14 @@ bool draw_ff(const DrawState& d, const FfState& f, const GpuArrays& arr, const s
         if (!moved) return true;
     }
     static const int kUsed[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12};
+    // (flip_mirrored: a mirroring transform's triangles wound the other way round)
+    if (g_flip_mirrored.load(std::memory_order_relaxed)) {
+        const Mat4& m = f.mv[0];
+        const float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+                          m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+        g_ff_flip = det < 0;
+    }
+    struct Unflip { ~Unflip() { g_ff_flip = false; } } unflip;
     return draw_gpu(
         d, arr, idx, kUsed, int(std::size(kUsed)), sizeof(FfUbo),
         [&](u32 cmp) { return program_for_ff(d, f, cmp); },
@@ -4668,6 +4678,7 @@ void display_done(int slot, dev::Sync fence) {
 
 void hide_status(unsigned players) { g_hide_status = players; }
 void hide_hud(bool on) { g_hide_hud = on; }
+void flip_mirrored(bool on) { g_flip_mirrored = on; }
 void alias_texture(const u8* now, const u8* orig, size_t n) {
     static std::mutex m;
     std::lock_guard<std::mutex> lock(m);
