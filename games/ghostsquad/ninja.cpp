@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 57;
+constexpr int kVersion = 58;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -617,6 +617,49 @@ Bytes cmpr_to_dxt1(int w, int h, View src) {
 }
 // GameCube RGB5A3 (4x4 tiles of big-endian texels: bit 15 set = RGB555, else A3 RGB444) -> A8R8G8B8 swizzled
 // (Morton order, as the arcade's swizzled textures).
+// A see-through texture's clear texels take their opaque neighbours' colour (8 rounds outward): they were white
+// (the Wii's RGB5A3 hair), and the texture filter mixed that white in at the cut-out edges -- pale blotches on the
+// Paradise women's hair. (dst: swizzled ARGB as the converters below write it)
+void bleed_clear(Bytes& dst, int w, int h) {
+    auto morton = [](uint32_t x, uint32_t y, uint32_t w2, uint32_t h2) {
+        uint32_t r = 0, bit = 0;
+        for (uint32_t m = 1; m < w2 || m < h2; m <<= 1) {
+            if (m < w2) r |= (x & m ? 1u : 0u) << bit++;
+            if (m < h2) r |= (y & m ? 1u : 0u) << bit++;
+        }
+        return r;
+    };
+    const size_t n = size_t(w) * size_t(h);
+    std::vector<size_t> at(n);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) at[size_t(y) * size_t(w) + size_t(x)] = size_t(morton(uint32_t(x), uint32_t(y), uint32_t(w), uint32_t(h))) * 4;
+    std::vector<uint8_t> done(n);
+    for (size_t i = 0; i < n; ++i) done[i] = dst[at[i] + 3] != 0;
+    for (int round = 0; round < 8; ++round) {
+        std::vector<std::pair<size_t, std::array<uint8_t, 3>>> fill;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const size_t i = size_t(y) * size_t(w) + size_t(x);
+                if (done[i]) continue;
+                int s[3] = {0, 0, 0}, c = 0;
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int xx = (x + dx + w) % w, yy = (y + dy + h) % h;  // (wraps: textures repeat)
+                        const size_t j = size_t(yy) * size_t(w) + size_t(xx);
+                        if (!done[j]) continue;
+                        for (int k = 0; k < 3; ++k) s[k] += dst[at[j] + size_t(k)];
+                        ++c;
+                    }
+                if (c) fill.push_back({i, {uint8_t(s[0] / c), uint8_t(s[1] / c), uint8_t(s[2] / c)}});
+            }
+        if (fill.empty()) break;
+        for (const auto& [i, col] : fill) {
+            for (int k = 0; k < 3; ++k) dst[at[i] + size_t(k)] = col[size_t(k)];
+            done[i] = 1;
+        }
+    }
+}
+
 Bytes rgb5a3_to_argb(int w, int h, View src, bool& alpha) {
     Bytes dst(size_t(w) * size_t(h) * 4);
     auto morton = [](uint32_t x, uint32_t y, uint32_t w2, uint32_t h2) {
@@ -928,6 +971,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         } else {
             bool a = false;
             Bytes px = rgb5a3_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 2), a);
+            if (a) bleed_clear(px, w, h);
             texs.push_back({key, w, h, std::move(px), a, 0x06});
             if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] texture %s %dx%d fmt %d alpha %d\n", key.c_str(), w, h, fmt, int(a));
         }
@@ -1357,9 +1401,11 @@ struct TexBank {
             texs.push_back({key, w, h, std::move(px), a});
         } else if (fmt == 5) {
             Bytes px = rgb5a3_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 2), a);
+            if (a) bleed_clear(px, w, h);
             texs.push_back({key, w, h, std::move(px), a, 0x06});
         } else if (fmt == 6) {
             Bytes px = rgba8_to_argb(w, h, e.sub(g + 16, size_t(w) * size_t(h) * 4), a);
+            if (a) bleed_clear(px, w, h);
             texs.push_back({key, w, h, std::move(px), a, 0x06});
         } else {
             if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] texture %s: format %d not converted\n", key.c_str(), fmt);
