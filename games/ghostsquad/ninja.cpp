@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 62;
+constexpr int kVersion = 63;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1075,7 +1075,10 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         std::vector<Tri> all = nn.triangles();
         // Surfaces the Wii model has on both sides (the Paradise women's hair: an inner copy on the same spot, its
         // normals turned inward): drawn double-sided, the inner copy (lit from inside, dark) fought the outer one --
-        // dark patches all over the hair. The inner copies go (the one of each pair facing its material's centre).
+        // dark patches all over the hair. Left out, the hair turned see-through from behind (the far side's inner copy
+        // fills the gaps of the hair texture's spikes). So the inner copy of each pair moves in a little, along its own
+        // (inward) normals: the outer one in front from outside, the inner one still seen through the gaps.
+        constexpr float kInnerDepth = 0.003f;  // (3 mm)
         {
             struct T { std::array<float, 3> c, n; };
             std::map<int, std::vector<std::pair<size_t, T>>> per_mat;
@@ -1113,7 +1116,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                 }
                 return count;
             };
-            std::vector<bool> drop(all.size());
+            std::vector<bool> drop(all.size());  // (drop: the inner copies)
             size_t dropped = 0;
             for (const auto& [mat, v] : per_mat) {
                 std::array<float, 3> mid{};
@@ -1135,10 +1138,13 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
                     }
             }
             if (dropped) {
-                std::vector<Tri> keep;
-                for (size_t ti = 0; ti < all.size(); ++ti) if (!drop[ti]) keep.push_back(std::move(all[ti]));
-                all = std::move(keep);
-                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu: %zu inner copies of two-sided surfaces left out\n", spec.name, k, dropped);
+                for (size_t ti = 0; ti < all.size(); ++ti)
+                    if (drop[ti])
+                        for (Vtx& vx : all[ti].v) {
+                            const float l = std::sqrt(vx.nrm[0] * vx.nrm[0] + vx.nrm[1] * vx.nrm[1] + vx.nrm[2] * vx.nrm[2]);
+                            if (l > 0) for (int q = 0; q < 3; ++q) vx.pos[q] += vx.nrm[q] / l * kInnerDepth;
+                        }
+                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu: %zu inner copies of two-sided surfaces moved in\n", spec.name, k, dropped);
             }
         }
         // A model on a skeleton of other proportions (the kunoichi: smaller, narrower) is fitted onto the arcade's
