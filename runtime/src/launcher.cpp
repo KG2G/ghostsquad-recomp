@@ -788,7 +788,7 @@ void SDLCALL on_pick(void* which, const char* const* list, int) {
     ImGui::SameLine();
     if (have) ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s.", what.c_str());
     else ImGui::TextDisabled("%s", TR("Not imported."));
-    ImGui::TextWrapped("%s", TR("The Wii version's extra content from your own copy, for its Ninja and Paradise modes (Game "
+    ImGui::TextWrapped("%s", TR("The Wii version's extra content from your own copy, for its Training, Ninja and Paradise modes (Game "
                        "page > Game mode). Extract the disc with Dolphin (right-click "
                        "the game > Properties > Filesystem > Extract Entire Disc) and pick that folder. Disc images "
                        "can't be read directly: they are encrypted."));
