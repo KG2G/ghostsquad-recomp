@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 51;
+constexpr int kVersion = 53;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -784,8 +784,34 @@ Bytes write_texpack(const std::vector<Tex>& texs, const Bytes& orig, uint32_t se
 
 // One enemy set: Wii models gos (12 entries, the same order as `models`) + textures gts -> arcade mdl/tex.
 // patches: program part list entry -> its new bones (arcade ids), for patch_program.
-void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const SetSpec& spec,
+void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, const fs::path& dir, const SetSpec& spec_in,
                  std::map<uint32_t, std::vector<int>>& patches, const std::map<int, std::array<float, 3>>& ref) {
+    // Models the mode leaves as in the normal Wii game (Ninja: McCoy and three of the rescued workers, byte for byte
+    // the same) stay the arcade's own: converted they only lose the arcade's materials (McCoy came out shiny).
+    SetSpec spec = spec_in;
+    {
+        const std::string g = std::string("objset_chr_") + spec_in.name + ".gos";
+        const Bytes nb = fs::exists(wii / "mdl" / g) ? read_file(wii / "mdl" / g) : Bytes{}, jb = read_file(wii / "mdl" / g_mode / g);
+        const auto ne = nb.empty() ? decltype(set_entries(jb)){} : set_entries(nb), je = set_entries(jb);
+        auto name_of = [](const View& e) { std::string r; for (size_t k = 0; k < 0x40 && e.u8(k); ++k) r += char(e.u8(k)); return r; };
+        std::vector<std::pair<int, uint32_t>> keep;
+        for (const auto& m : spec_in.models) {
+            bool same = false;
+            if (m.first >= 0 && size_t(m.first) < je.size()) {
+                const View jv = je[size_t(m.first)].second;
+                for (const auto& [unused, nv] : ne)
+                    if (name_of(nv) == name_of(jv)) {  // (the same bytes; one can have a little more padding at its end)
+                        const View& lo = nv.n <= jv.n ? nv : jv; const View& hi = nv.n <= jv.n ? jv : nv;
+                        same = hi.n - lo.n <= 32 && !std::memcmp(lo.p, hi.p, lo.n) && std::all_of(hi.p + lo.n, hi.p + hi.n, [](uint8_t b) { return b == 0 || b == 0xFF; });
+                    }
+                if (same && std::getenv("GSQUAD_TRACE_NINJA"))
+                    std::fprintf(stderr, "[ninja] %s %s: as in the normal game, the arcade's own kept\n", spec_in.name, name_of(jv).c_str());
+            }
+            if (!same) keep.push_back(m);
+        }
+        spec.models = std::move(keep);
+    }
+    if (spec.models.empty()) return;
     const std::string gos = std::string("objset_chr_") + spec.name + ".gos", gts = std::string("texset_chr_") + spec.name + ".gts",
                       mdl = std::string("mdl_chr_") + spec.name + ".bin", tex = std::string("tex_chr_") + spec.name + ".bin";
     const uint32_t setid = spec.setid;
@@ -925,8 +951,9 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             }
             texmap[int(i)] = {d >= 0 ? d : int(tbase), s};
             if (std::getenv("GSQUAD_TRACE_NINJA"))
-                std::fprintf(stderr, "[ninja] model %zu mat %zu diffuse %d (%s) -> %d spec %d -> %d\n", k, i, mats[i].diffuse,
-                             mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? names[size_t(mats[i].diffuse)].c_str() : "-", d, mats[i].spec, s);
+                std::fprintf(stderr, "[ninja] model %zu mat %zu diffuse %d (%s) -> %d spec %d (%s, colour %.2f %.2f %.2f) -> %d\n", k, i, mats[i].diffuse,
+                             mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? names[size_t(mats[i].diffuse)].c_str() : "-", d, mats[i].spec,
+                             mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? names[size_t(mats[i].spec)].c_str() : "-", double(sc[0]), double(sc[1]), double(sc[2]), s);
         }
         // This model's parts and its hands (each model has its own hand objects; ones already made are left).
         std::vector<Part> parts = models[k].parts;
@@ -1468,6 +1495,12 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         const View ao = arc.obj(o);
         return ao.le32(0x1c) + 88 <= ao.le32(0x20) && (ao.le32(ao.le32(0x1c) + 4) & 0xff00) != 0x5400;
     };
+    // A plain-kind object drawn blended (blend bit 0x1000000 in its stage 0 state): the boats' wake and splash --
+    // with a plain material they made grey flickering patches on the river.
+    auto blended = [&](uint32_t o) {
+        const View ao = arc.obj(o);
+        return ao.le32(0x1c) + 88 <= ao.le32(0x20) && (ao.le32(ao.le32(0x1c) + 8) & 0x1000000) != 0;
+    };
     std::vector<Box> boxes(arc.n);
     for (uint32_t i = 0; i < arc.n; ++i) boxes[i] = arc.box(i);
 
@@ -1702,7 +1735,7 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
             const View ao = arc.obj(o);
             // A same-shaped object whose own material is no plain one (the item cube's glow planes: kind 0x1200,
             // drawn added on): it keeps that material, in the arcade object's pass (else black squares).
-            if (same && special(o)) {
+            if (same && (special(o) || blended(o))) {
                 const uint32_t m0 = ao.le32(0x1c);
                 {
                     for (int k = 0; k < 22; ++k) t.opaque[size_t(k)] = ao.le32(m0 + 4 * uint32_t(k));
