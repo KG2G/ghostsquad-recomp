@@ -1493,7 +1493,7 @@ void draw_board(Draw& d) {
 // TRAINING.gvx sprites of the match
 enum : int {
     kTmPrompt = 34, kTmTxtHit = 54, kTmPanelEdge = 75, kTmPanelGrid = 184, kTmAim = 98, kTmNoShoot = 99, kTmQuit = 78,
-    kTmPlayer1 = 105, kTmCount3 = 109, kTmHit = 106, kTmResult = 73, kTmRankHead = 66, kTmRankLine = 72, kTmDash = 6,
+    kTmPlayer1 = 105, kTmCount3 = 109, kTmHit = 106, kTmResult = 73, kTmRankHead = 66, kTmRankLine = 72, kTmDash = 6, kTmScoreBox = 30,
 };
 int player_sprite(int p) { return 105 - p; }      // PLAYER 1..4
 int count_sprite(int n) { return 112 - n; }        // 3 -> 109, 2 -> 110, 1 -> 111
@@ -1547,6 +1547,14 @@ void draw_match(Draw& d) {
     if (st == MP::kSetup || st == MP::kInstr || st == MP::kInstrClose || st == MP::kCount)
         d.centred(s, kTmNoShoot, 320, 240, 0.78f, rgba(255, 255, 255, 210));
     draw_clock(d);
+    // the turn's score, top left (the Wii's HUD score box: TRAINING's SCORE plate, ANIME_GAME's small digits 171-180 =
+    // 9..0; the game's own HUD is left out on the range but for its weapon panel)
+    d.sprite(s, kTmScoreBox, 16, 15, 0.91f);
+    {
+        const std::string v = std::to_string(g_m.score);
+        for (size_t i = 0; i < v.size(); ++i)
+            if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), 22 + 10.5f * float(i), 37, 0.34f);
+    }
     if (st == MP::kShoot || st == MP::kTail) {  // "N hit"
         char n[8];
         std::snprintf(n, sizeof n, "%d", g_m.hits);
@@ -1646,6 +1654,10 @@ void next_turn(int from) {
     for (int p = from; p < 2; ++p)
         if (g_m.players & (1u << p)) {
             g_m.cur = p;
+            g_m.shots = g_m.hits = 0, g_m.score = 0, g_m.clock = 600, g_m.clock_on = false, g_m.z = -6.0f, g_m.holes.clear();
+            g_m.rows = 0, g_m.shown_total = 0;
+            std::fprintf(stderr, "[training] Shooting Match: P%d's turn (player states %d %d, weapons %08x %08x)\n", p + 1,
+                         rd<uint8_t>(kPlayers + 8), rd<uint8_t>(kPlayers + kPlayerStride + 8), weapon_in_hand(0), weapon_in_hand(1));
             mstep(MP::kSetup);
             return;
         }
@@ -1726,10 +1738,6 @@ void run_match() {
     switch (g_m.step) {
         case MP::kOff: break;
         case MP::kSetup:
-            if (t == 0) {
-                g_m.shots = g_m.hits = 0, g_m.score = 0, g_m.clock = 600, g_m.clock_on = false, g_m.z = -6.0f, g_m.holes.clear();
-                g_m.rows = 0, g_m.shown_total = 0;
-            }
             if (t >= 12) mstep(MP::kInstr), sound(kSndWindow);
             break;
         case MP::kInstr:
@@ -2234,7 +2242,11 @@ void per_vblank(unsigned long vblank) {
         if (const char* t = std::getenv("GSQUAD_TRAINING_OPEN"))
         {
             // (start: the exercise at once -- test scripts run by vblanks, which stand still while a menu holds the game)
-            if (!std::strcmp(t, "shoot")) start_match();
+            if (!std::strcmp(t, "shoot")) {
+                // (GSQUAD_TRAINING_PLAYER=2: P2 has joined too)
+                if (const char* w = std::getenv("GSQUAD_TRAINING_PLAYER"); w && *w == '2') g_joined[1] = true;
+                start_match();
+            }
             else if (!std::strcmp(t, "start")) {
                 // (GSQUAD_TRAINING_PLAYER=2: P2 plays it)
                 if (const char* w = std::getenv("GSQUAD_TRAINING_PLAYER"); w && *w == '2') g_player = 1;
