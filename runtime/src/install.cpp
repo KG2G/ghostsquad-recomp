@@ -676,6 +676,8 @@ bool wanted(const std::string& rel) {
     if (rel == "spr/TRAINING.gvx" || rel == "spr/TRAINING_MODE.gvx") return true;
     // (and the general sound effects: Paradise mode's water gun)
     if (rel == "snd/general_se.csb") return true;
+    // (and the system sounds: the Training menus' cursor and choice sounds)
+    if (rel == "snd/system_se.csb") return true;
     return rel.rfind("tex/texset_chr_ninja_", 0) == 0 || rel.rfind("tex/texset_chr_paradise_", 0) == 0;
 }
 }  // namespace

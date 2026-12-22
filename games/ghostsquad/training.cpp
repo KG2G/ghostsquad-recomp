@@ -23,6 +23,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "audio/apu.h"
@@ -62,35 +63,6 @@ struct Sheet {
 uint32_t be32(const std::vector<uint8_t>& d, size_t o) { return o + 4 <= d.size() ? uint32_t(d[o]) << 24 | uint32_t(d[o + 1]) << 16 | uint32_t(d[o + 2]) << 8 | d[o + 3] : 0; }
 uint16_t be16(const std::vector<uint8_t>& d, size_t o) { return o + 2 <= d.size() ? uint16_t(d[o] << 8 | d[o + 1]) : 0; }
 
-// CMPR pictures stretched over the screen show their 5/6-bit colour steps and 4x4 blocks as bands: each opaque texel
-// is averaged (1-2-1 weights) with its opaque neighbours that differ from it by little (<= 24 a channel) -- the steps
-// smooth out, real edges (and the small text sprites, which are left alone by size) stay sharp.
-void deband(std::vector<uint32_t>& px, int w, int h) {
-    const std::vector<uint32_t> src = px;
-    auto ch = [](uint32_t c, int k) { return int((c >> (8 * k)) & 0xFF); };
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const uint32_t c = src[size_t(y) * size_t(w) + size_t(x)];
-            if ((c >> 24) != 255) continue;
-            float acc[3] = {}, wsum = 0;
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const int xx = x + dx, yy = y + dy;
-                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
-                    const uint32_t n = src[size_t(yy) * size_t(w) + size_t(xx)];
-                    if ((n >> 24) != 255) continue;
-                    bool near = true;
-                    for (int k = 0; k < 3; ++k) near = near && std::abs(ch(n, k) - ch(c, k)) <= 24;
-                    if (!near) continue;
-                    const float wt = float((dx ? 1 : 2) * (dy ? 1 : 2));
-                    for (int k = 0; k < 3; ++k) acc[k] += wt * float(ch(n, k));
-                    wsum += wt;
-                }
-            uint32_t o = c & 0xFF000000u;
-            for (int k = 0; k < 3; ++k) o |= uint32_t(std::lround(acc[k] / wsum)) << (8 * k);
-            px[size_t(y) * size_t(w) + size_t(x)] = o;
-        }
-}
 // RGB5A3 sprites keep their see-through texels in 3 bits of alpha and 4 of colour: their soft glows (the help lines'
 // red halo) show as stepped rings when stretched. Each texel is averaged (1-2-1, by alpha) with neighbours a step or
 // two away (alpha <= 73, colour <= 20 see-through / <= 10 opaque, past the 5-bit steps): the steps smooth out, the
@@ -165,7 +137,6 @@ bool decode(const std::vector<uint8_t>& d, size_t p, int fmt, int w, int h, std:
                         put(tx + (sb & 1) * 4 + k % 4, ty + (sb >> 1) * 4 + k / 4, q[0], q[1], q[2], q[3]);
                     }
                 }
-        if (w >= 512) deband(out, w, h), deband(out, w, h);  // (the big pictures: backgrounds, the loading picture)
         return true;
     }
     return false;
@@ -499,6 +470,92 @@ fs::path media_dir() {
     const char* root = std::getenv("GSQUAD_GAME_DIR");
     return (root && *root ? fs::path(root) : fs::path("work/fs")) / "media";
 }
+// The Training menus' music: the arcade's mission select tune (media/adx/bgm013.adx, as the Wii plays it there),
+// decoded here (CRI ADX: 18-byte frames of 32 4-bit samples per channel, a 2-pole predictor from the header's high-pass
+// frequency) to 48 kHz stereo for the APU's own music (the game is held behind the menus). Its loop: the header's.
+bool load_music() {
+    const std::vector<uint8_t> a = read_all(media_dir() / "adx" / "bgm013.adx");
+    auto be16 = [&](size_t o) { return o + 2 <= a.size() ? unsigned(a[o] << 8 | a[o + 1]) : 0u; };
+    auto be32 = [&](size_t o) { return be16(o) << 16 | be16(o + 2); };
+    if (a.size() < 0x40 || a[0] != 0x80 || a[4] != 3 || a[5] != 18 || a[6] != 4 || a[0x13] != 0) return false;  // (plain ADX only)
+    const unsigned ch = a[7], rate = be32(8), total = be32(12), hp = be16(16), ver = a[0x12];
+    const size_t data = be16(2) + 4;
+    if (ch < 1 || ch > 2 || !rate) return false;
+    const size_t lo = ver == 4 ? 0x24 : 0x18;  // (the loop record: v4 has 12 more bytes before it)
+    const unsigned loop_on = be32(lo), loop_from = loop_on ? be32(lo + 4) : 0;
+    const double sq2 = std::sqrt(2.0), x = sq2 - std::cos(2.0 * 3.14159265358979 * hp / rate), y = sq2 - 1.0;
+    const double c = (x - std::sqrt((x + y) * (x - y))) / y;
+    const int c1 = int(std::floor(c * 8192.0)), c2 = int(std::floor(c * c * -4096.0));
+    std::vector<float> pcm(size_t(total) * 2);
+    int h1[2] = {}, h2[2] = {};
+    for (size_t f = 0; f * 32 < total; ++f)
+        for (unsigned k = 0; k < ch; ++k) {
+            const size_t b = data + (f * ch + k) * 18;
+            if (b + 18 > a.size() || be16(b) == 0x8001) goto done;  // (the end marker)
+            const int scale = int(be16(b)) + 1;
+            for (int i = 0; i < 32 && f * 32 + size_t(i) < total; ++i) {
+                int n = (a[b + 2 + size_t(i / 2)] >> (i & 1 ? 0 : 4)) & 15;
+                if (n & 8) n -= 16;
+                const int v = std::clamp(n * scale + ((c1 * h1[k] + c2 * h2[k]) >> 12), -32768, 32767);
+                h2[k] = h1[k], h1[k] = v;
+                const float fv = float(v) / 32768.0f;
+                pcm[(f * 32 + size_t(i)) * 2] = fv;
+                if (ch == 1 || k == 1) pcm[(f * 32 + size_t(i)) * 2 + 1] = fv;
+                if (ch == 1) pcm[(f * 32 + size_t(i)) * 2] = fv;
+            }
+        }
+done:
+    // to 48 kHz (linear)
+    auto out = std::make_shared<std::vector<float>>();
+    const size_t n48 = size_t(double(total) * 48000.0 / rate);
+    out->resize(n48 * 2);
+    for (size_t i = 0; i < n48; ++i) {
+        const double t = double(i) * rate / 48000.0;
+        const size_t j = std::min<size_t>(size_t(t), total - 1), j1 = std::min<size_t>(j + 1, total - 1);
+        const float u = float(t - double(j));
+        for (int k = 0; k < 2; ++k) (*out)[i * 2 + size_t(k)] = pcm[j * 2 + size_t(k)] * (1 - u) + pcm[j1 * 2 + size_t(k)] * u;
+    }
+    for (float& v : *out) v *= 0.55f;  // (the level the game plays its music at: measured against its mission select)
+    audio::apu::host_music(out, size_t(double(loop_from) * 48000.0 / rate));
+    std::fprintf(stderr, "[training] menu music: %u samples at %u Hz, loop from %u\n", total, rate, loop_from);
+    return true;
+}
+// The menus' sounds, as the Wii's (snd/system_se.csb of the Wii import: the cursor on a choice, a choice made).
+enum Sound { kSndCursor, kSndChoose };
+std::mutex g_snd_m;
+std::shared_ptr<const std::vector<float>> g_snd[2];
+void load_sounds() {
+    const auto all = ninja::csb_sounds("work/wiidata/files/snd/system_se.csb", "/system_se/");
+    const char* names[2] = {"select_cursol_ido.wav", "select_kettei.wav"};
+    for (int k = 0; k < 2; ++k) {
+        const auto it = all.find(names[k]);
+        if (it == all.end() || it->second.empty()) continue;
+        const std::vector<int16_t>& m = it->second;  // (22.05 kHz mono -> 48 kHz stereo)
+        auto out = std::make_shared<std::vector<float>>(size_t(double(m.size()) * 48000 / 22050) * 2);
+        for (size_t i = 0; i < out->size() / 2; ++i) {
+            const double t = double(i) * 22050 / 48000;
+            const size_t j = std::min(size_t(t), m.size() - 1), j1 = std::min(j + 1, m.size() - 1);
+            const float u = float(t - double(j)), v = (float(m[j]) * (1 - u) + float(m[j1]) * u) / 32768.0f * 0.8f;
+            (*out)[2 * i] = (*out)[2 * i + 1] = v;
+        }
+        std::lock_guard lk(g_snd_m);
+        g_snd[k] = out;
+    }
+    std::fprintf(stderr, "[training] menu sounds: %s\n", g_snd[0] && g_snd[1] ? "loaded" : "missing (snd/system_se.csb not imported)");
+}
+void sound(Sound k) {
+    std::shared_ptr<const std::vector<float>> p;
+    {
+        std::lock_guard lk(g_snd_m);
+        p = g_snd[k];
+    }
+    audio::apu::host_sfx(p);
+}
+// The cursor sound when the aim moves onto a choice (another one than before).
+void hover_sound(int& last, int now) {
+    if (now >= 0 && now != last) sound(kSndCursor);
+    last = now;
+}
 // Texture 9's bytes in an .xts (for the renderer's texture rules, which know the shipped one by content).
 std::vector<uint8_t> label_texture(const std::vector<uint8_t>& a) {
     auto le32 = [&](size_t o) { uint32_t v = 0; if (o + 4 <= a.size()) std::memcpy(&v, a.data() + o, 4); return v; };
@@ -519,6 +576,7 @@ uint64_t g_version = 1;
 // The screens' animations (seconds, log::uptime()): when the screen opened; the menu button picked and when.
 double g_open_t = 0, g_pick_t = 0, g_hover_t = 0;
 int g_pick = -1, g_hover_was = -1;
+int g_hover_sounded = -1;  // (the choice the cursor sound was last made for)
 double now() { return log::uptime(); }
 float clamp01(double v) { return float(std::clamp(v, 0.0, 1.0)); }
 float ease_out(float v) { return 1 - (1 - v) * (1 - v); }
@@ -807,7 +865,7 @@ bool g_retry_after_exit = false;
 void open(Screen s) {
     g_screen = s;
     g_hover_menu = g_hover_level = -1;
-    g_open_t = now(), g_pick = -1, g_hover_was = -1;
+    g_open_t = now(), g_pick = -1, g_hover_was = -1, g_hover_sounded = -1;
     std::fprintf(stderr, "[training] %.2f s: screen %d\n", log::uptime(), int(s));
 }
 
@@ -817,6 +875,7 @@ void run_menu() {
         if (now() - g_pick_t >= kPickDone) open(Screen::kLevel);
         return;
     }
+    hover_sound(g_hover_sounded, g_hover_menu);  // (last tick's)
     g_hover_menu = -1;
     if (now() - g_open_t < kMenuIntro) return;  // (still coming in)
     for (int p = 0; p < 2; ++p) {
@@ -827,11 +886,13 @@ void run_menu() {
         if (at >= 0 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
         if (at >= 0) g_hover_menu = at;
         if (!q.shot || at < 0) continue;
+        sound(kSndChoose);
         g_player = p, g_pick = at, g_pick_t = now();  // (the Combat Exercise is one player's: who chose it)
         return;
     }
 }
 void run_level() {
+    hover_sound(g_hover_sounded, g_hover_level);
     g_hover_level = -1;
     for (int p = g_player; p == g_player; ++p) {  // (the exercise's player alone)
         const Pointer& q = g_ptr[size_t(p)];
@@ -842,9 +903,10 @@ void run_level() {
         if (inside(q, kBackX0, kBackY0, kBackX1, kBackY1)) at = 3;
         if (at >= 0) g_hover_level = at;
         // (the Action button steps the level up, as on the Wii)
-        if (q.action) g_level = (g_level + 1) % 16;
+        if (q.action) g_level = (g_level + 1) % 16, sound(kSndCursor);
         if (q.start) at = 2;
         else if (!q.shot || at < 0) continue;
+        sound(at == 2 || at == 3 ? kSndChoose : kSndCursor);
         if (at == 0) g_level = (g_level + 15) % 16;
         if (at == 1) g_level = (g_level + 1) % 16;
         if (at == 3) open(Screen::kMenu);
@@ -855,6 +917,7 @@ void run_level() {
     }
 }
 void run_retry() {
+    hover_sound(g_hover_sounded, g_hover_level);
     g_hover_level = -1;
     for (int p = g_player; p == g_player; ++p) {  // (the exercise's player alone)
         const Pointer& q = g_ptr[size_t(p)];
@@ -863,6 +926,7 @@ void run_retry() {
             if (inside(q, 200.0f + 240.0f * float(i) - 110, 240 - 55, 200.0f + 240.0f * float(i) + 110, 240 + 55)) at = i;
         if (at >= 0) g_hover_level = at;
         if (!q.shot || at < 0) continue;
+        sound(kSndChoose);
         if (g_phase == Phase::kFailed) {
             // (the game held behind the screen: let go, and out of the game first)
             g_retry_after_exit = at == 0;
@@ -1217,8 +1281,13 @@ bool want_hold() {
     return (g_screen == Screen::kMenu || g_screen == Screen::kLevel || g_screen == Screen::kRetry) &&
            (g_phase == Phase::kIdle || g_phase == Phase::kFailed);
 }
+// The menu music: on the Training menu and the level select while the game is held behind them.
+void update_music() {
+    audio::apu::host_music_on(want_hold() && (g_screen == Screen::kMenu || g_screen == Screen::kLevel));
+}
 void held_tick() {
     read_input();
+    update_music();
     switch (g_screen) {
         case Screen::kMenu: run_menu(); break;
         case Screen::kLevel: run_level(); break;
@@ -1236,6 +1305,7 @@ void per_vblank(unsigned long vblank) {
     if (first) {
         first = false;
         load_log();
+        std::thread([] { load_music(), load_sounds(); }).detach();
         game_overlay::set_tick(&held_tick);
         // (the changed label's texture keeps its place in the widescreen HUD rules, which know it by content)
         if (const fs::path d = overlay_dir(); !d.empty()) {
@@ -1273,6 +1343,7 @@ void per_vblank(unsigned long vblank) {
     io::set_players_off(1u << (1 - g_player));
     gpu::pgraph::glb::hide_status(1u << (1 - g_player));
     game_overlay::request_hold(want_hold());
+    update_music();
     // A screen of ours over the game while it runs on behind (into the exercise: the arcade's mission select and its
     // "Mission 1"; out of it): its sound effects and voices silenced, the music plays on -- the Wii has no such voice.
     // (The announcer's lines -- "Mission 1" -- are streamed .adx files, which the APU can't tell from the music:

@@ -4,6 +4,7 @@
 #pragma once
 #include <filesystem>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -22,4 +23,6 @@ void patch_program();
 // Wii mode, "ninja" or "paradise").
 bool convert(const std::filesystem::path& wii, const std::filesystem::path& media, const std::filesystem::path& xbe,
              const std::filesystem::path& out, const std::string& mode, std::string* error);
+// A Wii sound bank's (.csb) elements whose path has `tag`: file name -> mono PCM at 22.05 kHz.
+std::map<std::string, std::vector<int16_t>> csb_sounds(const std::filesystem::path& file, const std::string& tag);
 }  // namespace gsq::ninja
