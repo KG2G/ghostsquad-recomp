@@ -91,6 +91,42 @@ void deband(std::vector<uint32_t>& px, int w, int h) {
             px[size_t(y) * size_t(w) + size_t(x)] = o;
         }
 }
+// RGB5A3 sprites keep their see-through texels in 3 bits of alpha and 4 of colour: their soft glows (the help lines'
+// red halo) show as stepped rings when stretched. Each texel is averaged (1-2-1, by alpha) with neighbours a step or
+// two away (alpha <= 73, colour <= 20 see-through / <= 10 opaque, past the 5-bit steps): the steps smooth out, the
+// sprites' real edges and details stay.
+void deband_alpha(std::vector<uint32_t>& px, int w, int h) {
+    const std::vector<uint32_t> src = px;
+    auto ch = [](uint32_t c, int k) { return int((c >> (8 * k)) & 0xFF); };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint32_t c = src[size_t(y) * size_t(w) + size_t(x)];
+            const int ca = ch(c, 3);
+            float acc[3] = {}, asum = 0, wsum = 0;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int xx = x + dx, yy = y + dy;
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                    const uint32_t n = src[size_t(yy) * size_t(w) + size_t(xx)];
+                    const int na = ch(n, 3);
+                    if (std::abs(na - ca) > 73) continue;
+                    if (na && ca) {
+                        const int lim = ca == 255 && na == 255 ? 10 : 20;
+                        bool near = true;
+                        for (int k = 0; k < 3; ++k) near = near && std::abs(ch(n, k) - ch(c, k)) <= lim;
+                        if (!near) continue;
+                    }
+                    const float wt = float((dx ? 1 : 2) * (dy ? 1 : 2));
+                    for (int k = 0; k < 3; ++k) acc[k] += wt * float(na) * float(ch(n, k));
+                    asum += wt * float(na), wsum += wt;
+                }
+            const int a = int(std::lround(asum / wsum));
+            if (!a) { px[size_t(y) * size_t(w) + size_t(x)] = c & 0x00FFFFFFu; continue; }
+            uint32_t o = uint32_t(a) << 24;
+            for (int k = 0; k < 3; ++k) o |= uint32_t(std::clamp<long>(std::lround(acc[k] / asum), 0, 255)) << (8 * k);
+            px[size_t(y) * size_t(w) + size_t(x)] = o;
+        }
+}
 // GX texture formats 5 (RGB5A3) and 0xE (CMPR) to RGBA bytes (UiTexture: one uint32 per texel, bytes r g b a).
 bool decode(const std::vector<uint8_t>& d, size_t p, int fmt, int w, int h, std::vector<uint32_t>& out) {
     out.assign(size_t(w) * size_t(h), 0);
@@ -106,6 +142,7 @@ bool decode(const std::vector<uint8_t>& d, size_t p, int fmt, int w, int h, std:
                     if (c & 0x8000) put(tx + k % 4, ty + k / 4, ((c >> 10) & 31) * 255 / 31, ((c >> 5) & 31) * 255 / 31, (c & 31) * 255 / 31, 255);
                     else put(tx + k % 4, ty + k / 4, ((c >> 8) & 15) * 17, ((c >> 4) & 15) * 17, (c & 15) * 17, ((c >> 12) & 7) * 255 / 7);
                 }
+        deband_alpha(out, w, h), deband_alpha(out, w, h);
         return true;
     }
     if (fmt == 0xE) {
@@ -545,8 +582,13 @@ void dots(Draw& d) {
 constexpr float kBackX0 = 470, kBackY0 = 420, kBackX1 = 606, kBackY1 = 466;
 void back_button(Draw& d, bool hover) {
     const Sheet& s = g_mode_sheet;
-    d.sprite(s, hover ? kBackPlateLight : kBackPlate, kBackX0, kBackY0, 1, kWhite, kBackX1 - kBackX0, kBackY1 - kBackY0);
-    d.centred(s, kBackTxt, (kBackX0 + kBackX1) / 2, (kBackY0 + kBackY1) / 2, 0.9f, hover ? rgba(40, 30, 0) : kWhite);
+    d.sprite(s, kBackPlate, kBackX0, kBackY0, 1, kWhite, kBackX1 - kBackX0, kBackY1 - kBackY0);
+    if (hover) {  // (aimed at: a red glow over the plate, as the Wii's buttons; the text stays white)
+        d.add = true;
+        d.sprite(s, kBackPlateRed, kBackX0, kBackY0, 1, rgba(255, 255, 255, 120), kBackX1 - kBackX0, kBackY1 - kBackY0);
+        d.add = false;
+    }
+    d.centred(s, kBackTxt, (kBackX0 + kBackX1) / 2, (kBackY0 + kBackY1) / 2, 0.9f);
 }
 
 // The Training menu (laid out as the Wii's, from a picture of it): three buttons -- the picture on a green panel in a
@@ -721,9 +763,9 @@ void draw_retry(Draw& d) {
     for (int i = 0; i < 2; ++i) {
         const float cx = 200.0f + 240.0f * float(i), cy = 240;
         const bool hover = g_hover_level == i;
-        if (hover) d.centred(s, kTrPlateYellow, cx, cy, 1.15f, rgba(255, 255, 255, 200));
         d.centred(s, kTrPlateMetal, cx, cy, 1.15f);
-        d.centred(s, i == 0 ? kTrRetry : kTrEnd, cx, cy, 0.75f, hover ? rgba(40, 30, 0) : kWhite);
+        if (hover) d.add = true, d.centred(s, kTrPlateRed, cx, cy, 1.15f, rgba(255, 255, 255, 120)), d.add = false;  // (as Back)
+        d.centred(s, i == 0 ? kTrRetry : kTrEnd, cx, cy, 0.75f);
     }
     dots(d);
 }

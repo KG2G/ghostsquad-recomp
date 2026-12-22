@@ -2355,7 +2355,10 @@ void draw_ui_gl(const dev::UiDraw& ui, int w, int h) {
                          "void main() { vt = t; vc = c; gl_Position = vec4(p.x * scale.x - 1.0, 1.0 - p.y * scale.y, 0.0, 1.0); }\n";
         const char* fs = "#version 450 core\n"
                          "layout(binding=0) uniform sampler2D tex; in vec2 vt; in vec4 vc; out vec4 o;\n"
-                         "void main() { o = vc * texture(tex, vt); }\n";
+                         "void main() { o = vc * texture(tex, vt);\n"
+                         // (dithered by half a step of the 8-bit picture, as blended: the stretched dark pictures' gradients band otherwise)
+                         "  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;\n"
+                         "  o.rgb += n / (255.0 * max(o.a, 0.02)); }\n";
         auto sh = [](GLenum type, const char* src) {
             const GLuint s = glCreateShader(type);
             glShaderSource(s, 1, &src, nullptr);
