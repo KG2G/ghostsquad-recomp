@@ -73,6 +73,11 @@ uint32_t player_weapon(int p) {
 }
 }  // namespace
 
+// The class (+0x60 of its parameters) of the weapon in player p's hands, -1 none (test scripts: "class1").
+int weapon_class_in_hand(int p) {
+    const uint32_t w = player_weapon(p);
+    return w ? rd<int32_t>(rd<uint32_t>(w) + 0x60) : -1;
+}
 bool player_in_game(int p) { return p >= 0 && p < kMaxPlayers && (player_state(p) == 2 || player_state(p) == 8); }
 // The game's flow state (0x458460; names at 0x28fee0): 2 GameInstruction, 3 GameCard, 7 GameStageSelect, 12 GameStart
 // (loading), 14 GameLoop (playing).
@@ -478,6 +483,16 @@ bool wii_weapon_lookup(Cpu& c) {
     c.esp += 4;  // (returned)
     return true;
 }
+// The gun in the player's hands by weapon id (fn_000c77c0 -> held-gun list entry, -1 = entry 0): Paradise's sniper
+// sections' rifle (CAC80, as the Wii's weapon 41) is held as the water gun (entry 0, the dolphin there), not the rifle.
+bool wii_held_gun(Cpu& c) {
+    const WiiWeapon& w = wii_weapon();
+    if (!w.snipe || rd<uint32_t>(c.esp + 4) != WiiWeapon::kCac80) return false;
+    if (static bool once = false; !once) once = true, std::fprintf(stderr, "[wii] the sniper sections' rifle held as the water gun\n");
+    c.eax = 0xFFFFFFFFu;
+    c.esp += 4;  // (returned)
+    return true;
+}
 void wii_loadout() {
     static const bool on = !ninja::overlay_dir().empty() && !std::getenv("GSQUAD_TEST_WEAPON");  // (tests: that gun instead)
     if (!on) return;
@@ -621,6 +636,9 @@ void shot_fired(Cpu& c) {
         if (slot >= b + 0x18 + 0x24 && slot < b + kWeaponsStride) player = p;
     }
     if (player < 0) return;
+    // (testing: a weapon class left out, e.g. 8 = the sniper sections' rifle, to see its reloads)
+    static const int skip_class = [] { const char* e = std::getenv("GSQUAD_TEST_AMMO_SKIP_CLASS"); return e ? std::atoi(e) : -1; }();
+    if (skip_class >= 0 && ram_addr(rd<uint32_t>(slot)) && rd<int32_t>(rd<uint32_t>(slot) + 0x60) == skip_class) return;
     for (int i = 0; i < g_fired_n; ++i)
         if (g_fired[i].slot == slot) return;  // (the count before this vblank's first shot is kept)
     if (g_fired_n < int(std::size(g_fired))) g_fired[g_fired_n++] = {slot, rd<int32_t>(slot + 0x0C), player};
@@ -1345,6 +1363,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0007f110: return mission_max_level(c);
         case 0x0002c000: return card_record_copy(c);
         case 0x00019fc0: return wii_weapon_lookup(c);
+        case 0x000c77c0: return wii_held_gun(c);
         case 0x00019690: return wii_hud_row(c);
         case 0x000197a0: return wii_hud_rounds(c);
         case 0x000d6590: return wii_dry_click(c);  // (and ninja_cry)

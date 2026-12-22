@@ -18,6 +18,7 @@
 0x0009ab50  # a player's model from their costume (Ninja mode: the ninja costume, ninja_costume)
 0x0009ab90  # the same for a second model table (Ninja mode)
 0x00019fc0  # a weapon id's parameters / type entry (Wii modes: the mode's own weapon, wii_weapon_lookup)
+0x000c77c0  # the held gun model by weapon id (Paradise: the sniper sections' rifle held as the water gun, wii_held_gun)
 0x00038fa0  # a player's profile menu opened (Wii modes: not opened, straight to the mission select)
 0x0007e090  # the next flow state set (Wii modes: the profile goes to the mission select, not the instructions)
 0x00019690  # the HUD's weapon change (Wii modes: the mode's weapon gets its magazine row)
