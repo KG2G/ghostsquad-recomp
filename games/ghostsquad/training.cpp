@@ -986,9 +986,10 @@ enum class Phase { kIdle, kStarting, kSelect, kRun, kCleared, kFailed, kExit };
 void phase(Phase p);
 Phase g_phase = Phase::kIdle;
 bool g_result_started = false;  // (the arcade's mission result has begun: set by result_bonus)
-// path frames: the door at the top of the stairs swings open (~1605-1618), then the fade to black; the stage clear
-// behind the black
-constexpr float kFadeFrame = 1616.0f, kFadeEnd = 1632.0f, kClearFrame = 1640.0f;
+// As the Wii (the user's video, 5:18.28-5:18.49): the door at the top of the stairs starts to swing open (path frame
+// ~1606); once the room behind shows (the table) a 1/6 s fade to black; the stage clear behind the black.
+constexpr float kFadeFrame = 1613.0f, kClearFrame = 1632.0f;
+constexpr double kFadeVblanks = 10;
 bool g_retry_after_exit = false;
 
 void open(Screen s) {
@@ -1084,7 +1085,7 @@ void run_retry() {
 // (ene_reset_attack_interval fn_0006c680); the clear clock (the observer, task 0x29 +0 bit 1; +0x2C the frames)
 // runs from the second route's start to the Time Attack's success; the Time Attack's time up = the run failed
 // (Retry / End); dying by enemies never ends in game over (the continue countdown, record +0x19C, kept up).
-// Success: the door open, then our fade to black (path frames 1616..1632); past 1640 the stage is cleared (player object +0x168 bit 0) -> the arcade's mission result ->
+// Success: the door opening, then our fade to black (from path frame 1613, 1/6 s); past 1632 the stage is cleared (player object +0x168 bit 0) -> the arcade's mission result ->
 // back at the mission select the game is sent out (GameExit, state 34) and our level select comes back.
 constexpr uint32_t kGw = 0x458460, kPlayers = 0x465A20, kPlayerStride = 0x1AC;
 constexpr uint32_t kRoute9List = 0x2b07f8, kRoute10List = 0x2b0980;
@@ -1239,13 +1240,13 @@ void run_exercise() {
                     return e ? float(std::atof(e)) : kClearFrame;
                 }();
                 static const bool trace_path = std::getenv("GSQUAD_TRACE_PATH") != nullptr;
-                if (trace_path && frame > 1500.0f && g_vb % 5 == 0)
+                if (trace_path && frame > 1590.0f && frame < 1650.0f)
                     std::fprintf(stderr, "[training] vblank %lu: path frame %.1f flow %d\n", g_vb, frame, st);
                 // (as the Wii: the door at the top of the stairs swings open, then a quick fade to black; the
                 // arcade's stage clear -- its MISSION ABORTED text, then the mission result -- comes behind it)
-                if (frame > kFadeFrame && g_screen == Screen::kNone && !g_result_started) open(Screen::kBlack);
-                if (g_screen == Screen::kBlack)
-                    g_black_alpha = clamp01((frame - kFadeFrame) / (kFadeEnd - kFadeFrame));
+                static unsigned long fade_vb = 0;
+                if (frame > kFadeFrame && g_screen == Screen::kNone && !g_result_started) open(Screen::kBlack), fade_vb = g_vb;
+                if (g_screen == Screen::kBlack) g_black_alpha = clamp01(double(g_vb - fade_vb + 1) / kFadeVblanks);
                 if (frame > clear_at && g_phase == Phase::kRun) {
                     for (uint32_t p = 0; p < 2; ++p)  // stage cleared (both objects, as the frame above)
                         if (const uint32_t po = rd<uint32_t>(kPlayers + p * kPlayerStride + 0xF4); ram(po) && rd<uint32_t>(po + 0x100) == g_route_b)
