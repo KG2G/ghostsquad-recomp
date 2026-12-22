@@ -275,6 +275,10 @@ void remember_outputs() {
 // (the sniper sections' CAC80, class 7+) stay.
 struct WiiWeapon {
     uint32_t id = 0, param = 0, type = 0, row = 0;  // (row: its HUD row, wii_hud_row)
+    bool snipe = false;  // (Paradise: the sniper sections' CAC80 as the Wii's water sniper, weapon 41)
+    // The mode's weapon in this slot (or, Paradise, the CAC80 shooting water: it gets the water gun's look)?
+    bool looks(uint32_t slot_id) const { return id && (slot_id == id || (snipe && slot_id == kCac80)); }
+    static constexpr uint32_t kCac80 = 27;
 };
 const WiiWeapon& wii_weapon() {
     static const WiiWeapon w = [] {
@@ -283,28 +287,43 @@ const WiiWeapon& wii_weapon() {
         if (dir.empty()) return r;
         FILE* f = std::fopen((dir / "weapon.txt").string().c_str(), "r");
         if (!f) return r;
-        uint32_t id = 0, words[25], look[16], motion[11];
+        uint32_t id = 0, words[25], look[16], motion[11], slook[16], smotion[11];
         bool ok = std::fscanf(f, "%x", &id) == 1 && id > 36 && id < 64;
         for (uint32_t& x : words) ok = ok && std::fscanf(f, "%x", &x) == 1;
         char tag[8] = {};
         bool shot = ok && std::fscanf(f, "%7s", tag) == 1 && !std::strcmp(tag, "shot");
         for (uint32_t& x : look) shot = shot && std::fscanf(f, "%x", &x) == 1;
         for (uint32_t& x : motion) shot = shot && std::fscanf(f, "%x", &x) == 1;
+        char tag2[8] = {};
+        bool snipe = shot && std::fscanf(f, "%7s", tag2) == 1 && !std::strcmp(tag2, "snipe");
+        for (uint32_t& x : slook) snipe = snipe && std::fscanf(f, "%x", &x) == 1;
+        for (uint32_t& x : smotion) snipe = snipe && std::fscanf(f, "%x", &x) == 1;
         std::fclose(f);
         if (!ok) return r;
         // Its shot: the Wii's projectile entries for its class into the arcade's crossbow class (6, which the weapon is
         // given): look 0x20C730 + class*0x40 (+0x38 flying object), motion 0x20C280 + class*0x3C (words 11-14 = code:
         // the arcade's kept). The Wii's water trail kind 3 is its own (the arcade's trails: 0-2) -> 1, the tracer.
         if (shot) {
-            if (look[3] > 2) {
-                // (its sizes are for the Wii's own water drawing: on the tracer they make a beam over half the screen
-                // -> the crossbow tracer's length (+0x10), widths (+0x2C / +0x30) and alpha, the Wii's colour)
-                const uint32_t e = 0x20C730u + 6 * 0x40;
-                look[3] = 1;
-                look[4] = rd<uint32_t>(e + 0x10);
-                look[10] = (rd<uint32_t>(e + 0x28) & 0xFF000000u) | (look[10] & 0xFFFFFFu);
-                look[11] = rd<uint32_t>(e + 0x2C);
-                look[12] = rd<uint32_t>(e + 0x30);
+            // (the Wii's water trail sizes are for its own water drawing: on the tracer they make a beam over half the
+            // screen -> the crossbow tracer's length (+0x10), widths (+0x2C / +0x30) and alpha, the Wii's colour)
+            auto water = [](uint32_t* lk) {
+                if (lk[3] <= 2) return;
+                const uint32_t e = 0x20C730u + 6 * 0x40;  // (the arcade's crossbow, before it is replaced below)
+                lk[3] = 1;
+                lk[4] = rd<uint32_t>(e + 0x10);
+                lk[10] = (rd<uint32_t>(e + 0x28) & 0xFF000000u) | (lk[10] & 0xFFFFFFu);
+                lk[11] = rd<uint32_t>(e + 0x2C);
+                lk[12] = rd<uint32_t>(e + 0x30);
+            };
+            water(look);
+            // Paradise's sniper sections: the CAC80 (weapon 27, the arcade's sniper class 8, its scope kept) shoots water
+            // as the Wii's weapon 41 does; its name / sprites / sounds and magazine row are the water gun's (below).
+            if (snipe) {
+                water(slook);
+                for (uint32_t k = 0; k < 16; ++k) wr<uint32_t>(0x20C730u + 8 * 0x40 + 4 * k, slook[k]);
+                for (uint32_t k = 0; k < 11; ++k) wr<uint32_t>(0x20C280u + 8 * 0x3C + 4 * k, smotion[k]);
+                r.snipe = true;
+                std::fprintf(stderr, "[wii] the sniper sections' rifle shoots water (trail %u colour %08x)\n", slook[3], slook[10]);
             }
             for (uint32_t k = 0; k < 16; ++k) wr<uint32_t>(0x20C730u + 6 * 0x40 + 4 * k, look[k]);
             for (uint32_t k = 0; k < 11; ++k) wr<uint32_t>(0x20C280u + 6 * 0x3C + 4 * k, motion[k]);
@@ -381,7 +400,7 @@ bool wii_hud_row(Cpu& c) {
     c = saved;
     g_hud_row_in_call = false;
     const uint32_t slot = ram_addr(hud) ? rd<uint32_t>(hud + 0x20) : 0;
-    if (ram_addr(slot) && rd<uint32_t>(slot + 8) == ww.id) wr<uint32_t>(hud + 0xE8, ww.row);
+    if (ram_addr(slot) && ww.looks(rd<uint32_t>(slot + 8))) wr<uint32_t>(hud + 0xE8, ww.row);
     c.esp += 4;  // (returned)
     return true;
 }
@@ -393,7 +412,7 @@ bool wii_hud_rounds(Cpu& c) {
     if (g_rounds_in_call) return false;
     const WiiWeapon& ww = wii_weapon();
     const uint32_t slot = c.eax;
-    if (!ww.row || !ram_addr(slot) || rd<uint32_t>(slot + 8) != ww.id) return false;
+    if (!ww.row || !ram_addr(slot) || !ww.looks(rd<uint32_t>(slot + 8))) return false;
     float adv = rd<float>(ww.row);
     const int32_t fit = adv > 0.5f ? int32_t(144.0f / adv) : 50, n = rd<int32_t>(slot + 0x0C);
     if (n <= fit) return false;
@@ -449,13 +468,18 @@ bool wii_dry_click(Cpu& c) {
 }
 bool wii_weapon_lookup(Cpu& c) {
     const WiiWeapon& w = wii_weapon();
+    if (w.snipe && w.type && c.eax == WiiWeapon::kCac80 && c.ecx) {  // (Paradise: the CAC80's type entry = the water gun's)
+        c.eax = w.type;
+        c.esp += 4;  // (returned)
+        return true;
+    }
     if (!w.id || c.eax != w.id) return false;
     c.eax = c.ecx ? w.type : w.param;
     c.esp += 4;  // (returned)
     return true;
 }
 void wii_loadout() {
-    static const bool on = !ninja::overlay_dir().empty();
+    static const bool on = !ninja::overlay_dir().empty() && !std::getenv("GSQUAD_TEST_WEAPON");  // (tests: that gun instead)
     if (!on) return;
     const WiiWeapon& ww = wii_weapon();
     if (!ww.id) return;

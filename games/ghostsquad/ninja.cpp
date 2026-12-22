@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 #include <deque>
 #include <memory>
 #include <fstream>
@@ -41,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 48;
+constexpr int kVersion = 50;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1374,15 +1375,19 @@ struct ArcSet {
     Box box(uint32_t i) const {
         Box b;
         const View o = obj(i);
-        const uint32_t s6 = o.le32(0x18), voff = o.le32(s6 + 8), vbs = o.le32(s6 + 28), stride = o.le32(s6 + 36);
-        if (stride < 12) return b;
-        for (uint32_t q = 0; q + stride <= vbs; q += stride) {
-            float p[3];
-            for (int k = 0; k < 3; ++k) {
-                const uint32_t x = o.le32(voff + q + 4 * uint32_t(k));
-                std::memcpy(&p[k], &x, 4);
+        // (all its vertex buffers: header word 9 = their count, 0x2c-byte entries -- a boat's hull is in its second)
+        const uint32_t s6 = o.le32(0x18), nvb = std::clamp<uint32_t>(o.le32(0x24), 1, 16);
+        for (uint32_t e = s6; e < s6 + 0x2c * nvb; e += 0x2c) {
+            const uint32_t voff = o.le32(e + 8), vbs = o.le32(e + 28), stride = o.le32(e + 36);
+            if (stride < 12) continue;
+            for (uint32_t q = 0; q + stride <= vbs; q += stride) {
+                float p[3];
+                for (int k = 0; k < 3; ++k) {
+                    const uint32_t x = o.le32(voff + q + 4 * uint32_t(k));
+                    std::memcpy(&p[k], &x, 4);
+                }
+                b.add(p);
             }
-            b.add(p);
         }
         return b;
     }
@@ -1513,6 +1518,11 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
                     for (const auto& [m, b] : mb) std::fprintf(stderr, "[ninja] box %s matrix %d: %g %g %g .. %g %g %g (%d)\n", nm.c_str(), m, b.mn[0], b.mn[1], b.mn[2], b.mx[0], b.mx[1], b.mx[2], b.n);
                     for (const auto& [id, mbx] : sb) std::fprintf(stderr, "[ninja] box %s mesh %d matrix %d: %g %g %g .. %g %g %g (%d)\n", nm.c_str(), id, mbx.first, mbx.second.mn[0], mbx.second.mn[1], mbx.second.mn[2], mbx.second.mx[0], mbx.second.mx[1], mbx.second.mx[2], mbx.second.n);
                 }
+                if (const char* tb = std::getenv("GSQUAD_TRACE_NINJA_BOX"); tb && nm == tb)
+                    for (uint32_t o = 0; o < arc.n; ++o)
+                        if (strncasecmp(arc.name(o).c_str(), nm.c_str(), nm.size()) == 0)
+                            std::fprintf(stderr, "[ninja] box %s arcade %u %s: %g %g %g .. %g %g %g (%d)\n", nm.c_str(), o, arc.name(o).c_str(), boxes[o].mn[0], boxes[o].mn[1],
+                                         boxes[o].mn[2], boxes[o].mx[0], boxes[o].mx[1], boxes[o].mx[2], boxes[o].n);
                 for (uint32_t o = 0; o < arc.n; ++o) {
                     int hit = -1, vl = -1;
                     for (const auto& [m, b] : mb) if (hit < 0 && b.near(boxes[o])) hit = m;
@@ -1565,6 +1575,12 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         std::map<int, const std::array<float, 16>*> ninv, jinv;
         for (const auto& nd : nn_nodes) if (nd.mtx >= 0) ninv[nd.mtx] = &nd.inv;
         for (const auto& nd : jn_nodes) if (nd.mtx >= 0) jinv[nd.mtx] = &nd.inv;
+        if (const char* tb = std::getenv("GSQUAD_TRACE_NINJA_BOX"); tb && p.name == tb) {  // (its Ninja model: triangles by matrix / mesh)
+            std::map<std::pair<int, int>, int> cnt;
+            for (const Tri& t : jn.triangles()) ++cnt[{t.v[0].w.empty() ? -1 : t.v[0].w[0].first, t.mesh}];
+            for (const auto& [k, c] : cnt) std::fprintf(stderr, "[ninja] box %s %s: matrix %d mesh %d: %d triangles\n", tb, g_mode.c_str(), k.first, k.second, c);
+            std::fprintf(stderr, "[ninja] box %s same %d nodes %zu/%zu\n", tb, int(same), nn_nodes.size(), jn_nodes.size());
+        }
         auto is_after = [&](uint32_t o) { return arc.name(o).find("after") != std::string::npos; };
         // This model's objects: the ones matched, and (a differently built model) its intact ones by name
         // (<prop>_before*: a matrix 0 object, model space) even when their shape didn't match.
@@ -2353,6 +2369,20 @@ void convert_weapon(const fs::path& wii, const fs::path& dir) {
     for (uint32_t k = 0; k < 16; ++k) f << ' ' << v.be32(off(0x803ae528u + cls * 0x40 + 4 * k));
     for (uint32_t k = 0; k < 11; ++k) f << ' ' << v.be32(off(0x803adf88u + cls * 0x3c + 4 * k));
     f << '\n';
+    // Paradise's sniper sections: the Wii hands out its weapon 41 there (0x800e7d6c: mode 1 -> 0x29, else 0x1b, the
+    // CAC80) -- the CAC80 with a water shot (class 9 = the arcade's sniper class 8 with the water trail) and the water
+    // gun's name, sprites and sounds. Its shot, for the arcade's class 8.
+    if (!ninja) {
+        const size_t p41 = off(0x803e7350u + 41u * 0x64u);
+        const uint32_t c41 = v.be32(p41 + 0x60);
+        const size_t n41 = off(v.be32(off(0x803e8480u + 41u * 0x24u)));
+        if (c41 == 9 && std::strncmp(reinterpret_cast<const char*>(d.data()) + n41, "WATERGUN", 9) == 0) {
+            f << "snipe";
+            for (uint32_t k = 0; k < 16; ++k) f << ' ' << v.be32(off(0x803ae528u + c41 * 0x40 + 4 * k));
+            for (uint32_t k = 0; k < 11; ++k) f << ' ' << v.be32(off(0x803adf88u + c41 * 0x3c + 4 * k));
+            f << '\n';
+        }
+    }
     if (!f) throw Bad("can't write weapon.txt");
 }
 
