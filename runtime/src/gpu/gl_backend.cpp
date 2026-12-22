@@ -2193,9 +2193,9 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         (g_draw_tex0_hash == 0x72f260380d5c0badull || g_draw_tex0_hash == 0xcb69e3a8088bcee6ull))
         g_skip_draw = true;
     // Training's firing range has a HUD of its own: the game's 2D (screen-space pieces in the game picture, not the
-    // full-screen passes) is left out.
+    // full-screen passes) is left out -- but the weapon panel in the bottom left corner (the Wii shows its own there).
     if (g_hide_hud.load(std::memory_order_relaxed) && d.flat2d && !d.full_screen_2d && !screen_effect && d.surf.width == 640 &&
-        d.surf.height == 480)
+        d.surf.height == 480 && !(d.bx1 <= 260.0f && d.by0 >= 380.0f))
         g_skip_draw = true;
     // GSQUAD_SKIP_TEX=hex[,hex] (testing): draws whose first texture has that hash (h0 in draws.txt) or guest address
     // are left out.
