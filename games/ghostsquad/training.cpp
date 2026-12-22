@@ -622,7 +622,7 @@ std::vector<uint8_t> label_texture(const std::vector<uint8_t>& a) {
 }
 
 // ---- The screens.
-enum class Screen { kNone, kMenu, kLevel, kRetry, kLoading };
+enum class Screen { kNone, kMenu, kLevel, kRetry, kLoading, kBlack };
 Screen g_screen = Screen::kNone;
 bool g_playing = false;
 int g_level = 0;   // 0..15 (Lv.1..16)
@@ -971,6 +971,9 @@ void publish() {
             d.fill_h(600, 0, 640, 480, rgba(0, 0, 0, 0), rgba(0, 0, 0, a));
             break;
         }
+        case Screen::kBlack:  // (a quick fade to black, as the Wii's cut)
+            d.wide_fill(rgba(0, 0, 0, int(255.0f * clamp01(float(now() - g_open_t) / 0.1f))));
+            break;
         default: break;
     }
     game_overlay::set(d.done(++g_version));
@@ -981,6 +984,7 @@ void start_exercise();
 enum class Phase { kIdle, kStarting, kSelect, kRun, kCleared, kFailed, kExit };
 void phase(Phase p);
 Phase g_phase = Phase::kIdle;
+bool g_result_started = false;  // (the arcade's mission result has begun: set by result_bonus)
 bool g_retry_after_exit = false;
 
 void open(Screen s) {
@@ -1160,6 +1164,7 @@ int qte_result() {
 }
 
 void start_exercise() {
+    g_result_started = false;
     std::fprintf(stderr, "[training] Combat Exercise, level %d, player %d\n", g_level + 1, g_player + 1);
     build_routes();
     g_playing = true;
@@ -1235,6 +1240,11 @@ void run_exercise() {
             // No game over: the continue countdown kept up (record +0x19C).
             const uint32_t rec = kPlayers + uint32_t(g_player) * kPlayerStride;
             if (rd<uint8_t>(rec + 8) == 8 && rd<int16_t>(rec + 0x19C) < 600) wr<int16_t>(rec + 0x19C, 1439);
+            // The arcade's stage clear (state 19) says MISSION ABORTED (no mission success flag): the Wii cuts to
+            // black there instead (its camera up to the door, then black) until the result screen (state 24).
+            if (g_phase == Phase::kCleared && st == 19 && g_screen == Screen::kNone && !g_result_started)
+                open(Screen::kBlack);
+            if (g_screen == Screen::kBlack && (st != 19 || g_result_started)) open(Screen::kNone);
             if (g_phase == Phase::kCleared && st == 7) {
                 const long score = rd<int32_t>(rec + 0x30);
                 std::fprintf(stderr, "[training] cleared: score %ld\n", score);
@@ -1343,8 +1353,9 @@ bool result_bonus(Cpu& c) {
             wr<int32_t>(res + 0x2C + 4 * p, level);
             wr<int32_t>(res + 0x4C + 4 * p, level);
             wr<int32_t>(stats + 8, std::clamp(rd<int32_t>(stats + 8) + level - event, 0, 99999999));
-            std::fprintf(stderr, "[training] result P%d: level bonus %d (events %d; the event bonus was %d)\n", p + 1, level, n, event);
+            std::fprintf(stderr, "[training] vblank %lu: result P%d: level bonus %d (events %d; the event bonus was %d)\n", g_vb, p + 1, level, n, event);
         }
+    g_result_started = true;
     c.esp += 4;  // (returned)
     return true;
 }
