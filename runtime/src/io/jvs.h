@@ -80,6 +80,8 @@ CabinetState state();  // thread-safe snapshot (buttons: what the game is being 
 // A screen of our own over the game (the Wii Training menus, games/ghostsquad/training.cpp) takes the controls: while
 // held, the game sees every player's buttons let go (coins still count). raw_state() = the controls themselves.
 void set_held(bool held);
+// Players the game doesn't get at all (buttons let go, aim off screen): Training's Combat Exercise is P1's alone.
+void set_players_off(unsigned player_mask);
 void force_start(unsigned player_mask);  // Start shown pressed for these players (bit 0 = P1), held or not
 bool held();
 CabinetState raw_state();

@@ -461,6 +461,7 @@ void dots(Draw& d) {
     for (int p = 0; p < 2; ++p) {
         const Pointer& q = g_ptr[size_t(p)];
         if (!q.on || !active_player(p)) continue;
+        if (p != 0 && g_screen != Screen::kMenu) continue;  // (Combat Exercise screens: P1's alone)
         const gpu::CrosshairLook look = gpu::crosshair_look(p);
         if (!look.on) {
             d.centred(g_mode_sheet, kCursorDot, q.x, q.y, 1.6f, p == 0 ? rgba(255, 90, 90) : rgba(110, 160, 255));
@@ -639,15 +640,16 @@ void run_menu() {
         for (int i = 0; i < 3; ++i)
             if (inside(q, menu_x(i) - kMenuSize / 2, kMenuY - kMenuSize / 2, menu_x(i) + kMenuSize / 2, kMenuY + kMenuSize / 2 + 60)) at = i;
         if (at >= 0 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
+        if (at == 2 && p != 0) at = -1;            // Combat Exercise: P1 only (as the Wii's menu says)
         if (at >= 0) g_hover_menu = at;
         if (!q.shot || at < 0) continue;
-        g_player = p, open(Screen::kLevel);
+        g_player = 0, open(Screen::kLevel);
         return;
     }
 }
 void run_level() {
     g_hover_level = -1;
-    for (int p = 0; p < 2; ++p) {
+    for (int p = 0; p < 1; ++p) {  // (Combat Exercise: P1 only)
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
         if (inside(q, kArrowL - 30, kLvCy - 40, kArrowL + 30, kLvCy + 40)) at = 0;
@@ -663,7 +665,7 @@ void run_level() {
         if (at == 1) g_level = (g_level + 1) % 16;
         if (at == 3) open(Screen::kMenu);
         if (at == 2) {
-            g_player = p;
+            g_player = 0;
             start_exercise();
         }
         return;
@@ -671,7 +673,7 @@ void run_level() {
 }
 void run_retry() {
     g_hover_level = -1;
-    for (int p = 0; p < 2; ++p) {
+    for (int p = 0; p < 1; ++p) {  // (Combat Exercise: P1 only)
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
         for (int i = 0; i < 2; ++i)
@@ -1021,6 +1023,8 @@ bool guest_hook(Cpu& c, uint32_t entry) {
 // While the game is held behind Retry / End (the window loop's pass, game_overlay::tick): that screen goes on.
 // Our menus hold the game still (nothing of the attract plays behind them, not even its sound) -- not while the
 // game is still being sent out of a finished run (it must run for that) or started.
+std::atomic<bool> g_voices_silenced{false};
+bool voices_silenced() { return g_voices_silenced.load(std::memory_order_relaxed); }
 bool want_hold() {
     return (g_screen == Screen::kMenu || g_screen == Screen::kLevel || g_screen == Screen::kRetry) &&
            (g_phase == Phase::kIdle || g_phase == Phase::kFailed);
@@ -1072,12 +1076,16 @@ void per_vblank(unsigned long vblank) {
     }
     run_exercise();
     io::set_held(!g_playing || g_screen != Screen::kNone);
+    io::set_players_off(2);  // (P2 never joins the game: the Combat Exercise is P1's)
     game_overlay::request_hold(want_hold());
     // A screen of ours over the game while it runs on behind (into the exercise: the arcade's mission select and its
     // "Mission 1"; out of it): its sound effects and voices silenced, the music plays on -- the Wii has no such voice.
+    // (The announcer's lines -- "Mission 1" -- are streamed .adx files, which the APU can't tell from the music:
+    // kernel/io.cpp reads them as silence meanwhile, voices_silenced().)
     static bool muted = false;
     if (const bool m = g_screen != Screen::kNone && !want_hold(); m != muted) {
         muted = m;
+        g_voices_silenced = m;
         audio::apu::set_game_muted(m);
         std::fprintf(stderr, "[training] %.2f s: game sound %s\n", log::uptime(), m ? "effects silenced (our screen over the running game)" : "effects back");
     }

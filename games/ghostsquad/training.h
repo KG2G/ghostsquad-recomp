@@ -27,5 +27,8 @@ bool guest_hook(Cpu& c, uint32_t entry);
 // spr_anime_game.xts with the result's "Event Clear Bonus" label made "Level Bonus" (from that label's own letters,
 // as the Wii's Combat Exercise result shows a LEVEL row). Written at the first call; empty when Training mode is off.
 std::filesystem::path overlay_dir();
+// While our screen covers the running game (the way into the exercise): the game's streamed voice files (\media\voice,
+// the announcer's "Mission 1") are read as silence -- the Wii says nothing there. kernel/io.cpp asks.
+bool voices_silenced();
 
 }  // namespace gsq::training
