@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 58;
+constexpr int kVersion = 62;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1073,6 +1073,74 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         }
         std::vector<std::vector<OutTri>> per(parts.size());
         std::vector<Tri> all = nn.triangles();
+        // Surfaces the Wii model has on both sides (the Paradise women's hair: an inner copy on the same spot, its
+        // normals turned inward): drawn double-sided, the inner copy (lit from inside, dark) fought the outer one --
+        // dark patches all over the hair. The inner copies go (the one of each pair facing its material's centre).
+        {
+            struct T { std::array<float, 3> c, n; };
+            std::map<int, std::vector<std::pair<size_t, T>>> per_mat;
+            for (size_t ti = 0; ti < all.size(); ++ti) {
+                const Tri& tri = all[ti];
+                T x{};
+                for (int q = 0; q < 3; ++q) {
+                    x.c[size_t(q)] = (tri.v[0].pos[q] + tri.v[1].pos[q] + tri.v[2].pos[q]) / 3;
+                    x.n[size_t(q)] = tri.v[0].nrm[q] + tri.v[1].nrm[q] + tri.v[2].nrm[q];
+                }
+                const float l = std::sqrt(x.n[0] * x.n[0] + x.n[1] * x.n[1] + x.n[2] * x.n[2]);
+                if (l <= 0) continue;
+                for (float& v : x.n) v /= l;
+                per_mat[tri.mat].push_back({ti, x});
+            }
+            // Triangles of the whole model a ray from c along n crosses (not counting the ones at c itself).
+            auto hits = [&](const std::array<float, 3>& c, const std::array<float, 3>& n) {
+                int count = 0;
+                for (const Tri& tri : all) {
+                    float e1[3], e2[3], s0[3], p[3], qv[3];
+                    for (int q = 0; q < 3; ++q) {
+                        e1[q] = tri.v[1].pos[q] - tri.v[0].pos[q];
+                        e2[q] = tri.v[2].pos[q] - tri.v[0].pos[q];
+                        s0[q] = c[size_t(q)] - tri.v[0].pos[q];
+                    }
+                    p[0] = n[1] * e2[2] - n[2] * e2[1], p[1] = n[2] * e2[0] - n[0] * e2[2], p[2] = n[0] * e2[1] - n[1] * e2[0];
+                    const float det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+                    if (std::fabs(det) < 1e-12f) continue;
+                    const float u = (s0[0] * p[0] + s0[1] * p[1] + s0[2] * p[2]) / det;
+                    if (u < 0 || u > 1) continue;
+                    qv[0] = s0[1] * e1[2] - s0[2] * e1[1], qv[1] = s0[2] * e1[0] - s0[0] * e1[2], qv[2] = s0[0] * e1[1] - s0[1] * e1[0];
+                    const float w = (n[0] * qv[0] + n[1] * qv[1] + n[2] * qv[2]) / det;
+                    if (w < 0 || u + w > 1) continue;
+                    if ((e2[0] * qv[0] + e2[1] * qv[1] + e2[2] * qv[2]) / det > 0.01f) ++count;
+                }
+                return count;
+            };
+            std::vector<bool> drop(all.size());
+            size_t dropped = 0;
+            for (const auto& [mat, v] : per_mat) {
+                std::array<float, 3> mid{};
+                for (const auto& [ti, x] : v) for (int q = 0; q < 3; ++q) mid[size_t(q)] += x.c[size_t(q)] / float(v.size());
+                for (size_t i = 0; i < v.size(); ++i)
+                    for (size_t j = 0; j < v.size(); ++j) {
+                        if (i == j) continue;
+                        const T& a = v[i].second;
+                        const T& b = v[j].second;
+                        const float dx = a.c[0] - b.c[0], dy = a.c[1] - b.c[1], dz = a.c[2] - b.c[2];
+                        if (dx * dx + dy * dy + dz * dz >= 0.004f * 0.004f || a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] > -0.5f) continue;
+                        // (a twin: a goes if more of the model lies in front of it than of b -- the inner copy faces the
+                        // head; on even terms, the one facing the material's centre more)
+                        const int ha = hits(a.c, a.n), hb = hits(b.c, b.n);
+                        float fa = 0, fb = 0;
+                        for (int q = 0; q < 3; ++q) fa += a.n[size_t(q)] * (a.c[size_t(q)] - mid[size_t(q)]), fb += b.n[size_t(q)] * (b.c[size_t(q)] - mid[size_t(q)]);
+                        if ((ha > hb || (ha == hb && fa < fb)) && !drop[v[j].first]) drop[v[i].first] = true, ++dropped;
+                        break;
+                    }
+            }
+            if (dropped) {
+                std::vector<Tri> keep;
+                for (size_t ti = 0; ti < all.size(); ++ti) if (!drop[ti]) keep.push_back(std::move(all[ti]));
+                all = std::move(keep);
+                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu: %zu inner copies of two-sided surfaces left out\n", spec.name, k, dropped);
+            }
+        }
         // A model on a skeleton of other proportions (the kunoichi: smaller, narrower) is fitted onto the arcade's
         // (the male models' = ref): scaled to its hip height, then each vertex moved by its bones' remaining joint
         // offsets (weighted). The arcade animates the arcade skeleton: else her joints bent at the wrong places
