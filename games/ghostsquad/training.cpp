@@ -461,7 +461,7 @@ void draw_menu(Draw& d) {
         d.centred(s, b.name, cx, kMenuY + kMenuSize / 2 + 34, 0.82f, col);
     }
     if (g_hover_menu >= 0) d.centred(s, kMenu[g_hover_menu].help, 320, 395, 0.9f);
-    back_button(d, g_hover_menu == 3);
+    // (no Back: the Training menu is Training mode's home screen)
     dots(d);
 }
 
@@ -572,12 +572,10 @@ void run_menu() {
         int at = -1;
         for (int i = 0; i < 3; ++i)
             if (inside(q, menu_x(i) - kMenuSize / 2, kMenuY - kMenuSize / 2, menu_x(i) + kMenuSize / 2, kMenuY + kMenuSize / 2 + 60)) at = i;
-        if (inside(q, kBackX0, kBackY0, kBackX1, kBackY1)) at = 3;
-        if (at >= 0 && at < 3 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
+        if (at >= 0 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
         if (at >= 0) g_hover_menu = at;
         if (!q.shot || at < 0) continue;
-        if (at == 3) open(Screen::kNone);
-        else if (kMenu[at].ready) g_player = p, open(Screen::kLevel);
+        g_player = p, open(Screen::kLevel);
         return;
     }
 }
@@ -997,11 +995,8 @@ void per_vblank(unsigned long vblank) {
         }
     }
     read_input();
-    if (g_screen == Screen::kNone && !g_playing) {
-        // In the attract: Start opens the Training menu (the game doesn't see it: the controls are held).
-        for (const Pointer& q : g_ptr)
-            if (q.start) open(Screen::kMenu);
-    }
+    // The Training menu is the home screen: up whenever nothing else is (no arcade attract in Training mode).
+    if (g_screen == Screen::kNone && !g_playing && g_phase == Phase::kIdle && load()) open(Screen::kMenu);
     if (g_screen != Screen::kNone && !load()) g_screen = Screen::kNone;
     switch (g_screen) {
         case Screen::kMenu: run_menu(); break;
