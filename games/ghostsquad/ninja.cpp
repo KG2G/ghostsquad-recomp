@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 37;
+constexpr int kVersion = 40;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -2132,19 +2132,9 @@ void convert_hud(const fs::path& wii, const fs::path& media, const fs::path& dir
             std::memcpy(&row[0], &adv, 4);
             std::memcpy(&row[1], &off, 4);
             s = std::move(cut);
-        } else if (spr.size() == 2 && s.h > 24 && s.w % 2 == 0 && s.h % 2 == 0) {
-            // A round taller than the bar (the shuriken's 32 x 32 star): half size (2 x 2 texels averaged)
-            Rgba half{s.w / 2, s.h / 2, {}};
-            half.px.resize(size_t(half.w) * size_t(half.h) * 4);
-            for (int y = 0; y < half.h; ++y)
-                for (int x2 = 0; x2 < half.w; ++x2)
-                    for (int c = 0; c < 4; ++c) {
-                        int sum = 0;
-                        for (int k = 0; k < 4; ++k) sum += s.px[(size_t(2 * y + k / 2) * size_t(s.w) + size_t(2 * x2 + k % 2)) * 4 + size_t(c)];
-                        half.px[(size_t(y) * size_t(half.w) + size_t(x2)) * 4 + size_t(c)] = uint8_t(sum / 4);
-                    }
-            s = std::move(half);
         }
+        // (A round icon -- the shuriken's 32 x 32 star -- stays as it is: drawn at the row's 16-unit spacing the stars
+        // overlap and fill the bar's height, as in the user's Wii picture; hooks.cpp wii_hud_rounds caps the count.)
         spr.push_back(std::move(s));
     }
     Bytes a = read_file(media / "spr_anime_game.xts");
