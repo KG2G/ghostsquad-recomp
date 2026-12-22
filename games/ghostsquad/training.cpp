@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -20,15 +21,19 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
 #include "game_overlay.h"
+#include "gpu/gl_backend.h"
 #include "gsq/recomp.h"
 #include "gsq/memory.h"
 #include "gsq/helpers.h"
 #include "io/jvs.h"
 #include "kernel/mm.h"
+#include "log.h"
+#include "ninja.h"
 
 namespace gsq::training {
 
@@ -248,6 +253,18 @@ void read_input() {
         q.action = (g.change && !g_last[size_t(p)].change) || (g.pedal && !g_last[size_t(p)].pedal);
         g_last[size_t(p)] = g;
     }
+    // GSQUAD_TEST_CLICKS=sec:x:y,... (testing): P1 shoots at (x, y) of the 640x480 screen at those run times.
+    static const char* clicks = std::getenv("GSQUAD_TEST_CLICKS");
+    if (clicks && *clicks) {
+        double t;
+        float x, y;
+        if (std::sscanf(clicks, "%lf:%f:%f", &t, &x, &y) == 3 && log::uptime() >= t) {
+            g_ptr[0] = {x, y, true, true, false, false};
+            std::fprintf(stderr, "[training] %.2f s: test click %.0f,%.0f\n", log::uptime(), x, y);
+            const char* n = std::strchr(clicks, ',');
+            clicks = n ? n + 1 : "";
+        }
+    }
 }
 bool inside(const Pointer& p, float x0, float y0, float x1, float y1) { return p.on && p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1; }
 
@@ -279,6 +296,118 @@ void log_run(long score, int level, int player) {
     if (g_log.last.size() > 5) g_log.last.resize(5);
     if (score > g_log.best.score) g_log.best = {score, level, player};
     save_log();
+}
+
+
+// ---- The result's LEVEL row label (Training's own spr_anime_game.xts; see training.h).
+// Sprite 187 of spr_anime_game.xts (texture 9, 1024x1024 DXT5, rows stored bottom-up) is "Event Clear Bonus", 150x30
+// at x 309, record rows 365-395. "Level Bonus" is put together from its own letters: the big E with its upper arms
+// taken off (an L), the small e, v, e, l of "Event" / "Clear", and "Bonus" -- right-aligned like the label.
+void dxt5_texels(const uint8_t* b, uint8_t (*t)[4]) {
+    const int a0 = b[0], a1 = b[1];
+    uint64_t ab = 0;
+    for (int i = 0; i < 6; ++i) ab |= uint64_t(b[2 + i]) << (8 * i);
+    int al[8] = {a0, a1};
+    if (a0 > a1) for (int i = 0; i < 6; ++i) al[2 + i] = ((6 - i) * a0 + (i + 1) * a1) / 7;
+    else {
+        for (int i = 0; i < 4; ++i) al[2 + i] = ((4 - i) * a0 + (i + 1) * a1) / 5;
+        al[6] = 0, al[7] = 255;
+    }
+    const int c0 = b[8] | b[9] << 8, c1 = b[10] | b[11] << 8;
+    const uint32_t cb = uint32_t(b[12]) | uint32_t(b[13]) << 8 | uint32_t(b[14]) << 16 | uint32_t(b[15]) << 24;
+    int p[4][3];
+    for (int k = 0; k < 2; ++k) {
+        const int c = k ? c1 : c0;
+        p[k][0] = ((c >> 11) & 31) * 255 / 31, p[k][1] = ((c >> 5) & 63) * 255 / 63, p[k][2] = (c & 31) * 255 / 31;
+    }
+    for (int i = 0; i < 3; ++i) p[2][i] = (2 * p[0][i] + p[1][i]) / 3, p[3][i] = (p[0][i] + 2 * p[1][i]) / 3;
+    for (int k = 0; k < 16; ++k) {
+        const int* c = p[(cb >> (2 * k)) & 3];
+        t[k][0] = uint8_t(c[0]), t[k][1] = uint8_t(c[1]), t[k][2] = uint8_t(c[2]), t[k][3] = uint8_t(al[(ab >> (3 * k)) & 7]);
+    }
+}
+constexpr int kLabelTex = 9, kLabelSprite = 187, kLabelX = 309, kLabelY = 365, kLabelW = 150, kLabelH = 30, kTexSize = 1024;
+constexpr int kLabelVersion = 1;  // (the written file's; a newer one is written again)
+const fs::path kOverlay = "work/wiidata/training";
+
+bool make_level_label(std::vector<uint8_t>& a) {
+    auto le32 = [&](size_t o) { uint32_t v = 0; if (o + 4 <= a.size()) std::memcpy(&v, a.data() + o, 4); return v; };
+    const uint32_t xpr = le32(4), ntex = le32(8), nspr = le32(16), rec = le32(20);
+    if (le32(xpr) != 0x30525058 || ntex != 11 || nspr <= uint32_t(kLabelSprite)) return false;
+    const size_t th = xpr + 12 + 20 * kLabelTex, r = rec + 0x20 * size_t(kLabelSprite);
+    if (le32(th + 12) != 0x0aa10f2a || le32(r) != uint32_t(kLabelTex) ||
+        le32(r + 0x18) != (uint32_t(kLabelX) | uint32_t(kLabelY) << 16) ||
+        le32(r + 0x1C) != (uint32_t(kLabelX + kLabelW) | uint32_t(kLabelY + kLabelH) << 16))
+        return false;
+    const size_t data = size_t(xpr) + le32(xpr + 8) + le32(th + 4);
+    if (data + size_t(kTexSize) * kTexSize > a.size()) return false;
+    // The blocks under the label, decoded (rows stored bottom-up: label row y = stored row 1023 - (kLabelY + y)).
+    const int bx0 = kLabelX / 4, bx1 = (kLabelX + kLabelW + 3) / 4, r0 = kTexSize - 1 - (kLabelY + kLabelH - 1), r1 = kTexSize - 1 - kLabelY;
+    const int by0 = r0 / 4, by1 = r1 / 4 + 1, gw = (bx1 - bx0) * 4, gh = (by1 - by0) * 4;
+    std::vector<std::array<uint8_t, 4>> grid(size_t(gw) * size_t(gh));
+    auto block = [&](int bx, int by) { return a.data() + data + (size_t(by) * (kTexSize / 4) + size_t(bx)) * 16; };
+    for (int by = by0; by < by1; ++by)
+        for (int bx = bx0; bx < bx1; ++bx) {
+            uint8_t t[16][4];
+            dxt5_texels(block(bx, by), t);
+            for (int k = 0; k < 16; ++k) std::memcpy(grid[size_t((by - by0) * 4 + k / 4) * size_t(gw) + size_t((bx - bx0) * 4 + k % 4)].data(), t[k], 4);
+        }
+    using Px = std::array<uint8_t, 4>;
+    auto at = [&](int x, int y) -> Px& { return grid[size_t(r1 - y - by0 * 4) * size_t(gw) + size_t(kLabelX + x - bx0 * 4)]; };
+    std::vector<Px> src(size_t(kLabelW) * kLabelH), out(size_t(kLabelW) * kLabelH, Px{0, 0, 0, 0});
+    for (int y = 0; y < kLabelH; ++y)
+        for (int x = 0; x < kLabelW; ++x) src[size_t(y * kLabelW + x)] = at(x, y);
+    auto S = [&](int x, int y) { return src[size_t(y * kLabelW + x)]; };
+    // L: the E's columns 0-12, its arms above the bottom one taken off, the stem's right outline drawn down.
+    std::vector<Px> L(size_t(13) * kLabelH);
+    for (int y = 0; y < kLabelH; ++y)
+        for (int x = 0; x < 13; ++x) L[size_t(y * 13 + x)] = x >= 8 && y < 20 ? Px{0, 0, 0, 0} : S(x, y);
+    for (int y = 3; y < 20; ++y) L[size_t(y * 13 + 8)] = S(2, y), L[size_t(y * 13 + 9)] = S(1, y);
+    struct Piece { int x0, x1, overlap; };  // (columns of the label; the small letters' rows above 9 left out)
+    const Piece pieces[] = {{20, 29, 1}, {11, 21, 1}, {20, 29, 1}, {62, 69, 1}, {94, 148, -3}};
+    std::vector<Px> line(size_t(kLabelW) * kLabelH, Px{0, 0, 0, 0});
+    auto put = [&](int dx, int y, const Px& p) {
+        if (dx >= 0 && dx < kLabelW && p[3] > line[size_t(y * kLabelW + dx)][3]) line[size_t(y * kLabelW + dx)] = p;
+    };
+    int x = 0;
+    for (int y = 0; y < kLabelH; ++y)
+        for (int c = 0; c < 13; ++c) put(c, y, L[size_t(y * 13 + c)]);
+    x = 13;
+    for (const Piece& p : pieces) {
+        x -= p.overlap;
+        for (int y = 0; y < kLabelH; ++y)
+            for (int c = p.x0; c < p.x1; ++c)
+                if (p.x0 >= 90 || y >= 9) put(x + c - p.x0, y, S(c, y));
+        x += p.x1 - p.x0;
+    }
+    const int shift = kLabelW - 1 - x;  // (right-aligned: the label ends where "Event Clear Bonus" did)
+    for (int y = 0; y < kLabelH; ++y)
+        for (int c = 0; c < kLabelW; ++c) out[size_t(y * kLabelW + c)] = c - shift >= 0 && c - shift < kLabelW ? line[size_t(y * kLabelW + c - shift)] : Px{0, 0, 0, 0};
+    for (int y = 0; y < kLabelH; ++y)
+        for (int c = 0; c < kLabelW; ++c) at(c, y) = out[size_t(y * kLabelW + c)];
+    for (int by = by0; by < by1; ++by)
+        for (int bx = bx0; bx < bx1; ++bx) {
+            uint8_t t[16][4];
+            for (int k = 0; k < 16; ++k) std::memcpy(t[k], grid[size_t((by - by0) * 4 + k / 4) * size_t(gw) + size_t((bx - bx0) * 4 + k % 4)].data(), 4);
+            ninja::dxt5_block(t, block(bx, by));
+        }
+    return true;
+}
+std::vector<uint8_t> read_all(const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+fs::path media_dir() {
+    const char* root = std::getenv("GSQUAD_GAME_DIR");
+    return (root && *root ? fs::path(root) : fs::path("work/fs")) / "media";
+}
+// Texture 9's bytes in an .xts (for the renderer's texture rules, which know the shipped one by content).
+std::vector<uint8_t> label_texture(const std::vector<uint8_t>& a) {
+    auto le32 = [&](size_t o) { uint32_t v = 0; if (o + 4 <= a.size()) std::memcpy(&v, a.data() + o, 4); return v; };
+    const uint32_t xpr = le32(4);
+    const size_t at = size_t(xpr) + le32(xpr + 8) + le32(xpr + 12 + 20 * kLabelTex + 4);
+    if (at + size_t(kTexSize) * kTexSize > a.size()) return {};
+    return std::vector<uint8_t>(a.begin() + ptrdiff_t(at), a.begin() + ptrdiff_t(at + size_t(kTexSize) * kTexSize));
 }
 
 // ---- The screens.
@@ -431,7 +560,7 @@ bool g_retry_after_exit = false;
 void open(Screen s) {
     g_screen = s;
     g_hover_menu = g_hover_level = -1;
-    std::fprintf(stderr, "[training] screen %d\n", int(s));
+    std::fprintf(stderr, "[training] %.2f s: screen %d\n", log::uptime(), int(s));
 }
 
 // Who shot what on each screen.
@@ -533,7 +662,7 @@ uint32_t player_obj() {
 }
 void phase(Phase p) {
     g_phase = p, g_phase_vb = g_vb;
-    std::fprintf(stderr, "[training] phase %d (flow state %d)\n", int(p), flow());
+    std::fprintf(stderr, "[training] %.2f s: phase %d (flow state %d)\n", log::uptime(), int(p), flow());
 }
 void build_routes() {
     if (g_info) return;
@@ -741,6 +870,33 @@ bool attack_interval(Cpu& c) {  // fn_0006c680(eax ENEMY*, mode): enemy work (+0
     return true;
 }
 
+// The result's EVENT row is the Wii's LEVEL row in the Combat Exercise: its level's bonus (1000 at Lv.1 .. 35000 at
+// Lv.16), doubled for each event cleared after the first. init_stage_result_sub (fn_000b84f0, RESWORK* arg) puts the
+// EVENT bonus (5000, doubled per event) at +0x2C+p*4 (shown from its copy at +0x4C) and adds the rows to the score.
+constexpr int32_t kLevelBonus[16] = {1000, 2000, 3000, 4000, 5000, 7000, 9000, 11000, 13000, 15000, 18000, 21000, 24000, 27000, 30000, 35000};
+bool g_result_in_call = false;
+bool result_bonus(Cpu& c) {
+    if (g_result_in_call || !exercising()) return false;
+    const uint32_t res = rd<uint32_t>(c.esp + 4);
+    g_result_in_call = true;
+    const Cpu saved = c;
+    jump_indirect(c, 0x000b84f0);
+    c = saved;
+    g_result_in_call = false;
+    if (ram(res))
+        for (int p = 0; p < 2; ++p) {
+            const uint32_t stats = kPlayers + uint32_t(p) * kPlayerStride + 0x28;  // (get_player_score)
+            const int n = std::clamp(rd<int32_t>(stats + 0xA0), 1, 12);
+            const int32_t level = kLevelBonus[std::clamp(g_level, 0, 15)] << (n - 1), event = rd<int32_t>(res + 0x2C + 4 * p);
+            wr<int32_t>(res + 0x2C + 4 * p, level);
+            wr<int32_t>(res + 0x4C + 4 * p, level);
+            wr<int32_t>(stats + 8, std::clamp(rd<int32_t>(stats + 8) + level - event, 0, 99999999));
+            std::fprintf(stderr, "[training] result P%d: level bonus %d (events %d; the event bonus was %d)\n", p + 1, level, n, event);
+        }
+    c.esp += 4;  // (returned)
+    return true;
+}
+
 }  // namespace
 
 bool on() {
@@ -749,6 +905,37 @@ bool on() {
         return kBuilt && m && !std::strcmp(m, "training") && fs::exists("work/wiidata/import.txt");
     }();
     return v;
+}
+fs::path overlay_dir() {
+    static std::once_flag once;
+    static fs::path dir;
+    std::call_once(once, [] {
+        if (!on()) return;
+        std::error_code ec;
+        const fs::path file = kOverlay / "spr_anime_game.xts", stamp = kOverlay / "version.txt";
+        int v = 0;
+        if (std::ifstream f(stamp); f) f >> v;
+        if (v == kLabelVersion && fs::is_regular_file(file, ec)) {
+            dir = kOverlay;
+            return;
+        }
+        std::vector<uint8_t> a = read_all(media_dir() / "spr_anime_game.xts");
+        if (!make_level_label(a)) {
+            std::fprintf(stderr, "[training] spr_anime_game.xts isn't as expected: the result keeps its EVENT label\n");
+            return;
+        }
+        fs::create_directories(kOverlay, ec);
+        std::ofstream o(file, std::ios::binary);
+        o.write(reinterpret_cast<const char*>(a.data()), std::streamsize(a.size()));
+        std::ofstream s(stamp);
+        s << kLabelVersion << '\n';
+        if (!o || !s) {
+            std::fprintf(stderr, "[training] can't write %s\n", file.string().c_str());
+            return;
+        }
+        dir = kOverlay;
+    });
+    return dir;
 }
 bool playing() { return g_playing; }
 bool active() { return on() && g_phase != Phase::kIdle; }
@@ -761,6 +948,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x000999d0: return route_from_index(c);
         case 0x0006c680: return attack_interval(c);
         case 0x0009c280: return route_events(c);
+        case 0x000b84f0: return result_bonus(c);
     }
     return false;
 }
@@ -792,6 +980,11 @@ void per_vblank(unsigned long vblank) {
         first = false;
         load_log();
         game_overlay::set_tick(&held_tick);
+        // (the changed label's texture keeps its place in the widescreen HUD rules, which know it by content)
+        if (const fs::path d = overlay_dir(); !d.empty()) {
+            const auto now = label_texture(read_all(d / "spr_anime_game.xts")), orig = label_texture(read_all(media_dir() / "spr_anime_game.xts"));
+            if (!now.empty() && now.size() == orig.size()) gpu::pgraph::glb::alias_texture(now.data(), orig.data(), now.size());
+        }
         // GSQUAD_TRAINING_LEVEL=1..16 (testing): the level select starts there.
         if (const char* l = std::getenv("GSQUAD_TRAINING_LEVEL")) g_level = std::clamp(std::atoi(l) - 1, 0, 15);
         // GSQUAD_TRAINING_OPEN=menu|level|retry|start (testing): that screen at once.

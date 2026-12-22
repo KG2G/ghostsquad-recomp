@@ -14,6 +14,8 @@ std::filesystem::path overlay_dir();
 // The game screen sprite texture the mode's weapon name / icon went into (convert_hud): its bytes as converted and as
 // shipped (for the renderer's texture rules); false when the mode has none.
 bool hud_texture(std::vector<uint8_t>& now, std::vector<uint8_t>& orig);
+// A DXT5 block of 16 RGBA texels (rows of 4), as the converted textures are written.
+void dxt5_block(const uint8_t (*t)[4], uint8_t* o);
 // Sets the program's enemy part bone lists to the converted models' (once; when Ninja mode's files are in use).
 void patch_program();
 // Convert now (wii: the imported files folder, media: the arcade media folder, xbe: the arcade program; mode: the

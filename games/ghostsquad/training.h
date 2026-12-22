@@ -4,6 +4,7 @@
 // (games/ghostsquad/training.cpp has the rules). Nothing of either game is in this source.
 #pragma once
 #include <cstdint>
+#include <filesystem>
 
 namespace gsq {
 struct Cpu;
@@ -19,7 +20,12 @@ void per_vblank(unsigned long vblank);
 bool playing();
 // An exercise is under way (starting, played or being left).
 bool active();
-// The exercise's hooks (config/hooks.txt: 0xd07e0, 0x99ad0, 0x999d0, 0x6c680, 0x9c280); true = the function was answered here.
+// The exercise's hooks (config/hooks.txt: 0xd07e0, 0x99ad0, 0x999d0, 0x6c680, 0x9c280, 0xb84f0); true = the function was answered here.
 bool guest_hook(Cpu& c, uint32_t entry);
+
+// The folder with Training mode's changed game files (kernel/io.cpp reads \media\ files from there when it has them):
+// spr_anime_game.xts with the result's "Event Clear Bonus" label made "Level Bonus" (from that label's own letters,
+// as the Wii's Combat Exercise result shows a LEVEL row). Written at the first call; empty when Training mode is off.
+std::filesystem::path overlay_dir();
 
 }  // namespace gsq::training
