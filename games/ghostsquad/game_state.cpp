@@ -9,6 +9,9 @@
 #include "gsq/helpers.h"
 #include "gsq/memory.h"
 
+namespace gsq {
+int weapon_class_in_hand(int p);  // (hooks.cpp)
+}
 namespace gsq::game {
 
 namespace {
@@ -29,6 +32,7 @@ bool value(const std::string& key, long& out) {
     else if (key == "p1" || key == "p2") out = rd<uint8_t>(rec + 0x08);
     else if (key == "life1" || key == "life2") out = player_object(p) ? rd<int32_t>(player_object(p) + 0xB8) : 0;
     else if (key == "score1" || key == "score2") out = rd<int32_t>(rec + 0x30);
+    else if (key == "class1" || key == "class2") out = weapon_class_in_hand(p);  // (8: the sniper sections' rifle)
     else return false;
     return true;
 }

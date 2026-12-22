@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 50;
+constexpr int kVersion = 51;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -1485,9 +1485,15 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         for (const auto& [unused, e] : je) jnames.insert(name_of(e));
         std::map<std::string, size_t> nidx;
         for (size_t i = 0; i < ne.size(); ++i) nidx[name_of(ne[i].second)] = i;
+        std::map<std::string, size_t> jidx;
+        for (size_t i = 0; i < je.size(); ++i) jidx[name_of(je[i].second)] = i;
         for (size_t i = 0; i < je.size(); ++i) {
-            const View jv = je[i].second;
+            View jv = je[i].second;
             const std::string nm = name_of(jv);
+            // The Wii draws the enemies' boats as its enemy variant of the model (BOAT_A__ENE_C: Ninja's has lanterns,
+            // a sail and flags; the plain BOAT_A stays a metal boat there), built as the plain one: the arcade's
+            // boat_a objects (the enemies') take that variant.
+            if (const auto f = jidx.find(nm + "__ENE_C"); f != jidx.end() && nm.find("__") == std::string::npos) jv = je[f->second].second;
             size_t k = SIZE_MAX;
             if (const auto f = nidx.find(nm); f != nidx.end()) k = f->second;
             else if (i < ne.size() && !jnames.count(name_of(ne[i].second))) k = i;  // (renamed: matrix_dangan -> ninja_star)
@@ -1579,6 +1585,14 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
             std::map<std::pair<int, int>, int> cnt;
             for (const Tri& t : jn.triangles()) ++cnt[{t.v[0].w.empty() ? -1 : t.v[0].w[0].first, t.mesh}];
             for (const auto& [k, c] : cnt) std::fprintf(stderr, "[ninja] box %s %s: matrix %d mesh %d: %d triangles\n", tb, g_mode.c_str(), k.first, k.second, c);
+            const auto tn = jn.tex_names();
+            const auto tm = jn.materials();
+            std::map<std::string, int> bytex;
+            for (const Tri& t : jn.triangles()) {
+                const int d = t.mat >= 0 && size_t(t.mat) < tm.size() ? tm[size_t(t.mat)].diffuse : -1;
+                ++bytex[d >= 0 && size_t(d) < tn.size() ? tn[size_t(d)] : std::string(t.uv ? "-" : "(no uv)")];
+            }
+            for (const auto& [n, c] : bytex) std::fprintf(stderr, "[ninja] box %s texture %s: %d triangles\n", tb, n.c_str(), c);
             std::fprintf(stderr, "[ninja] box %s same %d nodes %zu/%zu\n", tb, int(same), nn_nodes.size(), jn_nodes.size());
         }
         auto is_after = [&](uint32_t o) { return arc.name(o).find("after") != std::string::npos; };
