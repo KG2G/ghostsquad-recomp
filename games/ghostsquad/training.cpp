@@ -2131,6 +2131,8 @@ bool result_bonus(Cpu& c) {
 
 }  // namespace
 
+bool gun_hidden(int p) { return on() && g_game == Game::kShooting && g_playing && g_m.step != MP::kOff && p != g_m.cur; }
+
 bool on() {
     static const bool v = [] {
         const char* m = std::getenv("GSQUAD_GAME_MODE");
