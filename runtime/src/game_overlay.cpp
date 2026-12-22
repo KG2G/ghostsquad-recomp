@@ -7,7 +7,7 @@ namespace gsq::game_overlay {
 
 namespace {
 std::mutex g_m;
-std::shared_ptr<const gpu::dev::UiDraw> g_draw;
+std::shared_ptr<const gpu::dev::UiDraw> g_draw, g_scene;
 // The last combined picture and what it was made from (rebuilt only when one of them changes). The pieces are held,
 // not just their addresses: a freed one's address came back for the next one now and then, and the stale picture
 // stayed up (the aim dot lagged behind).
@@ -34,6 +34,14 @@ void tick() {
 void set(std::shared_ptr<const gpu::dev::UiDraw> d) {
     std::lock_guard lk(g_m);
     g_draw = std::move(d);
+}
+void set_scene(std::shared_ptr<const gpu::dev::UiDraw> d) {
+    std::lock_guard lk(g_m);
+    g_scene = std::move(d);
+}
+std::shared_ptr<const gpu::dev::UiDraw> scene() {
+    std::lock_guard lk(g_m);
+    return g_scene;
 }
 std::shared_ptr<const gpu::dev::UiDraw> get() {
     std::lock_guard lk(g_m);

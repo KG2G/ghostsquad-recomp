@@ -11,6 +11,11 @@ namespace gsq::game_overlay {
 // Any thread. nullptr: nothing shown.
 void set(std::shared_ptr<const gpu::dev::UiDraw> d);
 std::shared_ptr<const gpu::dev::UiDraw> get();
+// Drawn INTO the game's picture instead (same 640x480 coordinates; may reach past 0..640 over the widescreen sides):
+// once the game's world is drawn, before its own view of the player (the held gun, which then covers it) -- the
+// moment the game copies its world picture for its screen effects. nullptr: nothing. (The Training range's board.)
+void set_scene(std::shared_ptr<const gpu::dev::UiDraw> d);
+std::shared_ptr<const gpu::dev::UiDraw> scene();
 // The game module asks for the game to stand still behind its screen (any thread); the window loop applies it
 // (pause::game_hold) and, while it holds, calls the tick function once per pass (the window thread; the game's
 // threads are parked) -- the screen's own input and drawing go on.

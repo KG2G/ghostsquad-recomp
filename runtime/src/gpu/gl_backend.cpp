@@ -12,6 +12,7 @@ namespace gsq::gpu { extern std::atomic<bool> g_fast_stop; }
 #include "log.h"
 #ifdef GSQUAD_HAVE_VULKAN
 #include "gpu/vk_present.h"
+#include "game_overlay.h"
 #endif
 #include "io/input.h"
 #include "io/jvs.h"
@@ -311,6 +312,101 @@ void card_bars(int gw, int gh, int l, int r, int k, int h) {
     g_dev->draw(dc);
 }
 
+// ---------------------------------------------------------------- the game module's scene layer
+// game_overlay::scene(): triangles drawn into the game's picture (640x480 coordinates, the widescreen sides past
+// 0..640) once its world is drawn -- at the full-screen copy the game makes of its world picture before drawing the
+// player's own view (the held gun) over it, so that view covers the layer as it covers the world. Once a frame.
+ColorSurface* bind_target(const Surface& s, bool any_layout);  // (below)
+Surface g_last_zs_surf;    // the last bound target with a depth buffer (the game's world picture)
+u64 g_scene_epoch = ~0ull;  // the frame the layer was drawn in
+dev::Program g_scene_prog;
+struct SceneTex { dev::Tex tex; u64 version = 0; int w = 0, h = 0; };
+std::map<int, SceneTex> g_scene_tex;
+void draw_scene_layer(const DrawState& d, const std::vector<Vertex>& tris) {
+    // (the copy: one flat quad reading the world picture into another target)
+    if (g_scene_epoch == g_epoch || tris.size() != 6 || !d.tex_used || !d.tex[0].enabled || !g_last_zs_surf.color_base ||
+        g_last_zs_surf.color_base != d.tex[0].base || d.surf.color_base == d.tex[0].base)
+        return;
+    for (const Vertex& v : tris)
+        if (std::fabs(v.w - 1.0f) > 1e-4f) return;
+    const auto ui = game_overlay::scene();
+    if (!ui || ui->idx.empty()) return;
+    g_scene_epoch = g_epoch;
+    static constexpr const char* kVs =
+        "#version 450\n"
+        "layout(std140, binding = 0) uniform SceneBlock { vec4 uMap; };  // x offset, scale, target w, h (pixels)\n"
+        "layout(location = 0) in vec2 aPos;\n"
+        "layout(location = 1) in vec2 aUv;\n"
+        "layout(location = 2) in vec4 aCol;\n"
+        "layout(location = 0) out vec2 vUv;\n"
+        "layout(location = 1) out vec4 vCol;\n"
+        "void main() {\n"
+        "    vUv = aUv, vCol = aCol;\n"
+        "    vec2 p = vec2(uMap.x + aPos.x * uMap.y, aPos.y * uMap.y) / uMap.zw;\n"
+        "    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+        "}\n";
+    static constexpr const char* kFs =
+        "#version 450\n"
+        "layout(binding = 4) uniform sampler2D tex;\n"
+        "layout(location = 0) in vec2 vUv;\n"
+        "layout(location = 1) in vec4 vCol;\n"
+        "layout(location = 0) out vec4 oColor;\n"
+        "void main() { oColor = texture(tex, vUv) * vCol; }\n";
+    if (!g_scene_prog) g_scene_prog = g_dev->program(kVs, kFs);
+    ColorSurface* cs = bind_target(g_last_zs_surf, true);
+    if (!cs) return;
+    // the textures (RGBA bytes -> BGRA), uploaded when new or changed
+    for (const auto& t : ui->textures) {
+        if (!t || t->w <= 0 || t->h <= 0) continue;
+        SceneTex& st = g_scene_tex[t->id];
+        if (st.tex && st.version == t->version && st.w == t->w && st.h == t->h) continue;
+        if (st.tex && (st.w != t->w || st.h != t->h)) g_dev->destroy_texture(st.tex), st.tex = {};
+        if (!st.tex) st.tex = g_dev->create_texture(t->w, t->h, 1, dev::Fmt::BGRA8);
+        std::vector<u32> px(t->px.size());
+        for (size_t i = 0; i < px.size(); ++i) {
+            const u32 c = t->px[i];
+            px[i] = (c & 0xFF00FF00u) | ((c & 0xFF) << 16) | ((c >> 16) & 0xFF);
+        }
+        g_dev->upload(st.tex, 0, 0, 0, 0, t->w, t->h, px.data(), px.size() * 4);
+        st.version = t->version, st.w = t->w, st.h = t->h;
+    }
+    const float off = cs->wide ? float(cs->gw - cs->desc.width * g_scale) / 2 : 0.0f, sc = float(g_scale);
+    dev::Slice ubo, vb;
+    float* u = reinterpret_cast<float*>(g_dev->stream(16, g_dev->ubo_align(), ubo));
+    u8* v = g_dev->stream(ui->vtx.size() * sizeof(dev::UiVert), 16, vb);
+    if (!u || !v) return;
+    u[0] = off, u[1] = sc, u[2] = float(cs->gw), u[3] = float(cs->gh);
+    std::memcpy(v, ui->vtx.data(), ui->vtx.size() * sizeof(dev::UiVert));
+    dev::DrawCall dc;
+    dc.prog = g_scene_prog;
+    dc.ubo0 = ubo;
+    dc.nattr = 3, dc.nbind = 1;
+    dc.vbuf[0] = vb, dc.stride[0] = sizeof(dev::UiVert);
+    dc.attr[0].location = 0, dc.attr[0].fmt = dev::kF32x2, dc.attr[0].offset = 0;
+    dc.attr[1].location = 1, dc.attr[1].fmt = dev::kF32x2, dc.attr[1].offset = 8;
+    dc.attr[2].location = 2, dc.attr[2].fmt = dev::kUN8x4, dc.attr[2].offset = 16;
+    dc.rs.blend = true, dc.rs.blend_src = dev::kSrcAlpha;
+    dc.rs.scissor = true;
+    dc.samp[0].mip = dev::kMipNone;
+    for (const dev::UiCmd& c : ui->cmds) {
+        const auto it = g_scene_tex.find(c.tex);
+        if (it == g_scene_tex.end() || !c.idx_count) continue;
+        dev::Slice ib;
+        u32* ix = reinterpret_cast<u32*>(g_dev->stream(size_t(c.idx_count) * 4, 4, ib));
+        if (!ix) continue;
+        for (u32 i = 0; i < c.idx_count; ++i) ix[i] = c.vtx_off + ui->idx[c.idx_off + i];
+        dc.index = ib, dc.index16 = false, dc.count = c.idx_count;
+        dc.tex[0] = it->second.tex;
+        dc.rs.blend_dst = c.add ? dev::kOne : dev::kOneMinusSrcAlpha;
+        const int x0 = std::max(0, int(off + c.clip[0] * sc)), y0 = std::max(0, int(c.clip[1] * sc));
+        const int x1 = std::min(cs->gw, int(off + c.clip[2] * sc + 0.999f)), y1 = std::min(cs->gh, int(c.clip[3] * sc + 0.999f));
+        if (x1 <= x0 || y1 <= y0) continue;
+        dc.rs.sx = x0, dc.rs.sy = y0, dc.rs.sw = x1 - x0, dc.rs.sh = y1 - y0;
+        g_dev->draw(dc);
+    }
+    cs->gl_dirty = true;
+}
+
 void upload_color(ColorSurface& cs) {
     ProfScope prof(g_prof_surf_up);
     const Surface& s = cs.desc;
@@ -565,6 +661,7 @@ ColorSurface* bind_target(const Surface& s, bool any_layout = false) {
         if (s.zeta_base) mark(s.zeta_base, s.swizzled ? u32(s.width * s.height * 4) : std::max(s.zeta_pitch, u32(s.width * 4)) * u32(s.height));
     }
     if (s.width <= 0 || s.height <= 0) return nullptr;
+    if (s.zeta_base && s.width == 640 && s.height == 480) g_last_zs_surf = s;  // (draw_scene_layer)
     ColorSurface& cs = bind_color(s, any_layout);
     const dev::Tex z = bind_zeta(s, cs.gw, cs.gh);
     g_dev->set_target(cs.tex, z, cs.gw, cs.gh);
@@ -1188,6 +1285,7 @@ bool init() {
 
 bool active() { return g_active; }
 
+void trace_clear(u32 target, u32 flags, int x0, int y0, int x1, int y1, u32 color);  // (draw trace)
 void clear(const Surface& s, u32 flags, u32 rect_h, u32 rect_v, u32 color, u32 zs) {
     poll_readbacks();
     ColorSurface* cs = bind_target(s, true);
@@ -1216,6 +1314,7 @@ void clear(const Surface& s, u32 flags, u32 rect_h, u32 rect_v, u32 color, u32 z
     const bool do_stencil = (flags & 2) && s.zeta_fmt == 2;
     const float z = s.zeta_fmt == 1 ? float((zs & 0xFFFF) / 65535.0) : float((zs >> 8) / 16777215.0);
     if (do_color) cs->gl_dirty = true;
+    trace_clear(s.color_base, flags, x0, y0, x1, y1, color);
     g_dev->clear(sx, y0 * g_scale, sw, (y1 - y0 + 1) * g_scale, do_color, mask, rgba, do_depth, z, do_stencil, u8(zs & 0xFF));
 }
 
@@ -2400,6 +2499,12 @@ void trace_take_request() {
 float g_cam[3] = {};  // (dev, GSQUAD_CAM_NEAR) the camera position, end of the last frame
 std::atomic<bool> g_cam_near{false};
 long g_auto_full_epoch = -1;  // GSQUAD_DRAW_TRACE_AUTO's next full frame
+long g_trace_open_epoch = -1;  // the frame the trace log is being written for
+// The frame's clears go into the draw list too (where a pass starts over).
+void trace_clear(u32 target, u32 flags, int x0, int y0, int x1, int y1, u32 color) {
+    if (g_trace_log && g_trace_open_epoch == long(g_epoch))
+        std::fprintf(g_trace_log, "clear target %08x flags %x %d,%d-%d,%d color %08x\n", target, flags, x0, y0, x1, y1, color);
+}
 // GSQUAD_DRAW_TRACE=N, or FROM:TO:STEP (several frames, each into work/drawtrace/eNNNNN).
 bool env_trace_epoch(long e) {
     static long from = -1, to = -1, step = 1;
@@ -2469,6 +2574,7 @@ void trace_draw() {
         }
     }
     env_epoch = long(g_epoch);
+    g_trace_open_epoch = long(g_epoch);
     if (!requested && dir.empty()) dir = "work/drawtrace";
     if (!log) {
         std::filesystem::create_directories(dir);
@@ -3119,6 +3225,7 @@ void map_title_fill(const DrawState& d, const std::vector<Vertex>& tris) {
 
 void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     if (tris.empty() || skip_stale_map(d_in, tris) || skip_haze(d_in)) return;
+    draw_scene_layer(d_in, tris);
     g_draw_n.fetch_add(1, std::memory_order_relaxed);
     // GSQUAD_TEST_DRAW_US=n (testing): each draw costs n us more on the GPU thread (a slow PC, e.g. the Steam Deck).
     if (static const long slow = std::getenv("GSQUAD_TEST_DRAW_US") ? std::atol(std::getenv("GSQUAD_TEST_DRAW_US")) : 0; slow > 0) {
