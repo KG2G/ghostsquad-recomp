@@ -1077,13 +1077,16 @@ void per_vblank(unsigned long vblank) {
     run_exercise();
     io::set_held(!g_playing || g_screen != Screen::kNone);
     io::set_players_off(2);  // (P2 never joins the game: the Combat Exercise is P1's)
+    gpu::pgraph::glb::hide_p2_status(true);  // (so no "PRESS START BUTTON" for P2 either)
     game_overlay::request_hold(want_hold());
     // A screen of ours over the game while it runs on behind (into the exercise: the arcade's mission select and its
     // "Mission 1"; out of it): its sound effects and voices silenced, the music plays on -- the Wii has no such voice.
     // (The announcer's lines -- "Mission 1" -- are streamed .adx files, which the APU can't tell from the music:
     // kernel/io.cpp reads them as silence meanwhile, voices_silenced().)
     static bool muted = false;
-    if (const bool m = g_screen != Screen::kNone && !want_hold(); m != muted) {
+    // (and for half a second into the run: the arcade's mission-start sound bite starts just as our screen goes)
+    const bool starting = g_phase == Phase::kRun && g_vb - g_phase_vb < 30;
+    if (const bool m = (g_screen != Screen::kNone && !want_hold()) || starting; m != muted) {
         muted = m;
         g_voices_silenced = m;
         audio::apu::set_game_muted(m);

@@ -1626,6 +1626,7 @@ constexpr u64 kGsHudTextures[] = {
     0xe6d51e644fc7bffeull,  // tutorial: banner behind a lesson's name
     0xa23942c5f5756af0ull,  // tutorial: lesson names, arrows
 };
+std::atomic<bool> g_hide_p2_status{false};  // (hide_p2_status)
 constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull, kGsPanelAtlas2 = 0xdf57be6d336d659cull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
 // screen's metal background, the instruction screens' metal frame bands.
@@ -2184,6 +2185,10 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool full_read = (stretch && (g_cur_wide < 1.0f || copies_wide)) || screen_effect || feedback_sprites;
     u.wide = full_read ? -1.0f : g_cur_wide;
     if (d.surf.width == 640 && d.surf.height == 480) note_game_cursor(d);
+    // Training's Combat Exercise is P1's alone: P2's status line ("PRESS START BUTTON", bottom right) is left out.
+    if (g_hide_p2_status.load(std::memory_order_relaxed) && d.flat2d && d.by0 >= 420.0f && d.bx0 >= 400.0f &&
+        (g_draw_tex0_hash == 0x72f260380d5c0badull || g_draw_tex0_hash == 0xcb69e3a8088bcee6ull))
+        g_skip_draw = true;
     // GSQUAD_SKIP_TEX=hex[,hex] (testing): draws whose first texture has that hash (h0 in draws.txt) or guest address
     // are left out.
     if (static const char* sk = std::getenv("GSQUAD_SKIP_TEX"); sk) {
@@ -4546,6 +4551,7 @@ void display_done(int slot, dev::Sync fence) {
     g_slots[slot].read_fence = fence;
 }
 
+void hide_p2_status(bool hide) { g_hide_p2_status = hide; }
 void alias_texture(const u8* now, const u8* orig, size_t n) {
     static std::mutex m;
     std::lock_guard<std::mutex> lock(m);
