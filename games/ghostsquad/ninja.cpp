@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 45;
+constexpr int kVersion = 47;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -974,23 +974,58 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             if (wi < ne.size()) own_ref = NN(ne[wi].second.sub(0x40, ne[wi].second.n - 0x40)).joints(), exact = !own_ref.empty();
         } catch (const std::exception&) {
         }
+        // (Matrices are numbered over the joints a model has: the normal Wii KUROFUKU has no chest joint, so its
+        //  numbers run one past its Paradise woman's from there on. Her joints are paired with its by leaving out the
+        //  one of hers that fits best; that joint follows its parent's.)
+        const auto mine = nn.joints();
+        std::map<int, int> jmap;  // (her joint -> the reference's)
+        for (const auto& [m, pj] : mine) jmap[m] = m;
+        if (exact && own_ref.size() + 1 == mine.size() && mine.count(0) && own_ref.count(0) && mine.at(0)[1] > 0.1f) {
+            const float sc = own_ref.at(0)[1] / mine.at(0)[1];
+            int best = -1;
+            float best_d = 1e30f;
+            for (const auto& [r, unused] : mine) {
+                float d = 0;
+                bool ok = r > 0;
+                for (const auto& [m, pj] : mine) {
+                    if (m == r) continue;
+                    const auto it = own_ref.find(m < r ? m : m - 1);
+                    if (it == own_ref.end()) { ok = false; break; }
+                    for (int c = 0; c < 3; ++c) d += std::fabs(it->second[size_t(c)] - sc * pj[size_t(c)]);
+                }
+                if (ok && d < best_d) best_d = d, best = r;
+            }
+            if (best > 0) {
+                for (auto& [m, to] : jmap) to = m < best ? m : m - 1;
+                const int up = parent(best);
+                jmap[best] = up >= 0 && up < best ? up : best - 1;
+                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu: own joint %d left out of the fit\n", spec.name, k, best);
+            } else exact = false;
+        } else if (exact && own_ref.size() != mine.size()) exact = false;
         const auto& rj = exact ? own_ref : ref;
-        if (const auto mine = nn.joints(); !rj.empty() && mine.size() == rj.size() && mine.count(0) && mine.at(0)[1] > 0.1f &&
-                                           (exact || std::fabs(rj.at(0)[1] / mine.at(0)[1] - 1.0f) > 0.05f)) {
+        if (!rj.empty() && mine.count(0) && rj.count(0) && mine.at(0)[1] > 0.1f &&
+            (exact || (mine.size() == rj.size() && std::fabs(rj.at(0)[1] / mine.at(0)[1] - 1.0f) > 0.05f))) {
             const auto& ref = rj;
             const float sc = ref.at(0)[1] / mine.at(0)[1];
+            auto rpos = [&](int m) -> const std::array<float, 3>* {
+                const auto j = jmap.find(m);
+                const auto it = j == jmap.end() ? ref.end() : ref.find(j->second);
+                return it == ref.end() ? nullptr : &it->second;
+            };
             float worst = 0;
             for (const auto& [m, pj] : mine)
-                for (int c = 0; c < 3; ++c) worst = std::max(worst, std::fabs(ref.at(m)[size_t(c)] - pj[size_t(c)]));
+                if (const auto* q = rpos(m))
+                    for (int c = 0; c < 3; ++c) worst = std::max(worst, std::fabs((*q)[size_t(c)] - pj[size_t(c)]));
             if (worst > 1e-3f) {
-                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu fitted (scale %.3f)\n", spec.name, k, sc);
+                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s model %zu fitted (scale %.3f%s)\n", spec.name, k, sc, exact ? "" : ", male skeleton");
                 for (Tri& tri : all)
                     for (Vtx& v : tri.v) {
                         float d[3] = {0, 0, 0}, tw = 0;
                         for (const auto& [m, x] : v.w) {
-                            const auto a = ref.find(m), bj = mine.find(m);
-                            if (a == ref.end() || bj == mine.end()) continue;
-                            for (int c = 0; c < 3; ++c) d[c] += x * (a->second[size_t(c)] - sc * bj->second[size_t(c)]);
+                            const auto* q = rpos(m);
+                            const auto bj = mine.find(m);
+                            if (!q || bj == mine.end()) continue;
+                            for (int c = 0; c < 3; ++c) d[c] += x * ((*q)[size_t(c)] - sc * bj->second[size_t(c)]);
                             tw += x;
                         }
                         for (int c = 0; c < 3; ++c) v.pos[c] = v.pos[c] * sc + (tw > 0 ? d[c] / tw : 0.0f);
