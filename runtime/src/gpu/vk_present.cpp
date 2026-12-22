@@ -479,7 +479,10 @@ bool ui_ready() {
     static const char* fs = "#version 450\n"
                             "layout(set=0, binding=0) uniform sampler2D tex;\n"
                             "layout(location=0) in vec2 vt; layout(location=1) in vec4 vc; layout(location=0) out vec4 o;\n"
-                            "void main() { o = vc * texture(tex, vt); }\n";
+                            "void main() { o = vc * texture(tex, vt);\n"
+                         // (dithered by half a step of the 8-bit picture, as blended: the stretched dark pictures' gradients band otherwise)
+                         "  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;\n"
+                         "  o.rgb += n / (255.0 * max(o.a, 0.02)); }\n";
     shaderc_compiler_t sc = shaderc_compiler_initialize();
     const std::vector<uint32_t> vspv = ui_spirv(sc, vs, shaderc_vertex_shader, "menu.vert"),
                                 fspv = ui_spirv(sc, fs, shaderc_fragment_shader, "menu.frag");
