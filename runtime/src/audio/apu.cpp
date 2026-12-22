@@ -74,6 +74,11 @@ enum Env { E_OFF, E_DELAY, E_ATTACK, E_HOLD, E_DECAY, E_SUSTAIN, E_RELEASE, E_FO
 // Notifiers: 16 bytes each at FENADDR, 4 per voice after 2 global ones.
 constexpr int kNotifierSslaDone = 0;
 
+// set_game_muted: the sound effects (voices too) faded out / back over ~50 ms, a step per VP frame; music plays on.
+std::atomic<bool> g_game_muted{false};
+float g_sfx_mute_gain = 1.0f;
+// (A sound effect started while muted stays silent to its end -- VoiceHost::muted.)
+
 struct VoiceHost {
     // Linear interpolation between source samples a (position 0) and b (position 1).
     float a[2] = {}, b[2] = {};
@@ -87,6 +92,7 @@ struct VoiceHost {
     uint32_t adpcm_key = ~0u;
     int16_t adpcm[65 * 2] = {};
     bool locked = false;
+    bool muted = false;  // started while set_game_muted: a sound effect that stays silent to its end
 };
 
 std::mutex g_m;  // registers, voice memory updates, VP state
@@ -256,6 +262,7 @@ void voice_on(uint32_t arg) {
     }
     vset(v, V_OFFSET, 0xFFFFFF, 0);  // CBO
     reset_host(v);
+    g_vh[v].muted = g_game_muted.load(std::memory_order_relaxed);
     notifiers_in_progress(v);
     // Envelope start states and their initial counts.
     const uint32_t ea = arg >> 28, ef = (arg >> 24) & 0xF;
@@ -683,17 +690,14 @@ float attenuate(uint32_t vol) {
 }
 
 float g_music_volume = 1.0f, g_sfx_volume = 1.0f;
-// set_game_muted: the sound effects (voices too) faded out / back over ~50 ms, a step per VP frame; music plays on.
-std::atomic<bool> g_game_muted{false};
-float g_sfx_mute_gain = 1.0f;
 
 // Music = streams and the stereo looping 16-bit buffers the CRI middleware decodes its ADX
 // music / movie sound into; sound effects = the rest (mono ADPCM effects and voices).
 // Multipass voices only carry submixes of other voices (already scaled).
+bool is_music(uint32_t fmt) { return (fmt & FMT_STREAM) || ((fmt & FMT_STEREO) && (fmt & FMT_LOOP) && (fmt >> 30) != 2); }
 float category_gain(uint32_t fmt) {
     if (fmt & FMT_MULTIPASS) return 1.0f;
-    const bool music = (fmt & FMT_STREAM) || ((fmt & FMT_STEREO) && (fmt & FMT_LOOP) && (fmt >> 30) != 2);
-    return music ? g_music_volume : g_sfx_volume * g_sfx_mute_gain;
+    return is_music(fmt) ? g_music_volume : g_sfx_volume * g_sfx_mute_gain;
 }
 
 void process_voice(uint16_t v, float (*mix)[kFrame]) {
@@ -760,7 +764,8 @@ void process_voice(uint16_t v, float (*mix)[kFrame]) {
     if (is3d)
         for (int i = 0; i < 4; ++i) bin[i] = g_hrtf_submix[i];
     const int ch = stereo ? 2 : 1;
-    const float cat = category_gain(fmt);
+    float cat = category_gain(fmt);
+    if (g_vh[v].muted && !(fmt & FMT_MULTIPASS) && !is_music(fmt)) cat = 0;  // (a sound effect started while muted)
     for (int b = 0; b < 8; ++b) {
         const float att = attenuate(vol[b]);
         if (att == 0.0f) continue;
