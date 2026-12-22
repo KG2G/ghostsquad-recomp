@@ -1570,11 +1570,15 @@ void draw_match(Draw& d) {
     draw_clock(d);
     // the turn's score, top left (the Wii's HUD score box: TRAINING's SCORE plate, ANIME_GAME's small digits 171-180 =
     // 9..0; the game's own HUD is left out on the range but for its weapon panel)
-    d.sprite(s, kTmScoreBox, 16, 15, 0.91f);
+    // (widescreen: out at the picture's left edge, as the game's own HUD panels)
     {
+        const float x = -std::floor(game_overlay::screen_side());
+        d.clip_ext = 4000;
+        d.sprite(s, kTmScoreBox, x + 16, 15, 0.91f);
         const std::string v = std::to_string(g_m.score);
         for (size_t i = 0; i < v.size(); ++i)
-            if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), 22 + 10.5f * float(i), 37, 0.34f);
+            if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), x + 22 + 10.5f * float(i), 37, 0.34f);
+        d.clip_ext = 0;
     }
     if (st == MP::kShoot || st == MP::kTail) {  // "N hit"
         char n[8];
