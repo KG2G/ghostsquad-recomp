@@ -1119,6 +1119,42 @@ void output(const float* buf, int frames) {
     }
 }
 
+// Our own music (host_music): mixed into what goes out; made alone while the game's sound stands still (held).
+struct HostMusic {
+    std::shared_ptr<const std::vector<float>> pcm;
+    size_t loop_from = 0, pos = 0;
+    float gain = 0, target = 0;
+    std::vector<std::pair<std::shared_ptr<const std::vector<float>>, size_t>> sfx;  // (playing: sound, position)
+} g_host;
+std::mutex g_host_m;
+std::atomic<bool> g_host_paused{false};  // (the pause menu: our music waits, where it was)
+bool host_mix(float* buf, int frames) {  // (adds; false: nothing to play)
+    if (g_host_paused.load(std::memory_order_relaxed)) return false;
+    std::lock_guard lk(g_host_m);
+    HostMusic& h = g_host;
+    bool any = false;
+    for (auto& [pcm, pos] : h.sfx) {
+        const size_t n = pcm->size() / 2;
+        for (int i = 0; i < frames && pos < n; ++i, ++pos)
+            buf[2 * i] += (*pcm)[2 * pos] * g_sfx_volume, buf[2 * i + 1] += (*pcm)[2 * pos + 1] * g_sfx_volume;
+        any = true;
+    }
+    std::erase_if(h.sfx, [](const auto& e) { return e.second >= e.first->size() / 2; });
+    if (!h.pcm || h.pcm->empty() || (h.gain <= 0 && h.target <= 0)) {
+        h.pos = 0;  // (silent: from the start next time)
+        return any;
+    }
+    const size_t n = h.pcm->size() / 2;
+    const float step = 1.0f / (0.3f * 48000.0f);
+    for (int i = 0; i < frames; ++i) {
+        h.gain = h.target > h.gain ? std::min(h.target, h.gain + step) : std::max(h.target, h.gain - step);
+        if (h.pos >= n) h.pos = h.loop_from < n ? h.loop_from : 0;
+        const float g = h.gain * g_music_volume;
+        buf[2 * i] += (*h.pcm)[2 * h.pos] * g, buf[2 * i + 1] += (*h.pcm)[2 * h.pos + 1] * g;
+        ++h.pos;
+    }
+    return true;
+}
 std::atomic<bool> g_quit{false}, g_thread_done{false};
 std::atomic<bool> g_paused{false};  // the pause menu
 // Deterministic mode (det.h): one chunk of voice processing per 256 samples of virtual time, run as an event on
@@ -1272,6 +1308,14 @@ void frame_thread() {
             return;
         }
         if (g_paused.load(std::memory_order_relaxed)) {  // the pause menu: the voices stand still
+            // (our own music plays on alone, at the device's pace)
+            if (g_stream && SDL_GetAudioStreamQueued(g_stream) < kTargetQueued) {
+                std::fill(std::begin(buf), std::end(buf), 0.0f);
+                if (host_mix(buf, kFrame * kFramesPerChunk)) {
+                    output(buf, kFrame * kFramesPerChunk);
+                    continue;
+                }
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
             next = Clock::now();
             continue;
@@ -1349,6 +1393,7 @@ void frame_thread() {
             }
         }
         if (g_stream && SDL_GetAudioStreamQueued(g_stream) == 0) ++g_stat.underruns;
+        host_mix(buf, kFrame * kFramesPerChunk);
         output(buf, kFrame * kFramesPerChunk);
     }
 }
@@ -1447,6 +1492,20 @@ void set_paused(bool paused) {
 }
 void set_volume(float v) { g_volume = v; }
 void set_game_muted(bool muted) { g_game_muted = muted; }
+void host_music(std::shared_ptr<const std::vector<float>> pcm, size_t loop_from) {
+    std::lock_guard lk(g_host_m);
+    g_host.pcm = std::move(pcm), g_host.loop_from = loop_from, g_host.pos = 0;
+}
+void host_music_pause(bool paused) { g_host_paused = paused; }
+void host_sfx(std::shared_ptr<const std::vector<float>> pcm) {
+    if (!pcm || pcm->empty()) return;
+    std::lock_guard lk(g_host_m);
+    if (g_host.sfx.size() < 8) g_host.sfx.emplace_back(std::move(pcm), 0);
+}
+void host_music_on(bool on) {
+    std::lock_guard lk(g_host_m);
+    g_host.target = on ? 1.0f : 0.0f;
+}
 void set_music_volume(float v) { g_music_volume = v; }
 void set_sfx_volume(float v) { g_sfx_volume = v; }
 void set_request_tag(uint32_t cmd) { g_request_tag.store(cmd, std::memory_order_relaxed); }

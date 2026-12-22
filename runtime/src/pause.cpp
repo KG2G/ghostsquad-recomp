@@ -61,6 +61,7 @@ void set(bool paused) {
     std::lock_guard lk(g_m);
     g_menu = paused;
     g_menu_open = paused;
+    audio::apu::host_music_pause(paused);
     apply(g_menu || g_hold || g_game, (g_hold || g_game) && !paused ? " (still held)" : "");
 }
 
