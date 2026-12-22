@@ -21,6 +21,9 @@ void shutdown();
 // The pause menu: no sound is made while paused (what was queued is dropped).
 void set_paused(bool paused);
 // Output volume (1 = 100%), live.
+// The game's sound silenced (faded out over ~50 ms; back likewise) while a game screen covers what the game does
+// behind it (training.cpp: the arcade's way into the Combat Exercise behind its loading picture).
+void set_game_muted(bool muted);
 void set_volume(float v);
 // Music (the game's stereo stream buffers: music, movie sound) and sound effects (everything
 // else, voices included), each relative to the output volume; live.
