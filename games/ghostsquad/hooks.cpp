@@ -18,6 +18,7 @@
 #include "gsq/recomp.h"
 #include "game_state.h"
 #include "ninja.h"
+#include "training.h"
 #include "kernel/mm.h"
 #include "kernel/ps.h"
 #include "scheduler.h"
@@ -127,7 +128,8 @@ void apply_game_options() {
     (void)parsed;
     for (size_t i = 0; i < std::size(kOpts); ++i)
         if (values[i] >= 0 && rd<uint8_t>(kOpts[i].addr) != values[i]) wr<uint8_t>(kOpts[i].addr, uint8_t(values[i]));
-    static const bool freeplay = std::getenv("GSQUAD_FREEPLAY") && !std::strcmp(std::getenv("GSQUAD_FREEPLAY"), "1");
+    // (Training mode: always free, as on the Wii)
+    static const bool freeplay = (std::getenv("GSQUAD_FREEPLAY") && !std::strcmp(std::getenv("GSQUAD_FREEPLAY"), "1")) || training::on();
     if (freeplay) {
         if (rd<uint8_t>(0x4472DF) != 1) wr<uint8_t>(0x4472DF, 1);
         if (rd<uint8_t>(0x4B9E87) != 1) wr<uint8_t>(0x4B9E87, 1);
@@ -530,15 +532,15 @@ bool wii_mode_on() {
     return on;
 }
 void wii_flow() {
-    if (wii_mode_on() && rd<uint8_t>(0x447265) != 0) wr<uint8_t>(0x447265, 0);
+    if ((wii_mode_on() || training::on()) && rd<uint8_t>(0x447265) != 0) wr<uint8_t>(0x447265, 0);
 }
 bool wii_profile_menu(Cpu& c) {
-    if (!wii_mode_on()) return false;
+    if (!wii_mode_on() && !training::on()) return false;
     c.esp += 4;  // (returned)
     return true;
 }
 void wii_next_state(Cpu& c) {
-    if (!wii_mode_on() || c.eax != 2) return;
+    if ((!wii_mode_on() && !training::on()) || c.eax != 2) return;
     const int32_t st = rd<int32_t>(c.ecx);
     if (st != 3 && st != 4) return;
     c.eax = 7;
@@ -747,6 +749,7 @@ void per_vblank() {
     game_outputs();
     wii_flow();
     wii_loadout();
+    training::per_vblank(vb);
     cheats();
     remember_outputs();
     // Open files: a line each time a new hundred is passed (a leak shows as a climbing count; at the system's limit,
@@ -1369,6 +1372,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x000d6590: return wii_dry_click(c);  // (and ninja_cry)
         case 0x00038fa0: return wii_profile_menu(c);
         case 0x0007e090: wii_next_state(c); return false;
+        case 0x000d07e0: case 0x00099ad0: case 0x000999d0: case 0x0006c680: case 0x0009c280: return training::guest_hook(c, entry);
         case 0x0009ab50: return ninja_costume(c, 0x22C038);
         case 0x0009ab90: return ninja_costume(c, 0x22C0B8);
         case 0x00082690: aim_calibrated(c); return false;

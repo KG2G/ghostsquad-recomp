@@ -18,7 +18,7 @@ namespace gsq::pause {
 namespace {
 std::atomic<bool> g_active{false};
 std::mutex g_m;
-bool g_menu = false, g_hold = false;  // (g_m) the two reasons to stand still: the pause menu, a hold
+bool g_menu = false, g_hold = false, g_game = false;  // (g_m) the reasons to stand still: the pause menu, a hold, a game screen
 }
 
 bool active() { return g_active.load(std::memory_order_relaxed); }
@@ -61,7 +61,7 @@ void set(bool paused) {
     std::lock_guard lk(g_m);
     g_menu = paused;
     g_menu_open = paused;
-    apply(g_menu || g_hold, g_hold && !paused ? " (still held)" : "");
+    apply(g_menu || g_hold || g_game, (g_hold || g_game) && !paused ? " (still held)" : "");
 }
 
 void hold(bool on) {
@@ -70,13 +70,25 @@ void hold(bool on) {
     if (netplay::in_game()) return;  // (netplay: the game's own frames wait instead; a stop here would differ between the PCs)
     std::lock_guard lk(g_m);
     g_hold = on;
-    apply(g_menu || g_hold, on ? " (held while shaders build)" : "");
+    apply(g_menu || g_hold || g_game, on ? " (held while shaders build)" : "");
     // The start-up hold is over: the game's threads get NT's anti-starvation boost from here on rather than from
     // the first stage (~5 s later). After a long hold (a first launch's shader build) some game threads waited
     // 5.4-5.9 s for a turn until then (every such Windows log), and the crash seen only on those launches --
     // the USB driver's transfers timing out (0.45 s without the driver re-queueing any after the hold), its
     // clean-up then walking a freed descriptor (fn_001ac5a4, "unmapped guest memory 7ffffff8") -- fits that.
     if (!on) sched::anti_starvation(true);
+}
+
+void game_hold(bool on) {
+    if (netplay::in_game()) return;
+    std::lock_guard lk(g_m);
+    if (g_game == on) return;
+    g_game = on;
+    apply(g_menu || g_hold || g_game, on ? " (held for a game screen)" : "");
+}
+bool game_held() {
+    std::lock_guard lk(g_m);
+    return g_game && !g_menu;
 }
 
 }  // namespace gsq::pause

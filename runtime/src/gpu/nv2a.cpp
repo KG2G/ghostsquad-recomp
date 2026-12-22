@@ -39,6 +39,7 @@
 namespace gsq::gpu::pgraph::glb { uint64_t draw_count(); }
 #include "gpu/timed_device.h"
 #include "pause_menu.h"
+#include "game_overlay.h"
 #include "scheduler.h"
 #include "gpu/crosshair_image.h"
 #include "io/jvs.h"
@@ -1860,6 +1861,13 @@ bool init(SDL_Window* window) {
 
 namespace {
 // The picture's rectangle in the window (its own aspect ratio, letterboxed).
+void picture_rect(float w, float h, float& x, float& y, float& pw, float& ph);
+// What is drawn over the picture: the game module's screen (game_overlay, on the game's 4:3 part of the picture
+// at x, y, pw, ph) and the pause menu over it.
+std::shared_ptr<const dev::UiDraw> overlay_ui(float x, float y, float pw, float ph) {
+    const float gw = std::min(pw, ph * 4.0f / 3.0f);
+    return game_overlay::combined(x + (pw - gw) / 2, y, gw, ph, pause_menu::ui());
+}
 void picture_rect(float w, float h, float& x, float& y, float& pw, float& ph) {
     const float aspect = float(g_src_w) / float(std::max(1, g_src_h));
     const float sc = std::min(w / aspect, h);
@@ -2539,7 +2547,7 @@ void draw_picture() {
             }
         }
     }
-    if (const auto ui = pause_menu::ui()) draw_ui_gl(*ui, w, h);  // the pause menu, over everything
+    if (const auto ui = overlay_ui(x, y, pw, ph)) draw_ui_gl(*ui, w, h);  // the game module's screen, the pause menu: over everything
 }
 }  // namespace
 
@@ -3101,7 +3109,8 @@ bool present() {
             vkp::note_screen_meta(g_tick_ns.load(std::memory_order_relaxed), vb, cnt);
         }
         if (due_tick_ns) vkp::set_present_not_before(due_tick_ns + s64(due_ms * 1e6));
-        vkp::present(x, y, pw, ph, rects, images, pause_menu::ui().get());
+        const auto ui = overlay_ui(x, y, pw, ph);
+        vkp::present(x, y, pw, ph, rects, images, ui.get());
         if (due_tick_ns) learn(double(vkp::present_ready_ns() - due_tick_ns) / 1e6);
     } else
 #endif
