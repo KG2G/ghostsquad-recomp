@@ -439,7 +439,8 @@ void dxt5_texels(const uint8_t* b, uint8_t (*t)[4]) {
     }
 }
 constexpr int kLabelTex = 9, kLabelSprite = 187, kLabelX = 309, kLabelY = 365, kLabelW = 150, kLabelH = 30, kTexSize = 1024;
-constexpr int kLabelVersion = 1;  // (the written file's; a newer one is written again)
+long g_range_obj = -1;  // (the range room's object index in mdl_stage1.bin's set, -1: none)
+constexpr int kLabelVersion = 3;  // (the written files'; a newer one is written again. 2: the firing range room, 3: its light pools added on)
 const fs::path kOverlay = "work/wiidata/training";
 
 bool make_level_label(std::vector<uint8_t>& a) {
@@ -1184,6 +1185,74 @@ int qte_result() {
     return rd<int32_t>(d + 4 + 0xC);
 }
 
+// ---- The firing range (Shooting Match, Quick Hit): mission 1 started as for the exercise, but the scene holds only the
+// range's room (ninja::convert_range: appended to the stage set), no props (oso area), no route events, the path still,
+// and the camera pinned where the Wii puts it: (0, 1.5, 0) looking down -z, fov 60 degrees (Wii 0x801a79e4).
+bool g_range = false;
+uint32_t g_range_mem = 0;  // pool: [0] the scene list {room, -1}, [8] position, [0x14] rotation, [0x20] interest
+uint32_t g_scene_saved = 0;
+constexpr uint32_t kSceneTable = 0x2D50D0, kLightTable = 0x2DF258;  // (by stage id; mission 1 = 0)
+uint32_t g_light_saved = 0;
+constexpr uint32_t kAmbientLight = 0x45B4D0 + 32 * 0x74;  // (light 32 = the scene ambient; lights 0x74 each, D3DLIGHT8 at +8: ambient +0x2C)
+float g_ambient_saved[3] = {};  // (by stage id: mission 1 = stage 0)
+void range_set(bool on) {
+    if (on == g_range) return;
+    if (on) {
+        if (g_range_obj < 0) return;
+        if (!g_range_mem) g_range_mem = kernel::mm::pool_alloc(0x60);
+        if (!g_range_mem) return;
+        wr<uint32_t>(g_range_mem, 0x00040000u | uint32_t(g_range_obj)), wr<uint32_t>(g_range_mem + 4, 0xFFFFFFFFu);
+        const float v[9] = {0, 1.5f, 0, 0, 0, 0, 0, 1.5f, -1};
+        for (int i = 0; i < 9; ++i) wr<float>(g_range_mem + 8 + 4 * uint32_t(i), v[i]);
+        g_scene_saved = rd<uint32_t>(kSceneTable);
+        wr<uint32_t>(kSceneTable, g_range_mem);
+        // Its lights: the stage's light list (scnobj_light_table, by stage; records {object, count, light numbers[8]})
+        // has no record for the appended room (unlit = black but for the material's emissive): light 32, as every
+        // stage piece has. Light 32 is the scene ambient (flag 0x08: fn_000885D0 -> D3DRS_AMBIENT from its ambient
+        // colour); the room's materials take ambient and diffuse from the vertex colour, so a white ambient = the Wii's
+        // unlit look (texture x baked vertex colour). range_light() keeps it white while the range runs.
+        const uint32_t l = g_range_mem + 0x40;
+        wr<uint32_t>(l, 0x00040000u | uint32_t(g_range_obj)), wr<uint32_t>(l + 4, 1);
+        wr<uint32_t>(l + 8, 0xFFFFFF20u), wr<uint32_t>(l + 12, 0xFFFFFFFFu);
+        wr<uint32_t>(l + 16, 0xFFFFFFFFu);
+        g_light_saved = rd<uint32_t>(kLightTable);
+        wr<uint32_t>(kLightTable, l);
+        for (uint32_t k = 0; k < 3; ++k) g_ambient_saved[k] = rd<float>(kAmbientLight + 0x2C + 4 * k);
+    } else {
+        wr<uint32_t>(kSceneTable, g_scene_saved);
+        wr<uint32_t>(kLightTable, g_light_saved);
+        for (uint32_t k = 0; k < 3; ++k) wr<float>(kAmbientLight + 0x2C + 4 * k, g_ambient_saved[k]);
+    }
+    g_range = on;
+    gpu::pgraph::glb::hide_hud(on);
+    std::fprintf(stderr, "[training] firing range %s\n", on ? "on" : "off");
+}
+void range_light() {
+    if (!g_range) return;
+    // (0.55: the Wii's picture -- its ceiling and floor about as dark; 1 would be the baked colours as they are)
+    static const float a = std::getenv("GSQUAD_TEST_RANGE_AMB") ? std::strtof(std::getenv("GSQUAD_TEST_RANGE_AMB"), nullptr) : 0.55f;
+    for (uint32_t k = 0; k < 3; ++k) wr<float>(kAmbientLight + 0x2C + 4 * k, a);
+}
+bool range_oso_area(Cpu& c) {  // fn_00095a30(stage, edx route) -> the route's prop area: none on the range
+    if (!g_range) return false;
+    c.eax = 0;
+    c.esp += 4;
+    return true;
+}
+bool range_camera(Cpu& c, uint32_t entry) {  // set_camera_normal(pos*, rot*) / set_camera_lookat(pos*, interest*, roll)
+    if (!g_range) return false;
+    wr<uint32_t>(c.esp + 4, g_range_mem + 8);
+    if (entry == 0x00028c00) wr<uint32_t>(c.esp + 8, g_range_mem + 0x14);
+    else wr<uint32_t>(c.esp + 8, g_range_mem + 0x20), wr<float>(c.esp + 12, 0.0f);
+    return false;
+}
+bool range_fov(Cpu& c) {  // set_camera_fovx(float radians)
+    // (67 degrees: the room as big as in the Wii's (16:9) picture; its own camera says 60 over a 4:3 view)
+    static const float fov = std::getenv("GSQUAD_TEST_RANGE_FOV") ? std::strtof(std::getenv("GSQUAD_TEST_RANGE_FOV"), nullptr) * 0.017453293f : 1.1693706f;
+    if (g_range) wr<float>(c.esp + 4, fov);
+    return false;
+}
+
 void start_exercise() {
     g_result_started = false;
     std::fprintf(stderr, "[training] Combat Exercise, level %d, player %d\n", g_level + 1, g_player + 1);
@@ -1333,6 +1402,10 @@ bool route_from_index(Cpu& c) {  // fn_000999d0(id) -> route record
 // the guards met on the way to the basement door aren't part of the exercise. The second route's enemies (the
 // basement Time Attack on) come after.
 bool route_events(Cpu& c) {
+    if (g_range) {  // (the range: no events at all)
+        c.esp += 4;
+        return true;
+    }
     if (g_phase != Phase::kRun || !g_route_a) return false;
     const uint32_t rec = rd<uint32_t>(c.esp + 4), o = ram(rec) ? rd<uint32_t>(rec + 0xF4) : 0;
     if (!ram(o) || rd<uint32_t>(o + 0x100) != g_route_a || rd<float>(o + 0x10C) < 1100.0f) return false;
@@ -1411,6 +1484,7 @@ fs::path overlay_dir() {
         if (std::ifstream f(stamp); f) f >> v;
         if (v == kLabelVersion && fs::is_regular_file(file, ec)) {
             dir = kOverlay;
+            if (std::ifstream r(kOverlay / "range.txt"); r) r >> g_range_obj;
             return;
         }
         std::vector<uint8_t> a = read_all(media_dir() / "spr_anime_game.xts");
@@ -1421,6 +1495,16 @@ fs::path overlay_dir() {
         fs::create_directories(kOverlay, ec);
         std::ofstream o(file, std::ios::binary);
         o.write(reinterpret_cast<const char*>(a.data()), std::streamsize(a.size()));
+        // The firing range's room (Shooting Match, Quick Hit): appended to mission 1's stage set.
+        fs::remove(kOverlay / "range.txt", ec);
+        try {
+            g_range_obj = ninja::convert_range("work/wiidata/files", media_dir(), kOverlay);
+            std::ofstream(kOverlay / "range.txt") << g_range_obj << '\n';
+        } catch (const std::exception& e) {
+            g_range_obj = -1;
+            for (const char* f : {"mdl_stage1.bin", "tex_stage1.bin"}) fs::remove(kOverlay / f, ec);
+            std::fprintf(stderr, "[training] the firing range's room isn't converted (%s): no Shooting Match / Quick Hit\n", e.what());
+        }
         std::ofstream s(stamp);
         s << kLabelVersion << '\n';
         if (!o || !s) {
@@ -1443,6 +1527,9 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0006c680: return attack_interval(c);
         case 0x0009c280: return route_events(c);
         case 0x000b84f0: return result_bonus(c);
+        case 0x00095a30: return range_oso_area(c);
+        case 0x00028c00: case 0x00028dc0: return range_camera(c, entry);
+        case 0x00029730: return range_fov(c);
     }
     return false;
 }
@@ -1485,6 +1572,7 @@ void held_tick() {
 void per_vblank(unsigned long vblank) {
     if (!on()) return;
     g_vb = vblank;
+    range_light();
     static bool first = true;
     if (first) {
         first = false;
@@ -1508,7 +1596,10 @@ void per_vblank(unsigned long vblank) {
         if (const char* t = std::getenv("GSQUAD_TRAINING_OPEN"))
         {
             // (start: the exercise at once -- test scripts run by vblanks, which stand still while a menu holds the game)
-            if (!std::strcmp(t, "start")) {
+            if (!std::strcmp(t, "range")) {  // (the firing range's room, nothing else yet)
+                start_exercise();
+                range_set(true);
+            } else if (!std::strcmp(t, "start")) {
                 // (GSQUAD_TRAINING_PLAYER=2: P2 plays it)
                 if (const char* w = std::getenv("GSQUAD_TRAINING_PLAYER"); w && *w == '2') g_player = 1;
                 start_exercise();

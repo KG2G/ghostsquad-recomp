@@ -385,7 +385,10 @@ bool resolve_object_path(const std::string& p, fs::path& out) {
         out = resolve_ci(rest.substr(0, cut), cut == std::string::npos ? "" : rest.substr(cut + 1));
         return true;
     }
-    return to_host(p, out);
+    const bool r = to_host(p, out);
+    if (static const bool tr = std::getenv("GSQUAD_TRACE_OPENS") != nullptr; tr)  // (testing) each path looked up
+        std::fprintf(stderr, "[open] %.2f s: %s -> %s\n", log::uptime(), p.c_str(), out.string().c_str());
+    return r;
 }
 
 void write_iosb(u32 iosb, u32 status, u32 info) {

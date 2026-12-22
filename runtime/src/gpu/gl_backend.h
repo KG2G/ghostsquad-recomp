@@ -45,6 +45,7 @@ void alias_texture(const u8* now, const u8* orig, size_t n);
 // These players' status lines ("PRESS START BUTTON", their bottom corner) left out: bit 0 P1, bit 1 P2 (Training:
 // the Combat Exercise is one player's).
 void hide_status(unsigned players);
+void hide_hud(bool on);  // (Training's firing range: the game's 2D HUD left out)
 // Widescreen HUD: the next GPU-path draw's triangles as 640x480 screen bounds
 // {x0, y0, x1, y1} with their corner vertices (3 per triangle, relative to the draw's
 // lowest index) and its vertex count; empty: no per-triangle data.

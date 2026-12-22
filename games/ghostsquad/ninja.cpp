@@ -174,9 +174,10 @@ int w2a(int w) {
 // ---- Wii NN models ---------------------------------------------------------------------------------
 struct Vtx {
     float pos[3], nrm[3], uv[2], uv1[2] = {0, 0};  // (uv1: the second set, a decal stage's)
+    uint32_t col = 0xFFFFFFFFu;  // (RGBA8, white when the list has none)
     std::vector<std::pair<int, float>> w;  // (matrix, weight)
 };
-struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; bool uv1 = false; };  // (mesh: its vertex list)
+struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; bool uv1 = false; uint32_t sub = 0; };  // (sub: its subobject's type: 0x101 opaque, 0x104 alpha-tested, 0x102 / 0x201 blended)  // (mesh: its vertex list)
 // decal: the second stage's texture (a name index) when that stage is laid over with the second uv set by its alpha
 // (stage flags 0x0247 in a two-stage material, type bit 0x40000): Paradise's egg helicopter's paint (palm, flowers).
 struct Mat { int diffuse = -1, spec = -1; uint32_t flags = 0; float spec_col[3] = {1, 1, 1}; int decal = -1; };  // indices into the model's texture names; flags: word 0 (0x20000: drawn added on, sparks); spec_col: words 8-10, the specular colour
@@ -277,6 +278,7 @@ struct NN {
     struct List {
         std::vector<std::array<float, 3>> pos, nrm;
         std::vector<std::array<float, 2>> uv, uv1;
+        std::vector<uint32_t> col;  // (baked vertex colours, RGBA8 as read: the training range room)
         std::vector<std::vector<std::pair<int, float>>> w;  // per position (empty: rigid list)
     };
     std::vector<List> lists() const {
@@ -314,6 +316,8 @@ struct NN {
             } else if (cnt[0]) throw Bad("unsupported Wii model");
             for (int j = 0; j < cnt[1]; ++j)
                 l.nrm.push_back({int8_t(b.u8(P(ptr[1]) + 3 * j)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 1)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 2)) / 64.0f});
+            if (kind[2] == 1)
+                for (int j = 0; j < cnt[2]; ++j) l.col.push_back(b.be32(P(ptr[2]) + 4 * size_t(j)));
             for (int j = 0; j < cnt[3]; ++j)
                 l.uv.push_back({int16_t(b.be16(P(ptr[3]) + 4 * j)) / 256.0f, int16_t(b.be16(P(ptr[3]) + 4 * j + 2)) / 256.0f});
             if (kind[4] == 2)
@@ -358,13 +362,13 @@ struct NN {
         return r;
     }
     // A GX display list -> triangles of (pos, nrm, uv) indices.
-    std::vector<std::array<std::array<int, 4>, 3>> prim(uint32_t pi) const {  // (pos, nrm, uv, uv1)
+    std::vector<std::array<std::array<int, 5>, 3>> prim(uint32_t pi) const {  // (pos, nrm, uv, uv1, colour)
         const size_t pd = P(b.be32(P(pPrim) + 8 * pi + 4));
         size_t q = P(b.be32(pd + 4));
         const size_t end = q + b.be32(pd + 8);
         b.need(q, end - q);
         uint32_t lo = 0, hi = 0;
-        std::vector<std::array<std::array<int, 4>, 3>> tris;
+        std::vector<std::array<std::array<int, 5>, 3>> tris;
         auto rd = [&](uint32_t mode) -> int {
             if (mode == 2) return b.u8(q++);
             if (mode == 3) { const int v = b.be16(q); q += 2; return v; }
@@ -388,14 +392,19 @@ struct NN {
             const uint8_t op = cmd & 0xf8;
             const int n = b.be16(q);
             q += 2;
-            std::vector<std::array<int, 4>> vs;
+            std::vector<std::array<int, 5>> vs;
             for (int i = 0; i < n; ++i) {
                 if (lo & 1) q++;
                 for (int k = 0; k < 8; ++k) if (lo & (2u << k)) q++;
-                std::array<int, 4> a;
+                std::array<int, 5> a;
                 a[0] = rd((lo >> 9) & 3);
                 a[1] = rd((lo >> 11) & 3);
-                for (int sh : {13, 15}) if ((lo >> sh) & 3) rd((lo >> sh) & 3);
+                a[4] = -1;
+                for (int sh : {13, 15})
+                    if ((lo >> sh) & 3) {
+                        const int v = rd((lo >> sh) & 3);
+                        if (sh == 13) a[4] = v;
+                    }
                 a[2] = rd(hi & 3);
                 a[3] = -1;
                 for (int k = 1; k < 8; ++k)
@@ -426,9 +435,9 @@ struct NN {
                 if (vl >= ls.size() || pr >= nPrim) throw Bad("damaged Wii model");
                 const List& l = ls[vl];
                 for (const auto& t : prim(pr)) {
-                    Tri tri{type == 0x201 ? 1 : 0, mat, {}, !l.uv.empty(), int(vl), !l.uv1.empty()};
+                    Tri tri{type == 0x201 ? 1 : 0, mat, {}, !l.uv.empty(), int(vl), !l.uv1.empty(), type};
                     for (int c = 0; c < 3; ++c) {
-                        const auto [pi, ni, ti, t1] = t[c];
+                        const auto [pi, ni, ti, t1, ci] = t[c];
                         if (pi < 0 || size_t(pi) >= l.pos.size()) throw Bad("damaged Wii model");
                         Vtx& v = tri.v[c];
                         std::copy(l.pos[pi].begin(), l.pos[pi].end(), v.pos);
@@ -436,6 +445,7 @@ struct NN {
                         else v.nrm[0] = 0, v.nrm[1] = 1, v.nrm[2] = 0;
                         if (ti >= 0 && size_t(ti) < l.uv.size()) std::copy(l.uv[ti].begin(), l.uv[ti].end(), v.uv);
                         else v.uv[0] = v.uv[1] = 0;
+                        if (ci >= 0 && size_t(ci) < l.col.size()) v.col = l.col[size_t(ci)];
                         if (t1 >= 0 && size_t(t1) < l.uv1.size()) std::copy(l.uv1[t1].begin(), l.uv1[t1].end(), v.uv1);
                         else tri.uv1 = false;
                         if (!l.w.empty() && mtx < 0) {
@@ -482,7 +492,7 @@ bool back_copies() {
 }
 
 // ---- arcade object writer --------------------------------------------------------------------------
-struct Templates { std::array<uint32_t, 22> opaque{}, transl{}; Bytes light; };
+struct Templates { std::array<uint32_t, 22> opaque{}, transl{}, added{}; Bytes light; };  // (added: pass 2, drawn added on)
 
 uint32_t pack_normal(const float* n) {
     const float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
@@ -500,14 +510,17 @@ std::array<float, 4> sphere(const std::vector<std::array<float, 3>>& pts) {
     for (const auto& p : pts) c[3] = std::max(c[3], std::sqrt((p[0] - c[0]) * (p[0] - c[0]) + (p[1] - c[1]) * (p[1] - c[1]) + (p[2] - c[2]) * (p[2] - c[2])));
     return c;
 }
-struct OutVtx { float pos[3], nrm[3], uv[2]; std::vector<float> sw; };
+struct OutVtx { float pos[3], nrm[3], uv[2]; std::vector<float> sw; uint32_t col = 0xFFFFFFFFu; };  // (col: D3DCOLOR ARGB, written with `colours`)
 struct OutTri { int pass, mat; OutVtx v[3]; };
 
-Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<int, std::pair<int, int>>& texmap, const Templates& t) {
+Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<int, std::pair<int, int>>& texmap, const Templates& t,
+                   bool colours = false) {
     const int nw = nbones - 1;
-    // (D3D FVF: normal, one uv set, position XYZ / XYZB1 / XYZB2 / XYZB3 by the blend weights)
-    const uint32_t fvf = 0x110 | (nw == 1 ? 0x6 : nw == 2 ? 0x8 : nw == 3 ? 0xa : 0x2);
-    const uint32_t stride = 24 + 4 * uint32_t(nw);
+    // (D3D FVF: normal, one uv set, position XYZ / XYZB1 / XYZB2 / XYZB3 by the blend weights; with `colours` (rigid
+    // only) a diffuse colour after the normal: 0x152, as the arcade stage's vertex-lit pieces)
+    if (colours && nw) throw Bad("unsupported");
+    const uint32_t fvf = colours ? 0x152 : 0x110 | (nw == 1 ? 0x6 : nw == 2 ? 0x8 : nw == 3 ? 0xa : 0x2);
+    const uint32_t stride = 24 + 4 * uint32_t(nw) + (colours ? 4 : 0);
     std::map<std::pair<int, int>, std::vector<const OutTri*>> groups;
     for (const auto& tr : tris) groups[{tr.pass, tr.mat}].push_back(&tr);
     Bytes vb, ib;
@@ -523,16 +536,18 @@ Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<i
         std::vector<std::array<float, 3>> pts;
         for (const OutTri* tri : list)
             for (const OutVtx& v : tri->v) {
-                std::vector<uint32_t> k(8 + v.sw.size());
+                std::vector<uint32_t> k(9 + v.sw.size());
                 std::memcpy(k.data(), v.pos, 12);
                 std::memcpy(k.data() + 3, v.nrm, 12);
                 std::memcpy(k.data() + 6, v.uv, 8);
-                std::memcpy(k.data() + 8, v.sw.data(), 4 * v.sw.size());
+                k[8] = colours ? v.col : 0;
+                std::memcpy(k.data() + 9, v.sw.data(), 4 * v.sw.size());
                 auto [it, fresh] = vmap.emplace(k, int(vmap.size()));
                 if (fresh) {
                     for (float f : v.pos) putf(vb, f);
                     for (int w = 0; w < nw; ++w) putf(vb, v.sw[size_t(w)]);
                     put32(vb, pack_normal(v.nrm));
+                    if (colours) put32(vb, v.col);
                     putf(vb, v.uv[0]);
                     putf(vb, v.uv[1]);
                     pts.push_back({v.pos[0], v.pos[1], v.pos[2]});
@@ -542,7 +557,7 @@ Bytes write_object(const std::vector<OutTri>& tris, int nbones, const std::map<i
             }
         const int ntri = (int(ib.size() / 2) - first) / 3;
         s5.push_back({5, first, ntri, ntri});
-        auto m = key.first ? t.transl : t.opaque;
+        auto m = key.first == 2 ? t.added : key.first ? t.transl : t.opaque;
         const auto tx = texmap.count(key.second) ? texmap.at(key.second) : std::pair{0, -1};
         m[0] = 0;
         if ((m[1] & 0xff00) == 0x5400 && !back_copies()) m[1] |= 0x4;  // (double-sided: no back-face culling)
@@ -2037,6 +2052,155 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
     return true;
 }
 
+// ---- the Training firing range ---------------------------------------------------------------------------
+// The Wii's Shooting Match / Quick Hit room (mdl/objset_stage_training.gos entry "training_stage", its tr_* textures in
+// tex/texset_stage_training.gts) appended to mission 1's stage set as one more object (mdl_stage1.bin, its textures
+// to tex_stage1.bin): the game keeps its media files open from the start, so the room lives in the set all along and
+// is drawn only while a range game runs (training.cpp: the scene list then holds it alone). The Wii's room has no
+// normals: its lighting is baked into vertex colours (the arcade stage's vertex-lit kind, FVF 0x152), plus light pools
+// drawn added on (material flag 0x20000).
+uint32_t convert_range_impl(const fs::path& wii, const fs::path& media, const fs::path& dir) {
+    const bool trace = std::getenv("GSQUAD_TRACE_NINJA") != nullptr;
+    const ArcSet arc(read_file(media / "mdl_stage1.bin"));
+    const Bytes origtex = read_file(media / "tex_stage1.bin");
+    TexBank bank;
+    bank.base = int(View{origtex.data(), origtex.size()}.le32(4));
+    bank.add(wii / "tex" / "texset_stage_training.gts");
+    const Bytes g = read_file(wii / "mdl" / "objset_stage_training.gos");
+    const auto es = set_entries(g);
+    const View* room = nullptr;
+    for (const auto& [unused, e] : es) {
+        std::string nm;
+        for (size_t k = 0; k < 0x40 && e.u8(k); ++k) nm += char(e.u8(k));
+        if (nm == "training_stage") room = &e;
+    }
+    if (!room) throw Bad("no training_stage in the Wii import");
+    const NN nn(room->sub(0x40, room->n - 0x40));
+    // Material templates: the stage set's first plain opaque (0x5400), see-through (0x5401) and added-on (0x1410 /
+    // 0x5410 / 0x14xx) ones.
+    std::array<uint32_t, 22> opaque{}, transl{}, added{};
+    bool have_o = false, have_t = false, have_a = false;
+    for (uint32_t i = 0; i < arc.n; ++i) {
+        const View o = arc.obj(i);
+        for (uint32_t m = o.le32(0x1c); m + 88 <= o.le32(0x20); m += 88) {
+            const uint32_t kind = o.le32(m + 4);
+            std::array<uint32_t, 22>* dst = kind == 0x5400 && !have_o ? &opaque : kind == 0x5401 && !have_t ? &transl : nullptr;
+            if (!dst) continue;
+            for (int k = 0; k < 22; ++k) (*dst)[size_t(k)] = o.le32(m + 4 * uint32_t(k));
+            (kind == 0x5400 ? have_o : have_t) = true;
+        }
+    }
+    if (!have_o) throw Bad("unexpected arcade file");
+    if (!have_t) transl = opaque;
+    // (the added-on kind: none in the stage set; mdl_common's effects 0x1410 with the blended bit 0x1000000 in word 2
+    // = source alpha + destination (the Wii's material: blend SRCALPHA, DSTALPHA on an alpha-less frame buffer). Lit
+    // like the room: its vertex colour and alpha count. (0x5410: an ordinary alpha blend.))
+    {
+        const ArcSet common(read_file(media / "mdl_common.bin"));
+        constexpr uint32_t want_k = 0x1410, want_w = 0x01822400;
+        for (uint32_t i = 0; i < common.n && !have_a; ++i) {
+            const View o = common.obj(i);
+            for (uint32_t m = o.le32(0x1c); m + 88 <= o.le32(0x20) && !have_a; m += 88)
+                if (o.le32(m + 4) == want_k && o.le32(m + 8) == want_w) {
+                    for (int k = 0; k < 22; ++k) added[size_t(k)] = o.le32(m + 4 * uint32_t(k));
+                    have_a = true;
+                }
+        }
+    }
+    if (!have_a) throw Bad("unexpected arcade file");
+    const auto names = nn.tex_names();
+    const auto mats = nn.materials();
+    std::map<int, std::pair<int, int>> texmap;
+    for (size_t i = 0; i < mats.size(); ++i) {
+        const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? bank.get(names[size_t(mats[i].diffuse)]) : -1;
+        if (d < 0 && trace) std::fprintf(stderr, "[range] material %zu: no texture\n", i);
+        texmap[int(i)] = {d >= 0 ? d : 0, -1};
+    }
+    std::vector<OutTri> out;
+    size_t skipped = 0;
+    for (const Tri& t : nn.triangles()) {
+        const auto tm = texmap.find(t.mat);
+        const bool tex = t.uv && t.mat >= 0 && size_t(t.mat) < mats.size() && mats[size_t(t.mat)].diffuse >= 0;
+        if (!tex) { ++skipped; continue; }  // (the untextured material: nothing to draw it with)
+        // (passes: opaque; see-through (alpha-tested meshes, alpha textures); added on (word 0 bit 0x20000: tr_lightmap,
+        // the lamps' light cones on the side walls)
+        const bool add = mats[size_t(t.mat)].flags & 0x20000;
+        // (and the lamps' glow fans just under the ceiling, flat at y 2.89: on the Wii no more than small specks; here
+        // their overlapping layers add up to solid white discs -> left out)
+        if (add && std::fabs(t.v[0].pos[1] - t.v[1].pos[1]) < 0.01f && std::fabs(t.v[0].pos[1] - t.v[2].pos[1]) < 0.01f &&
+            t.v[0].pos[1] > 2.5f) continue;
+        OutTri a{add ? 2 : t.sub == 0x101 && !(tm != texmap.end() && bank.alpha(tm->second.first)) ? 0 : 1, t.mat, {}};
+        // (no normals: the face's, for the packed normal the format wants)
+        float e1[3], e2[3], n[3];
+        for (int k = 0; k < 3; ++k) e1[k] = t.v[1].pos[k] - t.v[0].pos[k], e2[k] = t.v[2].pos[k] - t.v[0].pos[k];
+        n[0] = e1[1] * e2[2] - e1[2] * e2[1], n[1] = e1[2] * e2[0] - e1[0] * e2[2], n[2] = e1[0] * e2[1] - e1[1] * e2[0];
+        for (int c = 0; c < 3; ++c) {
+            std::memcpy(a.v[c].pos, t.v[c].pos, 12);
+            std::memcpy(a.v[c].nrm, n, 12);
+            std::memcpy(a.v[c].uv, t.v[c].uv, 8);
+            const uint32_t rgba = t.v[c].col;  // (RGBA8 -> D3DCOLOR ARGB)
+            a.v[c].col = (rgba & 0xFF) << 24 | rgba >> 8;
+        }
+        std::swap(a.v[1], a.v[2]);  // (the Wii's front faces wind the other way)
+        out.push_back(a);
+    }
+    if (trace) {  // (per material: the mean baked vertex colour)
+        std::map<int, std::array<double, 4>> m;
+        for (const OutTri& o : out)
+            for (const OutVtx& v : o.v) {
+                auto& x = m[o.mat];
+                x[0] += (v.col >> 16) & 0xFF, x[1] += (v.col >> 8) & 0xFF, x[2] += v.col & 0xFF, x[3] += 1;
+            }
+        for (const auto& [k, x] : m)
+            std::fprintf(stderr, "[range] material %d (%s, pass %d): mean colour %.0f %.0f %.0f, %0.f vertices\n", k,
+                         mats[size_t(k)].diffuse >= 0 ? names[size_t(mats[size_t(k)].diffuse)].c_str() : "-",
+                         mats[size_t(k)].flags & 0x20000 ? 2 : 0, x[0] / x[3], x[1] / x[3], x[2] / x[3], x[3]);
+    }
+    if (out.empty()) throw Bad("empty training_stage");
+    Templates tp{opaque, transl, added, {}};
+    const View l0 = arc.obj(0).sub(arc.obj(0).le32(0x20), 0x44);
+    tp.light.assign(l0.p, l0.p + 0x44);
+    const Bytes obj = write_object(out, 1, texmap, tp, true);
+    // The set with the room appended (object n), then the names (its own: "training_stage").
+    Bytes outm;
+    const uint32_t n = arc.n + 1;
+    for (uint32_t x : {0u, n, 0x10u, 0u}) put32(outm, x);
+    outm.resize(0x10 + 4 * size_t(n));
+    for (uint32_t i = 0; i < n; ++i) {
+        set32(outm, 0x10 + 4 * size_t(i), uint32_t(outm.size()));
+        if (i < arc.n) {
+            const View o = arc.obj(i);
+            outm.insert(outm.end(), o.p, o.p + o.n);
+        } else {
+            outm.insert(outm.end(), obj.begin(), obj.end());
+        }
+        align(outm, 4);
+    }
+    std::vector<uint32_t> noffs;
+    for (uint32_t i = 0; i < n; ++i) {
+        noffs.push_back(uint32_t(outm.size()));
+        if (i < arc.n) {
+            size_t q = arc.v.le32(arc.offs[arc.n] + 4 * size_t(i));
+            do outm.push_back(arc.v.u8(q)); while (arc.v.u8(q++));
+        } else {
+            for (char c : std::string("training_stage")) outm.push_back(uint8_t(c));
+            outm.push_back(0);
+        }
+    }
+    align(outm, 4);
+    set32(outm, 0xc, uint32_t(outm.size()));
+    for (uint32_t x : noffs) put32(outm, x);
+    const Bytes tpk = write_texpack(bank.texs, origtex, 52, {});
+    for (const auto& [name, data] : {std::pair<const char*, const Bytes*>{"mdl_stage1.bin", &outm}, std::pair<const char*, const Bytes*>{"tex_stage1.bin", &tpk}}) {
+        std::ofstream f(dir / name, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
+        if (!f) throw Bad(std::string("can't write ") + name);
+    }
+    std::fprintf(stderr, "[range] training_stage: %zu triangles (%zu untextured left out), %zu textures, object %u\n", out.size(), skipped,
+                 bank.texs.size(), arc.n);
+    return arc.n;
+}
+
 // ---- faces ---------------------------------------------------------------------------------------------
 // The talking characters' faces (media/ecd_<name>.bin, "FACE": 13 groups of control-point records) move the arcade
 // face mesh's vertices by their numbers; on a converted head those numbers are other vertices (the face torn into
@@ -2248,6 +2412,8 @@ fs::path game_dir() {
     return root && *root ? fs::path(root) : fs::path("work/fs");
 }
 }  // namespace
+
+uint32_t convert_range(const fs::path& wii, const fs::path& media, const fs::path& dir) { return convert_range_impl(wii, media, dir); }
 
 // The mode's sounds in the arcade's general bank -> snd_gen.bin in the mode's folder: the enemies' death cries (the
 // mode's VO_GENQ.csb, convert_sounds) and Paradise mode's water gun sounds, as on the Wii (its cues

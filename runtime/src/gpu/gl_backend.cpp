@@ -1627,6 +1627,7 @@ constexpr u64 kGsHudTextures[] = {
     0xa23942c5f5756af0ull,  // tutorial: lesson names, arrows
 };
 std::atomic<unsigned> g_hide_status{0};  // (hide_status)
+std::atomic<bool> g_hide_hud{false};       // (hide_hud)
 constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull, kGsPanelAtlas2 = 0xdf57be6d336d659cull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
 // screen's metal background, the instruction screens' metal frame bands.
@@ -2190,6 +2191,11 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     if (const unsigned hs = g_hide_status.load(std::memory_order_relaxed);
         hs && d.flat2d && d.by0 >= 420.0f && ((hs & 2 && d.bx0 >= 400.0f) || (hs & 1 && d.bx1 <= 240.0f)) &&
         (g_draw_tex0_hash == 0x72f260380d5c0badull || g_draw_tex0_hash == 0xcb69e3a8088bcee6ull))
+        g_skip_draw = true;
+    // Training's firing range has a HUD of its own: the game's 2D (screen-space pieces in the game picture, not the
+    // full-screen passes) is left out.
+    if (g_hide_hud.load(std::memory_order_relaxed) && d.flat2d && !d.full_screen_2d && !screen_effect && d.surf.width == 640 &&
+        d.surf.height == 480)
         g_skip_draw = true;
     // GSQUAD_SKIP_TEX=hex[,hex] (testing): draws whose first texture has that hash (h0 in draws.txt) or guest address
     // are left out.
@@ -4554,6 +4560,7 @@ void display_done(int slot, dev::Sync fence) {
 }
 
 void hide_status(unsigned players) { g_hide_status = players; }
+void hide_hud(bool on) { g_hide_hud = on; }
 void alias_texture(const u8* now, const u8* orig, size_t n) {
     static std::mutex m;
     std::lock_guard<std::mutex> lock(m);
