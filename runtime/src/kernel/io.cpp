@@ -588,6 +588,16 @@ KEXPORT(NtReadFile) {
     } else {
         n = do_read();
     }
+    // Training's way into the exercise: voice streams read as silence (ADX blocks with scale 0; the header kept).
+    if (n > 0 && training::voices_silenced() && f->host.extension() == ".adx" && f->host.parent_path().filename() == "voice") {
+        uint8_t* b = static_cast<uint8_t*>(host_ptr(a[5]));
+        u64 data = 0;  // (where the samples start: the header's copyright offset + 4)
+        if (off == 0 && n >= 4 && b[0] == 0x80) data = ((u64(b[2]) << 8) | b[3]) + 4;
+        for (u64 i = 0; i < u64(n); ++i)
+            if (off + i >= data) b[i] = 0;
+        if (static const bool tr = std::getenv("GSQUAD_TRACE_READS") != nullptr; tr)
+            std::fprintf(stderr, "[read] (silenced: %s)\n", rec.name);
+    }
     rec.t1 = log::uptime();
     rec.got = n > 0 ? u32(n) : 0;
     readlog::add(rec);

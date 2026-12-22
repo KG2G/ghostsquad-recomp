@@ -169,7 +169,9 @@ static CabinetState live_state() {
 
 static std::atomic<bool> g_held{false};
 static std::atomic<unsigned> g_forced_start{0};
+static std::atomic<unsigned> g_players_off{0};
 void set_held(bool held) { g_held = held; }
+void set_players_off(unsigned mask) { g_players_off = mask; }
 void force_start(unsigned mask) { g_forced_start = mask; }
 bool held() { return g_held; }
 CabinetState raw_state() {
@@ -191,6 +193,11 @@ CabinetState state() {
             if (st.gun[p].trigger && g_single_shot[p] && g_turbo_polls[p] > 0) st.gun[p].trigger = (g_turbo_polls[p] - 1) % unsigned(g_turbo_period[p].load()) < 2;
     if (g_held)
         for (GunState& g : st.gun) g.trigger = g.pedal = g.change = g.start = g.offscreen = false;
+    for (int p = 0; p < 2; ++p)
+        if (g_players_off & (1u << p)) {
+            GunState& g = st.gun[p];
+            g.trigger = g.pedal = g.change = g.start = false, g.offscreen = true;
+        }
     for (int p = 0; p < 2; ++p)
         if (g_forced_start & (1u << p)) st.gun[p].start = true;
     return st;
