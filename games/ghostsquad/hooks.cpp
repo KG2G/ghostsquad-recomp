@@ -1220,9 +1220,11 @@ void gun_follow(int p, uint32_t model, bool reloading) {
                     for (uint32_t i = 0; i < 3; ++i) wr<float>(model + b + i * 4, rot1[i]);
                 break;
             }
+    // (Player 2's sits a little lower than player 1's mirror otherwise: lifted to the same muzzle height.)
+    static const float kP2Lift = std::getenv("GSQUAD_TEST_GUN_P2_LIFT") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_LIFT"))) : 0.027f;
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
-    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + ay * k.py + kick * 0.003f - back[p] * 0.02f, B[2] + kick * k.kz + back[p] * 0.05f},
+    const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + ax * k.px, B[1] + (p ? kP2Lift : 0.0f) + ay * k.py + kick * 0.003f - back[p] * 0.02f, B[2] + kick * k.kz + back[p] * 0.05f},
                 d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw + r.yaw * k.kp * 0.5f,
                             side * (B[5] + back[p] * 0.08f) + r.roll * k.kp * 0.5f};
     for (uint32_t base : {0x2A4u, 0x2F8u})
