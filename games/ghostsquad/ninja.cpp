@@ -2418,10 +2418,19 @@ uint32_t convert_range(const fs::path& wii, const fs::path& media, const fs::pat
 // A Shooting Match target board (mdl/objset_oso_training.gos: entry 0 the square board, 40 the tall one, "_b"): its
 // triangles in the board's own space (metres, centre (0, 1.5) at the Wii's (0, 1.5, -6) in place), each vertex by its
 // node's bind matrix (rigid pieces), with texture names -- drawn flat by Training over the game's picture.
+std::vector<TargetTri> range_target(const fs::path& wii, const std::string& name) {
+    const Bytes g = read_file(wii / "mdl" / "objset_oso_training.gos");
+    const auto es = set_entries(g);
+    for (size_t i = 0; i < es.size(); ++i)
+        if (es[i].first == name || es[i].first == name + ".gno") return range_target(wii, int(i));
+    throw Bad("no target " + name + " in the Wii import");
+}
 std::vector<TargetTri> range_target(const fs::path& wii, int entry) {
     const Bytes g = read_file(wii / "mdl" / "objset_oso_training.gos");
     const auto es = set_entries(g);
     if (entry < 0 || size_t(entry) >= es.size()) throw Bad("no such target in the Wii import");
+    if (std::getenv("GSQUAD_TRACE_TARGETS"))
+        for (size_t i = 0; i < es.size(); ++i) std::fprintf(stderr, "[ninja] oso_training entry %zu: %s\n", i, es[i].first.c_str());
     const View& e = es[size_t(entry)].second;
     const NN nn(e.sub(0x40, e.n - 0x40));
     const auto names = nn.tex_names();

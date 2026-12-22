@@ -214,6 +214,28 @@ bool load() {
     const fs::path spr = "work/wiidata/files/spr";
     if (load_sheet(spr / "TRAINING_MODE.gvx", 0x7A000000, g_mode_sheet) && load_sheet(spr / "TRAINING.gvx", 0x7A000010, g_tr_sheet)) {
         make_card_picture(g_tr_sheet);
+        // GSQUAD_TRAINING_DUMP_SPRITES=dir (testing): each TRAINING.gvx sprite as dir/NNN.ppm (over grey)
+        if (const char* dd = std::getenv("GSQUAD_TRAINING_DUMP_SPRITES")) {
+            std::error_code ec;
+            fs::create_directories(dd, ec);
+            for (size_t i = 0; i < g_tr_sheet.spr.size(); ++i) {
+                const Sprite& sp = g_tr_sheet.spr[i];
+                if (sp.tex < 0 || sp.x1 <= sp.x0 || sp.y1 <= sp.y0) continue;
+                const auto& t = g_tr_sheet.tex[size_t(sp.tex)];
+                char f[512];
+                std::snprintf(f, sizeof f, "%s/%03zu.ppm", dd, i);
+                if (FILE* o = std::fopen(f, "wb")) {
+                    std::fprintf(o, "P6 %d %d 255\n", sp.x1 - sp.x0, sp.y1 - sp.y0);
+                    for (int y = sp.y0; y < sp.y1; ++y)
+                        for (int x = sp.x0; x < sp.x1; ++x) {
+                            const uint32_t c = t->px[size_t(y) * size_t(t->w) + size_t(x)];
+                            const unsigned a = c >> 24;
+                            for (int k = 0; k < 3; ++k) std::fputc(int((((c >> (8 * k)) & 0xFF) * a + 70 * (255 - a)) / 255), o);
+                        }
+                    std::fclose(o);
+                }
+            }
+        }
         return g_loaded = true;
     }
     std::fprintf(stderr, "[training] the Wii's Training pictures (spr/TRAINING*.gvx) aren't in the Wii import: import the Wii "
@@ -592,7 +614,7 @@ void load_music() {
 // The menus' sounds, as the Wii's (snd/system_se.csb of the Wii import: the cursor on a choice, a choice made), and the
 // Shooting Match's (system_se: panels opening / closing, the 3-2-1 beeps, the clock's last seconds and the result's
 // count, a result row coming up; se_sansou.csb: the door kick under its "Quit").
-enum Sound { kSndCursor, kSndChoose, kSndWindow, kSndCount, kSndTime, kSndRow, kSndKick, kSndN };
+enum Sound { kSndCursor, kSndChoose, kSndWindow, kSndCount, kSndTime, kSndRow, kSndKick, kSndBuzz, kSndN };
 std::mutex g_snd_m;
 std::shared_ptr<const std::vector<float>> g_snd[kSndN];
 void load_sounds() {
@@ -605,7 +627,8 @@ void load_sounds() {
             std::fprintf(stderr, "[training] sounds (%s): %s\n", f, e.what());
         }
     const char* names[kSndN] = {"select_cursol_ido.wav", "select_kettei.wav", "window_open_close_012.wav", "select_count_down.wav",
-                                "event_time_count_down.wav", "clear_hyouji_1.wav", "door_kick.wav"};
+                                "event_time_count_down.wav", "clear_hyouji_1.wav", "door_kick.wav",
+                                "sippai_buzzer_02.wav"};
     int n = 0;
     for (int k = 0; k < kSndN; ++k) {
         const auto it = all.find(names[k]);
@@ -734,7 +757,7 @@ void back_button(Draw& d, bool hover) {
 // silver frame (red when aimed at) with silver corner pieces at its cut corners, the name inside at the bottom; the
 // title at the top right over a red line, the subtitle below; the world map and the emblem behind.
 struct MenuButton { int icon, name, help; bool ready; };
-const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, true}, {kIconQuick, kNameQuick, kHelpQuick, false},
+const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, true}, {kIconQuick, kNameQuick, kHelpQuick, true},
                              {kIconCombat, kNameCombat, kHelpCombat, true}};
 constexpr float kMenuY = 217, kMenuSize = 182;
 float menu_x(int i) { return 108.0f + 212.0f * float(i); }
@@ -975,11 +998,15 @@ void draw_retry(Draw& d) {
     dots(d);
 }
 
-enum class Game { kCombat, kShooting };
+enum class Game { kCombat, kShooting, kQuick };
+bool range_game();  // (the Shooting Match or Quick Hit: on the firing range)
 Game g_game = Game::kCombat;  // (what the game is started for)
 void draw_match(Draw& d);  // (the Shooting Match's screen: below)
 void draw_board(Draw& d);  // (its target board, drawn into the game's picture: game_overlay::set_scene)
 bool board_ready();
+void draw_quick(Draw& d);    // (Quick Hit's screen, and its targets in the game's picture)
+void draw_qtargets(Draw& d);
+bool quick_ready();
 
 // The loading picture's opacity: it fades out into the mission once the arcade's own briefing has gone.
 float g_loading_alpha = 1.0f;
@@ -987,9 +1014,10 @@ float g_black_alpha = 1.0f;  // (the black's opacity: the Combat Exercise's end 
 
 void publish() {
     // The range's board goes into the game's picture, under the held gun (over it, it covered the gun).
-    if (g_game == Game::kShooting && board_ready() && (g_screen == Screen::kMatch || g_screen == Screen::kLoading)) {
+    if (range_game() && board_ready() && (g_game != Game::kQuick || quick_ready()) && (g_screen == Screen::kMatch || g_screen == Screen::kLoading)) {
         Draw b;
-        draw_board(b);
+        if (g_game == Game::kQuick) draw_qtargets(b);
+        else draw_board(b);
         game_overlay::set_scene(b.done(++g_version));
     } else {
         game_overlay::set_scene(nullptr);
@@ -1003,9 +1031,10 @@ void publish() {
         case Screen::kMenu: draw_menu(d); break;
         case Screen::kLevel: draw_level(d); break;
         case Screen::kRetry: draw_retry(d); break;
-        case Screen::kMatch: draw_match(d); break;
+        case Screen::kMatch: g_game == Game::kQuick ? draw_quick(d) : draw_match(d); break;
         case Screen::kLoading: {
-            if (g_game == Game::kShooting) draw_match(d);  // (the range's board under the fading picture)
+            if (g_game == Game::kShooting) draw_match(d);
+            else if (g_game == Game::kQuick) draw_quick(d);  // (the range's board under the fading picture)
             // One layer, so that it all fades out evenly (a picture over a black fill, both fading, kept the
             // picture's 4:3 edge darker than the sides): the black sides, then the picture with its left and right
             // edges darkened into them by the vertex colours.
@@ -1041,6 +1070,7 @@ void publish() {
 // ---- The game side (set up in the exercise's part below).
 void start_exercise();
 void start_match();
+void start_quick();
 enum class Phase { kIdle, kStarting, kSelect, kRun, kCleared, kFailed, kExit };
 void phase(Phase p);
 Phase g_phase = Phase::kIdle;
@@ -1063,6 +1093,7 @@ void run_menu() {
     if (g_pick >= 0) {  // (picked: its animation, then the next screen)
         if (now() - g_pick_t >= kPickDone) {
             if (g_pick == 0) start_match();
+            else if (g_pick == 1) start_quick();
             else open(Screen::kLevel);
         }
         return;
@@ -1479,6 +1510,7 @@ bool project(float x, float y, float z, float& sx, float& sy) {
     return true;
 }
 bool board_ready() { return g_match_ready; }
+bool quick_ready();
 void draw_board(Draw& d) {
     const Board& b = g_boards[size_t(g_m.board & 1)];
     d.clip_ext = 4000;
@@ -1542,9 +1574,9 @@ void panel(Draw& d, float cx, float cy, float w, float h, float k) {
     }
 }
 // The clock (top middle, as the Wii's event clock): seconds and hundredths in its green frame.
-void draw_clock(Draw& d) {
+void draw_clock(Draw& d, int clock) {
     if (size_t(321) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 321, 320 - 171.0f / 2, 26, 1, kWhite, 171, 51);
-    const int t = std::max(0, g_m.clock);
+    const int t = std::max(0, clock);
     const int sec = t / 60, hund = (t % 60) * 100 / 60;
     char a[16], b[16];
     std::snprintf(a, sizeof a, "%d", sec), std::snprintf(b, sizeof b, "%02d", hund);
@@ -1567,7 +1599,7 @@ void draw_match(Draw& d) {
     // the board's "don't shoot yet" mark, until START
     if (st == MP::kSetup || st == MP::kInstr || st == MP::kInstrClose || st == MP::kCount)
         d.centred(s, kTmNoShoot, 320, 240, 0.78f, rgba(255, 255, 255, 210));
-    draw_clock(d);
+    draw_clock(d, g_m.clock);
     // the turn's score, top left (the Wii's HUD score box: TRAINING's SCORE plate, ANIME_GAME's small digits 171-180 =
     // 9..0; the game's own HUD is left out on the range but for its weapon panel)
     // (widescreen: out at the picture's left edge, as the game's own HUD panels)
@@ -1920,6 +1952,718 @@ void start_match() {
     range_set(true);
 }
 
+// ---- Quick Hit (the Wii's Training "Quick Hit", its unit 0x801a4d18..0x801a79e4; work notes: task 0x57): on the firing
+// range, 5 stages of 10 s; in each stage every joined player in turn shoots the round targets that pop up 4 m away in
+// waves (blue 10 points, red 20, crossed penalty targets -30), the points growing with the run of hits (combo: x1.0 +
+// 0.1 a hit in a row from the second on); the stage's score counted up, the stage table after each stage, the rank table
+// and Retry / End after the fifth. The Wii's logic runs at 30 ticks a second: its tick counts doubled here, its speeds
+// halved. Targets and their pieces are drawn into the game's picture (under the held gun, as the board), the rest over it.
+enum class QP { kOff, kSetup, kInstr, kInstrClose, kWait, kCount, kRun, kTail, kDark, kResult, kResultWait, kTableIn, kTable,
+                kRankIn, kRank, kChoose, kChosen };
+struct QTarget {
+    bool active = false;     // up and shootable
+    int kind = 0;            // 0 blue, 1 red, 2 penalty
+    int move = 0, life = 0;  // move type; vblanks left
+    float x = 0, y = 0, vx = 0, vy = 0, scale = 3;  // centre (metres, z -4); velocity (a vblank)
+    long dead_vb = -1;       // shot: its pieces fly from then
+    uint32_t seed = 0;
+};
+struct QPopup { float x, y; int pts; unsigned long vb; };
+struct Quick {
+    QP step = QP::kOff;
+    unsigned long step_vb = 0;
+    int stage = 0, cur = 0;
+    unsigned players = 1;
+    std::array<std::array<long, 5>, 2> sc{};  // stage scores
+    std::array<std::array<bool, 5>, 2> done{};
+    int combo = 0;
+    int clock = 600;
+    bool clock_on = false;
+    std::array<QTarget, 8> t{};
+    bool pending = false;
+    int countdown = 0;
+    std::vector<QPopup> pops;
+    int prev_mag = -1;
+    long shown = 0;  // the result's count
+    int choice = -1, hover = -1, hover_sounded = -1;
+    uint32_t rng = 12345;
+} g_q;
+unsigned long qsince() { return g_vb - g_q.step_vb; }
+void qstep(QP s) { g_q.step = s, g_q.step_vb = g_vb; }
+int qrand() {  // (0..32767, as the Wii's rand)
+    g_q.rng = g_q.rng * 1103515245u + 12345u;
+    return int((g_q.rng >> 16) & 0x7FFF);
+}
+float qrand(float a, float b) { return a + (b - a) * float(qrand()) / 32767.0f; }
+long qtotal(int p) {
+    long s = 0;
+    for (long v : g_q.sc[size_t(p)]) s += v;
+    return s;
+}
+
+// The stages (Wii tables 0x804a1700..): per kind (blue, red, penalty) how many a wave, their life (s), move type (0 still,
+// 1 0.3 m/s, 2 0.6 m/s), size class (scale 3, 2.5, 2: radius 0.1 x scale); the regions' weights (6 regions, below).
+struct QStage { int count[3]; float life[3]; int move[3], size[3]; int weight[3][6]; };
+const QStage kQStages[5] = {
+    {{3, 1, 0}, {5.0f, 2.5f, 5.0f}, {0, 0, 0}, {0, 0, 0}, {{0, 40, 20, 0, 40, 0}, {50, 0, 0, 0, 0, 50}, {0, 0, 0, 0, 0, 0}}},
+    {{4, 1, 0}, {4.5f, 2.5f, 4.5f}, {0, 1, 0}, {0, 0, 0}, {{10, 30, 10, 10, 30, 10}, {25, 0, 25, 25, 0, 25}, {0, 0, 0, 0, 0, 0}}},
+    {{5, 1, 1}, {4.0f, 2.0f, 4.0f}, {1, 1, 1}, {0, 1, 0}, {{30, 10, 10, 10, 10, 30}, {10, 0, 30, 30, 30, 0}, {0, 10, 30, 30, 20, 0}}},
+    {{6, 2, 1}, {3.5f, 2.0f, 3.5f}, {1, 2, 1}, {1, 1, 1}, {{25, 0, 25, 25, 0, 25}, {0, 50, 0, 0, 50, 0}, {0, 50, 0, 0, 50, 0}}},
+    {{0, 5, 3}, {4.0f, 4.0f, 4.0f}, {2, 2, 2}, {1, 2, 0}, {{0, 40, 20, 0, 40, 0}, {20, 20, 10, 10, 20, 20}, {10, 20, 20, 20, 20, 10}}},
+};
+// regions {x0, y0, x1, y1} on the plane z = -4 (3 columns x 2 rows)
+const float kQRegion[6][4] = {{-1.7f, 0.8f, -0.5f, 1.5f}, {-0.5f, 0.8f, 0.5f, 1.5f}, {0.5f, 0.8f, 1.7f, 1.5f},
+                              {-1.7f, 1.5f, -0.5f, 2.2f}, {-0.5f, 1.5f, 0.5f, 2.2f}, {0.5f, 1.5f, 1.7f, 2.2f}};
+constexpr float kQZ = -4.0f;
+const float kQSpeed[3] = {0.0f, 0.005f, 0.01f};  // metres a vblank (the Wii's 0.01 / 0.02 a tick)
+float qscale(int size) { return size == 0 ? 3.0f : size == 1 ? 2.5f : 2.0f; }
+float qradius(const QTarget& t) { return 0.1f * t.scale; }
+
+// The target models (objset_oso_training.gos training_quickhit_b/r/e _1, and _2 their blink), in their own space
+// (metres at scale 1), cut into pieces for the shot (by the angle round the centre).
+struct QModel { std::vector<BoardTri> tris; std::vector<int> piece; float r = 0; };
+std::array<QModel, 6> g_qmodels;  // kind k: A = k, B = 3 + k
+std::vector<std::shared_ptr<gpu::dev::UiTexture>> g_qtex;
+std::atomic<bool> g_quick_ready{false};
+bool quick_ready() { return g_quick_ready; }
+constexpr int kQPieces = 7;
+void load_quick() {
+    const fs::path wii = "work/wiidata/files";
+    std::vector<std::string> names;
+    std::vector<std::vector<ninja::TargetTri>> raw(6);
+    const char* kinds[3] = {"b", "r", "e"};
+    for (int m = 0; m < 6; ++m) {
+        raw[size_t(m)] = ninja::range_target(wii, std::string("training_quickhit_") + kinds[m % 3] + (m < 3 ? "_1" : "_2"));
+        for (const auto& t : raw[size_t(m)])
+            if (std::find(names.begin(), names.end(), t.tex) == names.end()) names.push_back(t.tex);
+    }
+    auto tex = load_gts(wii / "tex" / "texset_oso_training.gts", names, 0x7A200100);
+    if (const char* dd = std::getenv("GSQUAD_TRAINING_DUMP_SPRITES"))  // (testing: the targets' textures too)
+        for (const auto& [nm, t] : tex)
+            if (FILE* o = std::fopen((fs::path(dd) / ("tex_" + nm + ".ppm")).string().c_str(), "wb")) {
+                std::fprintf(o, "P6 %d %d 255\n", t->w, t->h);
+                for (uint32_t c : t->px) {
+                    const unsigned a = c >> 24;
+                    for (int k = 0; k < 3; ++k) std::fputc(int((((c >> (8 * k)) & 0xFF) * a + 70 * (255 - a)) / 255), o);
+                }
+                std::fclose(o);
+            }
+    for (int m = 0; m < 6; ++m) {
+        std::fprintf(stderr, "[training] Quick Hit model %d textures:", m);
+        std::vector<std::string> seen;
+        for (const auto& t : raw[size_t(m)])
+            if (std::find(seen.begin(), seen.end(), t.tex) == seen.end()) seen.push_back(t.tex), std::fprintf(stderr, " %s", t.tex.c_str());
+        std::fprintf(stderr, "\n");
+    }
+    std::vector<std::shared_ptr<gpu::dev::UiTexture>> list;
+    for (const auto& nm : names) {
+        if (!tex.count(nm)) throw std::runtime_error("target texture " + nm + " missing");
+        list.push_back(tex[nm]);
+    }
+    // (The _1 models are the break motion's pieces, folded up in their bind pose -- their motion unfolds them: the
+    // disc of _2 is drawn for both, with _1's texture (same layout; _2's is the darker blink). The shot's break: ours.)
+    for (int m = 0; m < 6; ++m) {
+        Board b;
+        const std::string own = raw[size_t(m)].empty() ? std::string() : raw[size_t(m)][0].tex;
+        const int ti = int(std::find(names.begin(), names.end(), own) - names.begin());
+        for (const auto& t : raw[size_t(3 + m % 3)]) add_board_tri(b, t, ti);
+        std::stable_sort(b.tris.begin(), b.tris.end(), [](const BoardTri& a, const BoardTri& c) { return a.mz < c.mz; });
+        QModel q;
+        float z0 = 1e9f, z1 = -1e9f;
+        for (const BoardTri& t : b.tris) {
+            const float cx = (t.x[0] + t.x[1] + t.x[2]) / 3, cy = (t.y[0] + t.y[1] + t.y[2]) / 3;
+            q.piece.push_back(int(std::floor((std::atan2(cy, cx) + 3.14159265f) / 6.2831853f * kQPieces)) % kQPieces);
+            for (int c = 0; c < 3; ++c) q.r = std::max(q.r, std::hypot(t.x[c], t.y[c])), z0 = std::min(z0, t.z[c]), z1 = std::max(z1, t.z[c]);
+        }
+        q.tris = std::move(b.tris);
+        std::fprintf(stderr, "[training] Quick Hit target %d: %zu triangles, radius %.3f, depth %.3f..%.3f\n", m, q.tris.size(), q.r, z0, z1);
+        g_qmodels[size_t(m)] = std::move(q);
+    }
+    g_qtex = std::move(list);
+}
+
+// A target up at one of the free slots (Wii 0x801a6a70): at a random place in the region not overlapping another; false
+// when 11 places all overlapped.
+bool qspawn(int kind, int region) {
+    const QStage& st = kQStages[g_q.stage];
+    int slot = -1;
+    for (int i = 0; i < 8 && slot < 0; ++i)
+        if (!g_q.t[size_t(i)].active) slot = i;
+    if (slot < 0) return true;  // (no room: left out)
+    QTarget n;
+    n.kind = kind, n.move = st.move[kind], n.scale = qscale(st.size[kind]);
+    n.life = int(30.0f * st.life[kind]) * 2;
+    const float* r = kQRegion[region];
+    for (int k = 0; k < 11; ++k) {
+        n.x = qrand(r[0], r[2]), n.y = qrand(r[1], r[3]);
+        bool clear = true;
+        for (const QTarget& o : g_q.t)
+            if (o.active && std::hypot(o.x - n.x, o.y - n.y) < qradius(o) + qradius(n)) clear = false;
+        if (!clear) continue;
+        const float a = float(qrand() % 36) * 10.0f * 0.017453293f, sp = kQSpeed[n.move];
+        n.vx = -sp * std::sin(a), n.vy = sp * std::cos(a);
+        n.active = true, n.dead_vb = -1, n.seed = uint32_t(qrand()) * 2654435761u + uint32_t(slot);
+        g_q.t[size_t(slot)] = n;
+        return true;
+    }
+    return false;
+}
+// A wave (0x801a728c): penalty targets first, then red, then blue (at most 8 in all); each one's region picked by the
+// stage's weights, no more than 2 of the wave in one.
+void qwave() {
+    const QStage& st = kQStages[g_q.stage];
+    int count[3] = {st.count[0], st.count[1], st.count[2]};
+    if (count[0] + count[1] + count[2] > 8) count[0] = 8 - count[1] - count[2];
+    int used[6] = {};
+    for (int kind : {2, 1, 0})
+        for (int n = 0; n < count[kind]; ++n)
+            for (int tries = 0; tries < 30; ++tries) {
+                int sum = 0;
+                for (int r = 0; r < 6; ++r) sum += used[r] < 2 ? st.weight[kind][r] : 0;
+                if (sum <= 0) break;
+                int pick = qrand() % sum, region = 0;
+                for (; region < 6; ++region) {
+                    const int w = used[region] < 2 ? st.weight[kind][region] : 0;
+                    if (pick < w) break;
+                    pick -= w;
+                }
+                if (region >= 6) break;
+                if (qspawn(kind, region)) {
+                    ++used[region];
+                    break;
+                }
+            }
+}
+// Moving targets: off the walls (x -2..2, y 0.5..2.5) and off each other (0x801a7064 / 0x801a7500), their speed kept.
+void qmove() {
+    for (size_t i = 0; i < 8; ++i) {
+        QTarget& a = g_q.t[i];
+        if (!a.active || !a.move) continue;
+        a.x += a.vx, a.y += a.vy;
+        const float r = qradius(a);
+        if (a.x < -2 + r) a.x = -2 + r, a.vx = std::fabs(a.vx);
+        if (a.x > 2 - r) a.x = 2 - r, a.vx = -std::fabs(a.vx);
+        if (a.y < 0.5f + r) a.y = 0.5f + r, a.vy = std::fabs(a.vy);
+        if (a.y > 2.5f - r) a.y = 2.5f - r, a.vy = -std::fabs(a.vy);
+        for (size_t j = 0; j < 8; ++j) {
+            QTarget& b = g_q.t[j];
+            if (j == i || !b.active) continue;
+            const float dx = a.x - b.x, dy = a.y - b.y, d = std::hypot(dx, dy), need = r + qradius(b);
+            if (d >= need || d < 1e-5f) continue;
+            const float nx = dx / d, ny = dy / d, over = need - d;
+            if (b.move) a.x += nx * over / 2, a.y += ny * over / 2, b.x -= nx * over / 2, b.y -= ny * over / 2;
+            else a.x += nx * over, a.y += ny * over;
+            auto reflect = [&](QTarget& t, float sx, float sy) {
+                const float dot = t.vx * sx + t.vy * sy;
+                if (dot < 0) t.vx -= 2 * dot * sx, t.vy -= 2 * dot * sy;
+                const float sp = kQSpeed[t.move], v = std::hypot(t.vx, t.vy);
+                if (v > 1e-6f) t.vx *= sp / v, t.vy *= sp / v;
+            };
+            reflect(a, nx, ny);
+            if (b.move) reflect(b, -nx, -ny);
+        }
+    }
+}
+// Where a point on the targets' plane is on the screen.
+void qproject(float x, float y, float& sx, float& sy) { project(x, y - 1.5f, kQZ, sx, sy); }
+// A shot of the turn's player (a round gone from the magazine): the first target in its way (0x801a67b4).
+void qshot() {
+    float sx, sy;
+    io::shot_point(g_q.cur, sx, sy);
+    const float hx = (sx - 320) / kF * -kQZ, hy = 1.5f - (sy - 240) / kF * -kQZ;  // (on the targets' plane)
+    long& score = g_q.sc[size_t(g_q.cur)][size_t(g_q.stage)];
+    // GSQUAD_TEST_QUICK_AUTOHIT=n (testing): every shot but each n-th hits the first target up (scripts can't aim)
+    static const int autohit = std::getenv("GSQUAD_TEST_QUICK_AUTOHIT") ? std::atoi(std::getenv("GSQUAD_TEST_QUICK_AUTOHIT")) : 0;
+    static int shots = 0;
+    const bool auto_hit = autohit > 0 && ++shots % autohit != 0;
+    for (QTarget& t : g_q.t) {
+        if (!t.active || (!auto_hit && std::hypot(hx - t.x, hy - t.y) > qradius(t))) continue;
+        const int base = t.kind == 0 ? 10 : t.kind == 1 ? 20 : -30;
+        int pts = base;
+        if (t.kind == 2) {
+            g_q.combo = 0;
+            sound(kSndBuzz);
+        } else if (++g_q.combo > 1) {
+            pts = int(float(base) * (1.0f + 0.1f * float(g_q.combo)));
+        }
+        score = std::max(0L, score + pts);
+        t.active = false, t.dead_vb = long(g_vb);
+        float px, py;
+        qproject(t.x, t.y, px, py);
+        g_q.pops.push_back({px, py, pts, g_vb});
+        std::fprintf(stderr, "[training] vblank %lu: Quick Hit P%d hit a %s target: %+d (combo %d, stage score %ld)\n", g_vb,
+                     g_q.cur + 1, t.kind == 0 ? "blue" : t.kind == 1 ? "red" : "penalty", pts, g_q.combo, score);
+        return;
+    }
+    g_q.combo = 0;
+}
+
+bool quick_shooting() { return g_game == Game::kQuick && (g_q.step == QP::kRun || g_q.step == QP::kTail); }
+bool quick_holds() { return g_game == Game::kQuick && g_screen == Screen::kMatch && !quick_shooting(); }
+void qturn(int from) {
+    for (int p = from; p < 2; ++p)
+        if (g_q.players & (1u << p)) {
+            g_q.cur = p;
+            g_q.combo = 0, g_q.clock = 600, g_q.clock_on = false, g_q.pending = false, g_q.countdown = 0, g_q.prev_mag = -1;
+            g_q.sc[size_t(p)][size_t(g_q.stage)] = 0;
+            for (QTarget& t : g_q.t) t = QTarget{};
+            g_q.pops.clear();
+            std::fprintf(stderr, "[training] Quick Hit: stage %d, P%d's turn\n", g_q.stage + 1, p + 1);
+            qstep(QP::kSetup);
+            return;
+        }
+    qstep(g_q.stage >= 4 ? QP::kRankIn : QP::kTableIn);
+}
+void begin_quick() {
+    g_q = Quick{};
+    g_q.rng = uint32_t(g_vb * 2654435761u + 1);
+    for (int p = 0; p < 2; ++p)
+        if (g_joined[size_t(p)]) g_q.players |= 1u << p;
+    std::fprintf(stderr, "[training] Quick Hit: players %u\n", g_q.players);
+    qturn(0);
+}
+// The players' guns: the XM-2119 (the Wii's weapon 38: 24 rounds, one a pull), reloaded as usual.
+void quick_guns() {
+    constexpr uint32_t kXm = 1, kXmType = 0x244E78 + kXm * 0x24;
+    static uint32_t param = 0;
+    if (!param) {
+        constexpr uint32_t orig = 0x244000 + kXm * 0x64;
+        if (!(param = kernel::mm::pool_alloc(0x64))) return;
+        for (uint32_t k = 0; k < 0x64; k += 4) wr<uint32_t>(param + k, rd<uint32_t>(orig + k));
+        wr<uint32_t>(param + 0x5C, 2);  // (single shots only)
+        wr<int32_t>(param + 4, 24);     // (its magazine)
+    }
+    for (int p = 0; p < 2; ++p)
+        if (const uint32_t w = weapon_in_hand(p)) {
+            if (rd<uint32_t>(w) != param) {
+                wr<uint32_t>(w, param), wr<uint32_t>(w + 4, kXmType), wr<uint32_t>(w + 8, kXm), wr<int32_t>(w + 0x0C, 24);
+                std::fprintf(stderr, "[training] vblank %lu: Quick Hit: P%d's gun -> XM-2119, single shot\n", g_vb, p + 1);
+            }
+            wr<int32_t>(w + 0x20, 1);
+            if (g_q.step == QP::kSetup) wr<int32_t>(w + 0x0C, 24);  // (each turn starts with a full magazine)
+        }
+}
+void run_quick() {
+    const unsigned long t = qsince();
+    // the turn's player's shots: rounds gone from the magazine since the last vblank (a reload fills it: no shot)
+    if (const uint32_t w = weapon_in_hand(g_q.cur)) {
+        const int mag = rd<int32_t>(w + 0x0C);
+        if (quick_shooting() && g_q.prev_mag >= 0)
+            for (int k = g_q.prev_mag - mag; k > 0; --k) qshot();
+        g_q.prev_mag = mag;
+    }
+    static const int every = std::getenv("GSQUAD_TRAINING_SHOTS") ? std::atoi(std::getenv("GSQUAD_TRAINING_SHOTS")) : 0;
+    if (every > 0 && g_vb % unsigned(every) == 0) {
+        std::error_code ec;
+        fs::create_directories("work/sm", ec);
+        char f[64];
+        std::snprintf(f, sizeof f, "work/sm/%06lu.ppm", g_vb);
+        gpu::request_window_shot(f);
+    }
+    if (g_q.clock_on) {
+        if (g_q.clock > 0 && g_q.clock % 2 == 0) {  // (the clock's last seconds, as the match's)
+            const int r = g_q.clock / 2, e = r > 210 ? 0 : r > 150 ? 30 : r > 90 ? 10 : r > 30 ? 5 : 2;
+            if (e && r % e == 0) sound(kSndTime);
+        }
+        if (g_q.clock > 0) --g_q.clock;
+    }
+    std::erase_if(g_q.pops, [](const QPopup& p) { return g_vb - p.vb > 30; });
+    const int me = g_q.cur, stage = g_q.stage;
+    switch (g_q.step) {
+        case QP::kOff: break;
+        case QP::kSetup:
+            if (t >= 12) qstep(QP::kInstr), sound(kSndWindow);
+            break;
+        case QP::kInstr:
+            if (t >= 12 && (g_ptr[size_t(me)].action || g_ptr[size_t(me)].start)) qstep(QP::kInstrClose), sound(kSndWindow);
+            break;
+        case QP::kInstrClose:
+            if (t >= 10) qstep(QP::kWait);
+            break;
+        case QP::kWait:
+            if (t >= 112) qstep(QP::kCount);
+            break;
+        case QP::kCount:
+            if (t % 60 == 0 && t < 180) sound(kSndCount);
+            if (t >= 182) {
+                qwave();
+                g_q.clock_on = true;
+                sound(kSndChoose);
+                qstep(QP::kRun);
+            }
+            break;
+        case QP::kRun:
+        case QP::kTail: {
+            // life and the blink of its last 1.5 s (0x803c6490: the Wii's ticks left; even windows the target, odd
+            // its blink model)
+            for (QTarget& q : g_q.t)
+                if (q.active && --q.life <= 0) q.active = false;
+            qmove();
+            bool scoring = false;
+            for (const QTarget& q : g_q.t) scoring = scoring || (q.active && q.kind != 2);
+            if (!scoring && !g_q.pending) g_q.pending = true, g_q.countdown = 30;
+            if (g_q.pending && --g_q.countdown <= 0) g_q.pending = false, qwave();
+            if (g_q.step == QP::kRun && g_q.clock <= 0) qstep(QP::kTail);
+            if (g_q.step == QP::kTail && t >= 8) {
+                g_q.clock_on = false;
+                for (QTarget& q : g_q.t) q.active = false;
+                g_q.done[size_t(me)][size_t(stage)] = true;
+                std::fprintf(stderr, "[training] Quick Hit: stage %d, P%d scored %ld (total %ld)\n", stage + 1, me + 1, g_q.sc[size_t(me)][size_t(stage)], qtotal(me));
+                qstep(QP::kDark);
+            }
+            break;
+        }
+        case QP::kDark:
+            if (t >= 22) g_q.shown = 0, qstep(QP::kResult);
+            break;
+        case QP::kResult: {  // (the count: 31 ticks, a tick sound every k)
+            const long score = g_q.sc[size_t(me)][size_t(stage)];
+            const unsigned long k = t / 2;
+            if (score <= 0 || k >= 31) {
+                g_q.shown = score;
+                qstep(QP::kResultWait);
+                break;
+            }
+            g_q.shown = score * long(k) / 30;
+            const long every = std::clamp(30L / std::max(1L, score), 2L, 15L);
+            if (t % 2 == 0 && long(k) % every == 0) sound(kSndTime);
+            break;
+        }
+        case QP::kResultWait:
+            if (t >= 182 || (t >= 8 && (g_ptr[size_t(me)].action || g_ptr[size_t(me)].start))) qturn(me + 1);
+            break;
+        case QP::kTableIn:
+            if (t >= 30) qstep(QP::kTable), sound(kSndWindow);
+            break;
+        case QP::kTable:
+            for (int p = 0; p < 2; ++p)
+                if ((g_q.players & (1u << p)) && t >= 8 && (g_ptr[size_t(p)].action || g_ptr[size_t(p)].start)) {
+                    sound(kSndWindow);
+                    ++g_q.stage;
+                    qturn(0);
+                    break;
+                }
+            break;
+        case QP::kRankIn:
+            if (t >= 40) qstep(QP::kRank);
+            break;
+        case QP::kRank:
+            for (int p = 0; p < 2; ++p)
+                if ((g_q.players & (1u << p)) && t >= 8 && (g_ptr[size_t(p)].action || g_ptr[size_t(p)].start)) {
+                    sound(kSndWindow);
+                    qstep(QP::kChoose);
+                    break;
+                }
+            break;
+        case QP::kChoose: {
+            hover_sound(g_q.hover_sounded, g_q.hover);
+            g_q.hover = -1;
+            for (int p = 0; p < 2; ++p) {
+                const Pointer& q = g_ptr[size_t(p)];
+                if (!(g_q.players & (1u << p))) continue;
+                int at = -1;
+                for (int i = 0; i < 2; ++i) {
+                    const float cx = i == 0 ? 208 : 433;
+                    if (inside(q, cx - 87, 390 - 46, cx + 87, 390 + 46)) at = i;
+                }
+                if (at >= 0) g_q.hover = at;
+                if (q.shot && at >= 0 && t >= 8) {
+                    sound(kSndChoose);
+                    g_q.choice = at;
+                    qstep(QP::kChosen);
+                    break;
+                }
+            }
+            break;
+        }
+        case QP::kChosen:
+            if (t >= 20) {
+                if (g_q.choice == 0) {
+                    begin_quick();
+                } else {
+                    qstep(QP::kOff);
+                    end_exercise(false);
+                    open(Screen::kMenu);
+                }
+            }
+            break;
+    }
+}
+
+// ---- Quick Hit's drawing
+// The targets (into the game's picture): each up at its place, its blink model in the blink windows; shot ones break
+// into pieces flying out and falling (the Wii plays the model's break motion) for half a second.
+void draw_qtargets(Draw& d) {
+    static const int kBlink[19] = {-1, 0, 1, 3, 5, 7, 9, 11, 13, 15, 18, 21, 24, 27, 30, 33, 37, 41, 45};
+    d.clip_ext = 4000;
+    for (const QTarget& t : g_q.t) {
+        const bool dead = !t.active && t.dead_vb >= 0 && g_vb - unsigned(t.dead_vb) < 30;
+        if (!t.active && !dead) continue;
+        int m = t.kind;
+        if (t.active) {
+            const int ticks = (t.life + 1) / 2;
+            for (int i = 1; i < 18; ++i)
+                if (ticks > kBlink[i] && ticks <= kBlink[i + 1]) m = i % 2 ? 3 + t.kind : t.kind;
+        }
+        const QModel& qm = g_qmodels[size_t(m)];
+        if (qm.tris.empty()) continue;
+        const float age = dead ? float(g_vb - unsigned(t.dead_vb)) : 0;
+        const float fade = dead ? clamp01((30.0 - age) / 12.0) : 1.0f;
+        for (size_t i = 0; i < qm.tris.size(); ++i) {
+            const BoardTri& b = qm.tris[i];
+            float ox = 0, oy = 0, oz = 0, rot = 0, cx = 0, cy = 0;
+            if (dead) {
+                const int k = qm.piece[i];
+                const uint32_t h = (t.seed ^ uint32_t(k) * 0x9E3779B9u) * 2246822519u;
+                const float a = (float(k) + 0.5f) / kQPieces * 6.2831853f - 3.14159265f;
+                const float sp = 0.010f + 0.008f * float(h & 0xFF) / 255.0f;
+                cx = std::cos(a) * qm.r * 0.6f, cy = std::sin(a) * qm.r * 0.6f;
+                ox = std::cos(a) * sp * age, oy = std::sin(a) * sp * age + 0.012f * age - 0.0011f * age * age, oz = 0.006f * age;
+                rot = (float((h >> 8) & 0xFF) / 255.0f - 0.5f) * 0.5f * age;
+            }
+            gpu::dev::UiVert v[3];
+            bool ok = true;
+            for (int c = 0; c < 3; ++c) {
+                float mx = b.x[c], my = b.y[c];
+                if (dead) {
+                    const float rx = mx - cx, ry = my - cy, cr = std::cos(rot), sr = std::sin(rot);
+                    mx = cx + rx * cr - ry * sr, my = cy + rx * sr + ry * cr;
+                }
+                ok = ok && project(t.x + t.scale * mx + ox, t.y + t.scale * my + oy - 1.5f, kQZ + t.scale * b.z[c] + oz, v[c].x, v[c].y);
+                v[c].u = b.u[c], v[c].v = b.v[c];
+                const uint32_t col = b.col[c];
+                v[c].col = (col & 0x00FFFFFFu) | uint32_t(float(col >> 24) * fade + 0.5f) << 24;
+            }
+            if (ok) d.tri(g_qtex[size_t(b.tex)], v[0], v[1], v[2]);
+        }
+    }
+    d.clip_ext = 0;
+}
+// TRAINING.gvx sprites of Quick Hit
+enum : int {
+    kQhStage = 77, kQhFinal = 53, kQhTotal = 7, kQhPlus = 97, kQhMinus = 132, kQhCell = 14, kQhRow = 13, kQhWin = 15,
+    kQhDash = 8, kQhBlue = 101, kQhRed = 100, kQhCross = 99, kQh10p = 59, kQh20p = 58, kQhM30p = 57,
+};
+int qh_head_digit(int n) { return n <= 4 ? 137 - n : 43; }        // 1 -> 136 .. 4 -> 133, 5 -> 43
+int qh_big_stage_digit(int n) { return 152 - n; }                 // "Stage n": 1 -> 151 .. 4 -> 148
+int qh_big_digit(int d) { return 161 - d; }                       // the result's count: 0 -> 161 .. 9 -> 152
+int qh_pop_digit(int d) { return 181 - d; }                       // SCORE_NUM 0..9 = 181..172
+int qh_label(int p) { static const int k[4] = {163, 162, 107, 65}; return k[p & 3]; }  // 1P..4P (big)
+int qh_small_label(int p) { return 12 - p; }                      // 1P..4P (small: 12..9)
+void ag_digits(Draw& d, long v, float right, float y, float scale) {  // (ANIME_GAME's small white digits, right-aligned)
+    const std::string s = std::to_string(v);
+    float x = right;
+    for (auto it = s.rbegin(); it != s.rend(); ++it)
+        if (size_t(180) < g_ag_sheet.spr.size()) x -= 31 * scale, d.sprite(g_ag_sheet, 180 - (*it - '0'), x, y, scale);
+}
+// "Stage n" / "Final Stage" centred on (320, y)
+void qh_stage_label(Draw& d, int stage, float y, float a = 1) {
+    const Sheet& s = g_tr_sheet;
+    if (stage >= 4) {
+        d.centred(s, kQhFinal, 320, y, 0.78f, alpha(a));
+        return;
+    }
+    const float k = 0.75f, w = d.width(s, kQhStage, k) + d.width(s, qh_big_stage_digit(stage + 1), k) + 4;
+    d.sprite(s, kQhStage, 320 - w / 2, y - 30 * k, k, alpha(a));
+    d.sprite(s, qh_big_stage_digit(stage + 1), 320 + w / 2 - d.width(s, qh_big_stage_digit(stage + 1), k), y - 30 * k, k, alpha(a));
+}
+// The stage table (between stages and under the rank): 1P-4P x stages 1-5 and Total, the best of each stage marked.
+void qh_table(Draw& d, float y0, float a) {
+    const Sheet& s = g_tr_sheet;
+    const float x0 = 167, colw = 59, totw = 73, rowh = 29, hy = y0;
+    const float gy = y0 + 14, gx1 = x0 + 5 * colw + totw;
+    d.sprite(s, kQhCell, x0, gy, 1, alpha(a * 0.95f), gx1 - x0, 4 * rowh);
+    for (int c = 0; c <= 6; ++c) {  // the grid's lines
+        const float x = c < 6 ? x0 + float(c) * colw : gx1;
+        d.solid(x - 0.5f, gy, x + 0.5f, gy + 4 * rowh, rgba(255, 255, 255, int(200 * a)));
+    }
+    for (int r = 0; r <= 4; ++r) d.solid(x0, gy + float(r) * rowh - 0.5f, gx1, gy + float(r) * rowh + 0.5f, rgba(255, 255, 255, int(200 * a)));
+    for (int c = 0; c < 5; ++c) d.centred(s, qh_head_digit(c + 1), x0 + (float(c) + 0.5f) * colw, hy, 0.6f, alpha(a));
+    d.centred(s, kQhTotal, x0 + 5 * colw + totw / 2, hy, 0.6f, alpha(a));
+    if (a < 1) return;
+    long best[5];
+    for (int c = 0; c < 5; ++c) {
+        best[c] = -1;
+        for (int p = 0; p < 2; ++p)
+            if (g_q.done[size_t(p)][size_t(c)]) best[c] = std::max(best[c], g_q.sc[size_t(p)][size_t(c)]);
+    }
+    for (int p = 0; p < 4; ++p) {
+        const float ry = gy + (float(p) + 0.5f) * rowh;
+        d.centred(s, qh_label(p), x0 - 35, ry, 0.5f);
+        const bool joined = p < 2 && (g_q.players & (1u << p));
+        for (int c = 0; c < 6; ++c) {
+            const float cx0 = x0 + float(c) * colw, cx1 = c < 5 ? cx0 + colw : gx1;
+            const bool has = joined && (c == 5 ? g_q.done[size_t(p)][0] : g_q.done[size_t(p)][size_t(c)]);
+            if (!has) {
+                d.sprite(s, kQhDash, (cx0 + cx1) / 2 - 12, ry - 8, 0.8f);
+                continue;
+            }
+            const long v = c == 5 ? qtotal(p) : g_q.sc[size_t(p)][size_t(c)];
+            if (c < 5 && v == best[c] && best[c] > 0) d.centred(s, kQhWin, cx0 + 9, ry, 0.55f);
+            ag_digits(d, v, cx1 - 4, ry - 8, 0.3f);
+        }
+    }
+}
+void draw_quick(Draw& d) {
+    if (!g_quick_ready) return;
+    const unsigned long t = qsince();
+    const Sheet& s = g_tr_sheet;
+    const QP st = g_q.step;
+    const int me = g_q.cur;
+    draw_clock(d, g_q.clock);
+    // the turn's stage score, top left (out at the widescreen picture's left edge), as the match's
+    const float side = std::floor(game_overlay::screen_side());
+    d.clip_ext = 4000;
+    d.sprite(s, kTmScoreBox, -side + 16, 15, 0.91f);
+    {
+        const std::string v = std::to_string(g_q.sc[size_t(me)][size_t(g_q.stage)]);
+        for (size_t i = 0; i < v.size(); ++i)
+            if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), -side + 22 + 10.5f * float(i), 37, 0.34f);
+    }
+    // the stage table, top right (out at the right edge): the stage's score and the total of each player. Its rows are
+    // the row sprite (110 x 20: lines at x 4, 48, 105) one under the other, their lines shared; the numbers right-aligned
+    // in the cells (the Wii's x 549 / 606), "-" for who doesn't play.
+    {
+        const float x0 = side + 503, y0 = 22, rh = 19;
+        d.centred(s, qh_head_digit(g_q.stage + 1), x0 + 26, y0 - 10, 0.5f);
+        d.centred(s, kQhTotal, x0 + 76.5f, y0 - 10, 0.5f);
+        for (int p = 0; p < 4; ++p) {
+            const float y = y0 + rh * float(p);
+            d.sprite(s, kQhRow, x0, y, 1, kWhite, 110, 20);
+            d.centred(s, qh_small_label(p), x0 - 14, y + 10, 0.6f);
+            const bool joined = p < 2 && (g_q.players & (1u << p));
+            if (!joined) {
+                d.solid(x0 + 26 - 7, y + 9, x0 + 26 + 7, y + 11.5f, kWhite);
+                d.solid(x0 + 76.5f - 18, y + 9, x0 + 76.5f + 18, y + 11.5f, kWhite);
+                continue;
+            }
+            const bool played = p < me || (p == me && st != QP::kSetup) || g_q.done[size_t(p)][size_t(g_q.stage)];
+            if (played) ag_digits(d, g_q.sc[size_t(p)][size_t(g_q.stage)], x0 + 46, y + 3.5f, 0.3f);
+            else d.solid(x0 + 26 - 7, y + 9, x0 + 26 + 7, y + 11.5f, kWhite);
+            ag_digits(d, qtotal(p), x0 + 103, y + 3.5f, 0.3f);
+        }
+    }
+    d.clip_ext = 0;
+    // the popups (+N white, -30 with a red minus), and the run of hits
+    for (const QPopup& p : g_q.pops) {
+        d.sprite(s, p.pts < 0 ? kQhMinus : kQhPlus, p.x - 40, p.y - 20, 1, p.pts < 0 ? rgba(255, 40, 40) : kWhite);
+        const std::string v = std::to_string(std::abs(p.pts));
+        for (size_t i = 0; i < v.size(); ++i) d.sprite(s, qh_pop_digit(v[i] - '0'), p.x - 20 + 20 * float(i), p.y - 20, 1);
+    }
+    if ((st == QP::kRun || st == QP::kTail) && g_q.combo >= 2) {
+        char n[8];
+        std::snprintf(n, sizeof n, "%d", g_q.combo);
+        digits_right(d, s, n, 538, 384, 0.55f, hit_digit, 46);
+        d.sprite(s, kTmHit, 536, 398, 0.9f);
+    }
+    // the stage's instructions
+    if (st == QP::kInstr || st == QP::kInstrClose) {
+        const float k = st == QP::kInstr ? ease_out(fade_k(t, 8)) : 1 - ease_out(fade_k(t, 8));
+        static const float pw[5] = {279, 338, 378, 338, 339}, ph[5] = {186, 147, 190, 150, 186}, pcy[5] = {217, 216, 215, 216, 220};
+        const int g = g_q.stage;
+        panel(d, 321, pcy[g], pw[g], ph[g], k);
+        if (k >= 1) switch (g) {
+                case 0:
+                    d.centred(s, kQhBlue, 265, 170, 0.8f), d.centred(s, kQhRed, 375, 170, 0.8f);
+                    d.centred(s, kQh10p, 265, 214, 0.8f), d.centred(s, kQh20p, 375, 214, 0.8f);
+                    d.centred(s, 56, 320, 247, 0.97f), d.centred(s, 55, 320, 280, 0.97f);
+                    break;
+                case 1: d.centred(s, 28, 321, 200, 0.97f), d.centred(s, 27, 321, 240, 0.97f); break;
+                case 2:
+                    d.centred(s, kQhCross, 204, 178, 0.72f), d.centred(s, kQhM30p, 204, 225, 0.8f);
+                    d.centred(s, 26, 350, 200, 0.97f), d.centred(s, 25, 350, 250, 0.97f);
+                    break;
+                case 3: d.centred(s, 24, 321, 198, 0.97f), d.centred(s, 23, 321, 242, 0.97f); break;
+                default: d.centred(s, 22, 321, 186, 0.97f), d.centred(s, 21, 321, 239, 0.97f); break;
+            }
+        d.centred(s, player_sprite(me), 320, 351, 0.87f, alpha(k));
+        if (st == QP::kInstr && t >= 8) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
+    }
+    if (st == QP::kInstr || st == QP::kInstrClose || st == QP::kWait || (st == QP::kCount && t < 120))
+        qh_stage_label(d, g_q.stage, 96, st == QP::kCount && t > 104 ? 1 - fade_k(t - 104, 16) : 1);
+    if (st == QP::kCount) {
+        const int n = int(t / 60);
+        if (n < 3) d.centred(s, count_sprite(3 - n), 320, 235, 0.75f * pop(t % 60));
+    }
+    // the stage's result: the picture darkened, "Stage n" and the score counted up
+    if (st == QP::kDark || st == QP::kResult || st == QP::kResultWait) {
+        d.wide_fill(rgba(0, 0, 0, int(180 * (st == QP::kDark ? fade_k(t, 22) : 1))));
+        if (st != QP::kDark) {
+            qh_stage_label(d, g_q.stage, 152);
+            const std::string v = std::to_string(g_q.shown);
+            const float step = 50, x0 = 320 - step * float(v.size()) / 2;
+            for (size_t i = 0; i < v.size(); ++i) d.centred(s, qh_big_digit(v[i] - '0'), x0 + step * (float(i) + 0.5f), 231, 0.75f);
+        }
+    }
+    if (st == QP::kTableIn || st == QP::kTable) {
+        d.wide_fill(rgba(0, 0, 0, 180));
+        qh_table(d, 168, st == QP::kTableIn ? fade_k(t, 30) : 1);
+        if (st == QP::kTable) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
+    }
+    if (st == QP::kRankIn || st == QP::kRank || st == QP::kChoose || st == QP::kChosen) {
+        d.wide_fill(rgba(0, 0, 0, int(180 * (st == QP::kRankIn ? fade_k(t, 16) : 1))));
+        const float a = st == QP::kRankIn ? fade_k(t > 22 ? t - 22 : 0, 12) : 1;
+        std::vector<std::pair<long, int>> rows;
+        for (int p = 0; p < 2; ++p)
+            if (g_q.players & (1u << p)) rows.push_back({qtotal(p), p});
+        std::stable_sort(rows.begin(), rows.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+        if (a > 0) {
+            d.sprite(s, kTmRankHead, 358, 15, 0.92f, alpha(a));
+            for (int i = 0; i < 4; ++i) {
+                const float ly = 85.0f + 50.0f * float(i);
+                d.sprite(s, kTmRankLine, 161, ly - 12, 1, alpha(a), 305, 24);
+                int rank = i;
+                if (size_t(i) < rows.size())
+                    while (rank > 0 && rows[size_t(rank - 1)].first == rows[size_t(i)].first) --rank;
+                d.sprite(s, rank_sprite(rank), 173, ly - 34, 0.8f, alpha(a));
+                if (size_t(i) < rows.size() && a >= 1) {
+                    d.sprite(s, rows[size_t(i)].second == 0 ? kTrP1 : kTrP2, 258, ly - 33, 0.6f);
+                    digits_right(d, s, std::to_string(rows[size_t(i)].first), 451, ly - 35, 0.78f, rank_digit, 30);
+                } else if (a >= 1) {
+                    d.sprite(s, kTmDash, 258, ly - 26, 1, kWhite, 35, 14);
+                    d.sprite(s, kTmDash, 368, ly - 26, 1, kWhite, 69, 14);
+                }
+            }
+        }
+        if (st == QP::kRankIn || st == QP::kRank) qh_table(d, 278, a);
+        if (st == QP::kRank) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
+        if (st == QP::kChoose || st == QP::kChosen) {
+            for (int i = 0; i < 2; ++i) {
+                const float cx = i == 0 ? 208 : 433, cy = 390;
+                const bool lit = g_q.hover == i || (st == QP::kChosen && g_q.choice == i);
+                d.add = true;
+                d.centred(s, lit ? kTrPlateYellow : kTrPlateRed, cx, cy, 0.86f, rgba(255, 255, 255, lit ? 230 : 150));
+                d.add = false;
+                d.centred(s, kTrPlateMetal, cx, cy, 0.83f);
+                d.centred(s, i == 0 ? kTrRetry : kTrEnd, cx, cy, 0.8f);
+            }
+            dots(d);
+        }
+    }
+}
+void preload_quick() {
+    try {
+        load_quick();
+        g_quick_ready = true;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "[training] Quick Hit can't start: %s (import the Wii files again: Game files page)\n", e.what());
+    }
+}
+void start_quick() {
+    g_game = Game::kQuick;
+    g_q = Quick{};
+    for (int i = 0; i < 3000 && (!g_match_ready || !g_quick_ready) && !g_match_failed; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    if (!g_quick_ready || !g_match_ready) {
+        open(Screen::kMenu);
+        return;
+    }
+    g_player = 0;
+    start_exercise();
+    range_set(true);
+}
+bool range_game() { return g_game == Game::kShooting || g_game == Game::kQuick; }
+int range_cur() { return g_game == Game::kQuick ? (g_q.step == QP::kOff ? 0 : g_q.cur) : (g_m.step == MP::kOff ? 0 : g_m.cur); }
+
 // Who is sent into the game (Start pressed for them): the Combat Exercise's player; the match's players.
 unsigned starters() {
     if (g_game == Game::kCombat) return 1u << g_player;
@@ -1962,15 +2706,20 @@ void run_exercise() {
         case Phase::kFailed: break;  // (Retry / End up, the game held; run_retry goes on)
         case Phase::kRun:
         case Phase::kCleared: {
-            if (g_game == Game::kShooting) {
-                // (the loading picture fades out over the range and its board; then the match)
+            if (range_game()) {
+                // (the loading picture fades out over the range and its board; then the match / Quick Hit)
                 const unsigned long t = g_vb - g_phase_vb;
                 if (g_screen == Screen::kLoading) {
                     g_loading_alpha = t <= kLoadingOutFrom ? 1.0f : 1.0f - float(t - kLoadingOutFrom) / float(kLoadingOutEnd - kLoadingOutFrom);
                     if (t >= kLoadingOutEnd) g_loading_alpha = 1.0f, open(Screen::kMatch);
                 }
-                if (g_screen == Screen::kMatch && g_m.step == MP::kOff && g_phase == Phase::kRun) begin_match();
-                if (g_m.step != MP::kOff) run_match();
+                if (g_game == Game::kQuick) {
+                    if (g_screen == Screen::kMatch && g_q.step == QP::kOff && g_phase == Phase::kRun) begin_quick();
+                    if (g_q.step != QP::kOff) run_quick();
+                } else {
+                    if (g_screen == Screen::kMatch && g_m.step == MP::kOff && g_phase == Phase::kRun) begin_match();
+                    if (g_m.step != MP::kOff) run_match();
+                }
                 if (st == 26 || st == 0) end_exercise(false), open(Screen::kMenu);  // (out some other way)
                 break;
             }
@@ -2048,13 +2797,13 @@ void run_exercise() {
             if (st != 34 && st >= 2 && st < 34) set_flow(34);
             if (g_vb - g_phase_vb > 30 && (st < 2 || st > 34)) {
                 g_playing = false;
-                range_set(false), g_m.step = MP::kOff;
+                range_set(false), g_m.step = MP::kOff, g_q.step = QP::kOff;
                 phase(Phase::kIdle);
                 const bool retry = g_retry_after_exit;
                 g_retry_after_exit = false;
                 if (retry) start_exercise();
             }
-            if (g_vb - g_phase_vb > 60 * 30) g_playing = false, range_set(false), g_m.step = MP::kOff, phase(Phase::kIdle);
+            if (g_vb - g_phase_vb > 60 * 30) g_playing = false, range_set(false), g_m.step = MP::kOff, g_q.step = QP::kOff, phase(Phase::kIdle);
             break;
     }
 }
@@ -2160,7 +2909,7 @@ bool result_bonus(Cpu& c) {
 
 // (before the match begins -- the mission loading under our picture -- the first turn's, player 1's: both guns showed
 // at the start)
-bool gun_hidden(int p) { return on() && g_game == Game::kShooting && g_playing && p != (g_m.step == MP::kOff ? 0 : g_m.cur); }
+bool gun_hidden(int p) { return on() && range_game() && g_playing && p != range_cur(); }
 
 bool on() {
     static const bool v = [] {
@@ -2249,11 +2998,11 @@ void update_music() {
         std::lock_guard lk(g_music_m);
         t = g_screen == Screen::kMenu ? g_track_menu : g_screen == Screen::kLevel || loading ? g_track_combat : nullptr;
         // (the Shooting Match: bgm110 under its loading picture, bgm016 from the range on; the mission's never)
-        if (g_game == Game::kShooting && g_playing)
+        if (range_game() && g_playing)
             t = g_screen == Screen::kLoading && g_phase != Phase::kRun ? g_track_match_load : g_screen == Screen::kMatch || g_screen == Screen::kLoading ? g_track_match : nullptr;
     }
     audio::apu::host_music_play(t);
-    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || loading || (g_game == Game::kShooting && g_playing));
+    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || loading || (range_game() && g_playing));
 }
 void held_tick() {
     read_input();
@@ -2280,6 +3029,7 @@ void per_vblank(unsigned long vblank) {
             try {
                 load_music(), load_sounds();
                 preload_match();
+                preload_quick();
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[training] menu music / sounds: %s\n", e.what());
             }
@@ -2296,10 +3046,11 @@ void per_vblank(unsigned long vblank) {
         if (const char* t = std::getenv("GSQUAD_TRAINING_OPEN"))
         {
             // (start: the exercise at once -- test scripts run by vblanks, which stand still while a menu holds the game)
-            if (!std::strcmp(t, "shoot")) {
+            if (!std::strcmp(t, "shoot") || !std::strcmp(t, "quick")) {
                 // (GSQUAD_TRAINING_PLAYER=2: P2 has joined too)
                 if (const char* w = std::getenv("GSQUAD_TRAINING_PLAYER"); w && *w == '2') g_joined[1] = true;
-                start_match();
+                if (*t == 'q') start_quick();
+                else start_match();
             }
             else if (!std::strcmp(t, "start")) {
                 // (GSQUAD_TRAINING_PLAYER=2: P2 plays it)
@@ -2321,10 +3072,11 @@ void per_vblank(unsigned long vblank) {
     }
     run_exercise();
     if (g_game == Game::kShooting && g_playing && g_phase != Phase::kExit) match_guns();  // (after run_match: see there)
-    io::set_held(!g_playing || (g_screen != Screen::kNone && g_screen != Screen::kMatch) || match_holds());
-    if (g_game == Game::kShooting) {
-        // The match: everyone who plays joins the game; then only the turn's player shoots.
-        io::set_players_off(g_screen == Screen::kMatch ? 3u & ~(1u << g_m.cur) : 3u & ~starters());
+    if (g_game == Game::kQuick && g_playing && g_phase != Phase::kExit) quick_guns();
+    io::set_held(!g_playing || (g_screen != Screen::kNone && g_screen != Screen::kMatch) || match_holds() || quick_holds());
+    if (range_game()) {
+        // The match / Quick Hit: everyone who plays joins the game; then only the turn's player shoots.
+        io::set_players_off(g_screen == Screen::kMatch ? 3u & ~(1u << range_cur()) : 3u & ~starters());
         gpu::pgraph::glb::hide_status(3u);
     } else {
         // The Combat Exercise is one player's (P1 or P2, who chose it): the other one never joins the game, and their
@@ -2344,7 +3096,7 @@ void per_vblank(unsigned long vblank) {
     // (not under the Combat Exercise's end black: the stage clear's slam plays there, as on the Wii)
     // (the match: the game's own sounds -- the shots -- go on under its screen; its voices never: the range has none)
     const bool m = g_screen != Screen::kNone && g_screen != Screen::kBlack && g_screen != Screen::kMatch && !want_hold();
-    g_voices_silenced = (m && g_phase != Phase::kRun) || (g_game == Game::kShooting && g_playing);
+    g_voices_silenced = (m && g_phase != Phase::kRun) || (range_game() && g_playing);
     if (m != muted) {
         muted = m;
         audio::apu::set_game_muted(m);
