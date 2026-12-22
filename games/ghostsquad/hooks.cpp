@@ -1172,7 +1172,9 @@ void gun_follow(int p, uint32_t model, bool reloading) {
             }
         // (Later, user: "it would line up with the reload animation" -- the reload's own place and angle, where the
         // arm is whole: turned toward the middle its open sleeve showed. A little to the right.)
-        if (v.empty()) v.push_back({0.05f, -0.03f, 0.15f, 0, 0, 0, -0.3f});  // (player 2: 0.3 further in, see the 7th number)
+        // (User, later still: player 2's should look like player 1's: as far in from the right edge as player 1's from
+        // the left -- the gun view's centre isn't x 0, so the mirror needs 0.42 more inward.)
+        if (v.empty()) v.push_back({0.05f, -0.03f, 0.15f, 0, 0, 0, -0.42f});
         return v;
     }();
     static const unsigned long from = std::getenv("GSQUAD_TEST_GUN_BASE_FROM") ? std::strtoul(std::getenv("GSQUAD_TEST_GUN_BASE_FROM"), nullptr, 10) : 0;
