@@ -1382,7 +1382,8 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x000d6590: return wii_dry_click(c);  // (and ninja_cry)
         case 0x00038fa0: return wii_profile_menu(c);
         case 0x0007e090: wii_next_state(c); return false;
-        case 0x000d07e0: case 0x00099ad0: case 0x000999d0: case 0x0006c680: case 0x0009c280: case 0x000b84f0: return training::guest_hook(c, entry);
+        case 0x000d07e0: case 0x00099ad0: case 0x000999d0: case 0x0006c680: case 0x0009c280: case 0x000b84f0:
+        case 0x00095a30: case 0x00028c00: case 0x00028dc0: case 0x00029730: return training::guest_hook(c, entry);
         case 0x0009ab50: return ninja_costume(c, 0x22C038);
         case 0x0009ab90: return ninja_costume(c, 0x22C0B8);
         case 0x00082690: aim_calibrated(c); return false;

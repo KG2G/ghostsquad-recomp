@@ -30,3 +30,7 @@
 0x0006c680  # an enemy's attack interval reset (Training: the level's factor, no ramp over time)
 0x0009c280  # a player's route events each frame (Training: the Combat Exercise's first route has no enemies, as on the Wii)
 0x000b84f0  # init_stage_result_sub: the stage result's bonuses (Training: the Combat Exercise's LEVEL row, as on the Wii)
+0x00095a30  # a route's stage prop area (Training's firing range: none)
+0x00028c00  # set_camera_normal (Training's firing range: the camera pinned where the Wii has it)
+0x00028dc0  # set_camera_lookat (the same)
+0x00029730  # set_camera_fovx (the same: the room as big as on the Wii)
