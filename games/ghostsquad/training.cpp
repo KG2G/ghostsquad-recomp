@@ -176,13 +176,15 @@ struct Draw {
     std::shared_ptr<gpu::dev::UiDraw> d = std::make_shared<gpu::dev::UiDraw>();
     std::map<int, std::shared_ptr<const gpu::dev::UiTexture>> used;
     float clip_ext = 0;  // (wide_fill: the command's clip reaches past the 4:3 screen, over the widescreen sides)
+    bool add = false;    // additive drawing (the Wii's glows and lights)
     void quad(const std::shared_ptr<gpu::dev::UiTexture>& t, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
               float v1, uint32_t col) {
         if (!t) return;
         used[t->id] = t;
-        if (d->cmds.empty() || d->cmds.back().tex != t->id || d->cmds.back().clip[0] != -clip_ext ||
+        if (d->cmds.empty() || d->cmds.back().tex != t->id || d->cmds.back().clip[0] != -clip_ext || d->cmds.back().add != add ||
             d->vtx.size() - d->cmds.back().vtx_off > 60000) {
             gpu::dev::UiCmd c{};
+            c.add = add;
             c.clip[0] = -clip_ext, c.clip[1] = -clip_ext, c.clip[2] = 640 + clip_ext, c.clip[3] = 480 + clip_ext;
             c.tex = t->id;
             c.idx_off = uint32_t(d->idx.size()), c.idx_count = 0, c.vtx_off = uint32_t(d->vtx.size());
@@ -260,6 +262,7 @@ enum : int {
     kTitleTraining = 16, kIconCombat = 17, kFrameRed = 18, kFrameSilver = 20, kBackPlateRed = 22, kTitleLine = 24,
     kNameCombat = 25, kNameQuick = 26, kNameShoot = 27, kIconShoot = 28, kIconQuick = 29, kHelpShoot = 31, kButtonBase = 32,
     kBackPlateLight = 33, kBackPlate = 34, kCornerUp = 7, kCornerDown = 8,
+    kLightGreen = 19, kSpark = 6, kBarBase = 15, kTxtPoint = 23,
 };
 // TRAINING.gvx sprites (set 0x121)
 enum : int {
@@ -310,7 +313,9 @@ void read_input() {
         float x, y;
         char what[8] = {};
         if (std::sscanf(clicks, "%lf:%7[a-z]", &t, what) == 2 && !std::strcmp(what, "shot") && log::uptime() >= t) {
-            gpu::request_window_shot("work/training_shot.ppm");  // (sec:shot -- the window as shown, overlays included)
+            static int shots = 0;  // (sec:shot -- the window as shown, overlays included; the 2nd on: _2, _3, ...)
+            const std::string f = ++shots == 1 ? "work/training_shot.ppm" : "work/training_shot_" + std::to_string(shots) + ".ppm";
+            gpu::request_window_shot(f.c_str());
             std::fprintf(stderr, "[training] %.2f s: test window shot\n", log::uptime());
             const char* n = std::strchr(clicks, ',');
             clicks = n ? n + 1 : "";
@@ -474,10 +479,20 @@ int g_level = 0;   // 0..15 (Lv.1..16)
 int g_player = 0;  // who plays the exercise (who pressed START)
 int g_hover_menu = -1, g_hover_level = -1;
 uint64_t g_version = 1;
+// The screens' animations (seconds, log::uptime()): when the screen opened; the menu button picked and when.
+double g_open_t = 0, g_pick_t = 0, g_hover_t = 0;
+int g_pick = -1, g_hover_was = -1;
+double now() { return log::uptime(); }
+float clamp01(double v) { return float(std::clamp(v, 0.0, 1.0)); }
+float ease_out(float v) { return 1 - (1 - v) * (1 - v); }
+// The screen coming in from black (every screen of ours).
+void fade_in(Draw& d, double from = 0, double len = 0.3) {
+    if (const float k = 1 - clamp01((now() - g_open_t - from) / len); k > 0) d.wide_fill(rgba(0, 0, 0, int(255 * k)));
+}
 
-void backdrop(Draw& d, const Sheet& s, int map, int alpha = 110) {
+void backdrop(Draw& d, const Sheet& s, int map, int alpha = 110, uint32_t base = rgba(28, 30, 52)) {
     d.wide_fill(rgba(0, 0, 0));
-    d.fill(0, 0, 640, 480, rgba(28, 30, 52));
+    d.fill(0, 0, 640, 480, base);
     d.sprite(s, map, 0, 0, 1, rgba(255, 255, 255, alpha), 640, 480);
 }
 // Each active player's crosshair, as set in the launcher (style, size, colour, custom picture); the Wii's dot for a
@@ -542,27 +557,109 @@ const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, false}, {kIcon
                              {kIconCombat, kNameCombat, kHelpCombat, true}};
 constexpr float kMenuY = 217, kMenuSize = 182;
 float menu_x(int i) { return 108.0f + 212.0f * float(i); }
+// The Wii's bottom bar: the help line between two red lines (the Wii Remote's icons before it left out).
+void help_bar(Draw& d, int help) {
+    const Sheet& s = g_mode_sheet;
+    d.sprite(s, kBarBase, 0, 396, 1, kWhite, 640, 50);
+    d.sprite(s, help < 0 ? kTxtPoint : help, 40, 421 - 25 * 1.0f, 1.0f);
+}
+// A menu button's outline (the frame's middle line, around its centre; the cut corners top right and bottom left),
+// counter-clockwise from the top left as the Wii's spark runs: the point at distance t along it.
+void frame_point(float t, float& x, float& y) {
+    static const float pts[7][2] = {{-86, -85}, {-86, 37}, {-36, 87}, {87, 87}, {87, -35}, {35, -85}, {-86, -85}};
+    float len = 0;
+    for (int i = 0; i < 6; ++i) len += std::hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    t = std::fmod(t, len);
+    if (t < 0) t += len;
+    for (int i = 0; i < 6; ++i) {
+        const float dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], l = std::hypot(dx, dy);
+        if (t <= l || i == 5) {
+            const float f = std::min(1.0f, t / l);
+            x = pts[i][0] + dx * f, y = pts[i][1] + dy * f;
+            return;
+        }
+        t -= l;
+    }
+}
+// The menu's animations (as the Wii's, timed from a video of it): the screen in from black; the corner pieces
+// sliding in, then the buttons opening out from a line; aimed at: the red glow over the silver frame, the green
+// light over the panel coming up, a white spark running round the frame; shot: the button pressed in and out with
+// a growing ghost of itself, then the screen out to black and the next one.
+constexpr double kMenuIntro = 0.5, kPickPress = 0.08, kPickFade = 0.8, kPickDone = 1.05;
 void draw_menu(Draw& d) {
     const Sheet& s = g_mode_sheet;
-    backdrop(d, s, kMapBg, 190);
-    d.centred(s, kEmblem, 320, 205, 0.76f, rgba(255, 255, 255, 110));
+    const double t = now() - g_open_t;
+    backdrop(d, s, kMapBg, 200, rgba(60, 100, 200));
+    d.centred(s, kEmblem, 320, 205, 0.76f, rgba(255, 255, 255, 120));
     d.sprite(s, kTitleTraining, 630 - 312 * 0.96f, 12, 0.96f);
     d.sprite(s, kTitleLine, 0, 62, 1, kWhite, 632, 4, true);  // (strong on the right, under the title)
     d.centred(s, kTxtNoReticle, 313, 83, 0.9f);
+    const float corner_in = ease_out(clamp01((t - 0.15) / 0.25)), open = ease_out(clamp01((t - 0.3) / 0.15));
     for (int i = 0; i < 3; ++i) {
         const MenuButton& b = kMenu[i];
-        const bool hover = g_hover_menu == i;
-        const uint32_t col = b.ready ? kWhite : rgba(110, 110, 110, 200);
+        const bool hover = g_hover_menu == i && g_pick < 0, picked = g_pick == i;
+        const double u = picked ? now() - g_pick_t : 0;
         const float cx = menu_x(i), cy = kMenuY;
-        d.centred(s, kButtonBase, cx, cy, 1.05f, col);
-        d.centred(s, b.icon, cx - 4, cy - 18, 1.0f, col);
-        d.centred(s, hover ? kFrameRed : kFrameSilver, cx, cy, hover ? 1.0f : 1.0f, col);
-        d.sprite(s, kCornerUp, cx + 39, cy - 91, 1, col);
-        d.sprite(s, kCornerDown, cx - 91, cy + 39, 1, col);
-        d.centred(s, b.name, cx + 6, cy + 38, 0.95f, col);
+        // pressed in, out past its size, back
+        float sc = 1;
+        if (picked) sc = u < kPickPress ? 1 - 0.08f * float(u / kPickPress)
+                       : u < 0.22 ? 0.92f + 0.12f * ease_out(float((u - kPickPress) / (0.22 - kPickPress)))
+                       : 1.04f - 0.04f * clamp01((u - 0.22) / 0.15);
+        const float sy = open;
+        auto piece = [&](int n, float dx, float dy, float k, uint32_t c, float extra = 1) {
+            if (n < 0 || size_t(n) >= s.spr.size() || sy <= 0) return;
+            const Sprite& p = s.spr[size_t(n)];
+            const float z = sc * extra, w = float(p.x1 - p.x0) * k * z, h = float(p.y1 - p.y0) * k * z * sy;
+            d.sprite(s, n, cx + dx * z - w / 2, cy + dy * z * sy - h / 2, 1, c, w, h);
+        };
+        const uint32_t col = b.ready ? kWhite : rgba(110, 110, 110, 200);
+        auto button = [&](uint32_t c, float extra) {
+            piece(kButtonBase, 0, 0, 1.05f, c, extra);
+            piece(b.icon, -4, -18, 1.0f, c, extra);
+            piece(b.name, 6, 38, 0.95f, c, extra);
+            piece(kFrameSilver, 0, 0, 1.0f, c, extra);
+        };
+        button(col, 1);
+        // the corner pieces: in from outside
+        const float off = 40 * (1 - corner_in);
+        const uint32_t ccol = (col & 0x00FFFFFFu) | uint32_t(float(col >> 24) * corner_in) << 24;
+        d.sprite(s, kCornerUp, cx + 39 * sc + off, cy - 91 * sc - off, sc, ccol);
+        d.sprite(s, kCornerDown, cx - 91 * sc - off, cy + 39 * sc + off, sc, ccol);
+        if (!hover && !picked) continue;
+        if (hover && g_hover_was != i) g_hover_was = i, g_hover_t = now();
+        const double h = picked ? g_pick_t - g_hover_t + u : now() - g_hover_t;
+        d.add = true;
+        // the green light (fading up, breathing), the red glow
+        float green = 0.28f * clamp01(h / 0.5) * (0.8f + 0.2f * float(std::sin(h * 4.0)));
+        float red = 1;
+        if (picked) {
+            const float out = 1 - clamp01((u - 0.5) / 0.25);
+            green = std::max(green, 0.4f) * out, red = out;
+            // the ghost: the button again, growing and fading
+            if (const float v = clamp01((u - kPickPress) / 0.4); v < 1) {
+                const uint32_t g = rgba(255, 255, 255, int(150 * (1 - v)));
+                button(g, 1 + 0.25f * v);
+                piece(kFrameRed, 0, 0, 1.0f, g, 1 + 0.25f * v);
+            }
+            piece(kFrameRed, 0, 0, 1.0f, rgba(255, 255, 255, int(255 * red * (1 - clamp01(u / 0.4)))), 1.06f);
+        }
+        piece(kLightGreen, 0, 0, 1.0f, rgba(255, 255, 255, int(255 * green)));
+        piece(kFrameRed, 0, 0, 1.0f, rgba(255, 255, 255, int(255 * red)));
+        // the spark and its short tail
+        if (!picked || u < 0.5)
+            for (int k = 0; k < 4; ++k) {
+                float x, y;
+                frame_point(float(h * 150.0) - float(k) * 5, x, y);
+                d.centred(s, kSpark, cx + x * sc, cy + y * sc, 1.4f - 0.2f * float(k), rgba(255, 255, 255, 255 - 60 * k));
+            }
+        d.add = false;
     }
-    if (g_hover_menu >= 0) d.centred(s, kMenu[g_hover_menu].help, 320, 395, 0.9f);
+    if (g_hover_menu < 0 || g_pick >= 0) g_hover_was = -1;
+    help_bar(d, g_pick >= 0 ? kMenu[g_pick].help : g_hover_menu >= 0 ? kMenu[g_hover_menu].help : -1);
     // (no Back: the Training menu is Training mode's home screen)
+    fade_in(d);
+    if (g_pick >= 0)
+        if (const float k = clamp01((now() - g_pick_t - kPickFade) / (kPickDone - kPickFade)); k > 0) d.wide_fill(rgba(0, 0, 0, int(255 * k)));
     dots(d);
 }
 
@@ -613,6 +710,7 @@ void draw_level(Draw& d) {
     for (const auto& e : g_log.last) row(e, y, 0.8f), y += 32;
     d.centred(s, kTrHelpLevel, 320, 400, 1.0f);
     back_button(d, g_hover_level == 3);
+    fade_in(d);
     dots(d);
 }
 
@@ -662,12 +760,18 @@ bool g_retry_after_exit = false;
 void open(Screen s) {
     g_screen = s;
     g_hover_menu = g_hover_level = -1;
+    g_open_t = now(), g_pick = -1, g_hover_was = -1;
     std::fprintf(stderr, "[training] %.2f s: screen %d\n", log::uptime(), int(s));
 }
 
 // Who shot what on each screen.
 void run_menu() {
+    if (g_pick >= 0) {  // (picked: its animation, then the next screen)
+        if (now() - g_pick_t >= kPickDone) open(Screen::kLevel);
+        return;
+    }
     g_hover_menu = -1;
+    if (now() - g_open_t < kMenuIntro) return;  // (still coming in)
     for (int p = 0; p < 2; ++p) {
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
@@ -676,7 +780,7 @@ void run_menu() {
         if (at >= 0 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
         if (at >= 0) g_hover_menu = at;
         if (!q.shot || at < 0) continue;
-        g_player = p, open(Screen::kLevel);  // (the Combat Exercise is one player's: who chose it)
+        g_player = p, g_pick = at, g_pick_t = now();  // (the Combat Exercise is one player's: who chose it)
         return;
     }
 }

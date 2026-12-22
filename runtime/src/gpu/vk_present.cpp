@@ -397,7 +397,7 @@ struct UiTex {
 };
 struct UiState {
     VkFormat fmt = VK_FORMAT_UNDEFINED;
-    VkPipeline pipe = VK_NULL_HANDLE;
+    VkPipeline pipe = VK_NULL_HANDLE, pipe_add = VK_NULL_HANDLE;  // (alpha blending; additive)
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
@@ -438,7 +438,8 @@ bool ui_ready() {
     if (g_ui.pipe) {  // (another swapchain format)
         queue_idle();
         vkDestroyPipeline(g_dev, g_ui.pipe, nullptr);
-        g_ui.pipe = VK_NULL_HANDLE;
+        if (g_ui.pipe_add) vkDestroyPipeline(g_dev, g_ui.pipe_add, nullptr);
+        g_ui.pipe = g_ui.pipe_add = VK_NULL_HANDLE;
     }
     if (!g_ui.layout) {
         VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -552,7 +553,11 @@ bool ui_ready() {
     gi.pColorBlendState = &cb;
     gi.pDynamicState = &ds;
     gi.layout = g_ui.layout;
-    const VkResult r = vkCreateGraphicsPipelines(g_dev, VK_NULL_HANDLE, 1, &gi, nullptr, &g_ui.pipe);
+    VkResult r = vkCreateGraphicsPipelines(g_dev, VK_NULL_HANDLE, 1, &gi, nullptr, &g_ui.pipe);
+    if (r == VK_SUCCESS) {
+        ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE, ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO, ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        r = vkCreateGraphicsPipelines(g_dev, VK_NULL_HANDLE, 1, &gi, nullptr, &g_ui.pipe_add);
+    }
     for (VkShaderModule m : mods) vkDestroyShaderModule(g_dev, m, nullptr);
     if (r != VK_SUCCESS) {
         std::fprintf(stderr, "[vkp] pause menu pipeline failed: %d\n", int(r));
@@ -672,6 +677,7 @@ void ui_record(VkCommandBuffer cb, int f, VkImage sc, const dev::UiDraw& ui) {
     ri.pColorAttachments = &ca;
     vkCmdBeginRendering(cb, &ri);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ui.pipe);
+    bool add = false;
     const VkViewport vpt{0, 0, float(g_sc_ext.width), float(g_sc_ext.height), 0, 1};
     vkCmdSetViewport(cb, 0, 1, &vpt);
     const float scale[2] = {2.0f / float(g_sc_ext.width), 2.0f / float(g_sc_ext.height)};
@@ -688,6 +694,10 @@ void ui_record(VkCommandBuffer cb, int f, VkImage sc, const dev::UiDraw& ui) {
         if (x1 <= x0 || y1 <= y0) continue;
         const VkRect2D sr{{x0, y0}, {uint32_t(x1 - x0), uint32_t(y1 - y0)}};
         vkCmdSetScissor(cb, 0, 1, &sr);
+        if (c.add != add) {
+            add = c.add;
+            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, add ? g_ui.pipe_add : g_ui.pipe);
+        }
         if (bound != it->second.set) {
             bound = it->second.set;
             vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ui.layout, 0, 1, &bound, 0, nullptr);
@@ -1241,6 +1251,7 @@ void shutdown() {
     for (auto& [id, t] : g_ui.texs) ui_destroy_tex(t);
     for (int i = 0; i < kFrames; ++i) destroy_buf(g_ui.vtx[i]), destroy_buf(g_ui.idx[i]), destroy_buf(g_ui.upload[i]);
     if (g_ui.pipe) vkDestroyPipeline(g_dev, g_ui.pipe, nullptr);
+    if (g_ui.pipe_add) vkDestroyPipeline(g_dev, g_ui.pipe_add, nullptr);
     if (g_ui.pool) vkDestroyDescriptorPool(g_dev, g_ui.pool, nullptr);
     if (g_ui.layout) vkDestroyPipelineLayout(g_dev, g_ui.layout, nullptr);
     if (g_ui.set_layout) vkDestroyDescriptorSetLayout(g_dev, g_ui.set_layout, nullptr);
