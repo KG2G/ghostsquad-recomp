@@ -8,10 +8,11 @@ namespace gsq::game_overlay {
 namespace {
 std::mutex g_m;
 std::shared_ptr<const gpu::dev::UiDraw> g_draw;
-// The last combined picture and what it was made from (rebuilt only when one of them changes).
+// The last combined picture and what it was made from (rebuilt only when one of them changes). The pieces are held,
+// not just their addresses: a freed one's address came back for the next one now and then, and the stale picture
+// stayed up (the aim dot lagged behind).
 struct Made {
-    const gpu::dev::UiDraw* game = nullptr;
-    const gpu::dev::UiDraw* top = nullptr;
+    std::shared_ptr<const gpu::dev::UiDraw> game, top;
     float x = 0, y = 0, w = 0, h = 0;
     std::shared_ptr<const gpu::dev::UiDraw> out;
 } g_made;
@@ -39,7 +40,7 @@ std::shared_ptr<const gpu::dev::UiDraw> combined(float x, float y, float w, floa
     const auto game = get();
     if (!game) return top;
     std::lock_guard lk(g_m);
-    if (g_made.out && g_made.game == game.get() && g_made.top == top.get() && g_made.x == x && g_made.y == y && g_made.w == w && g_made.h == h)
+    if (g_made.out && g_made.game == game && g_made.top == top && g_made.x == x && g_made.y == y && g_made.w == w && g_made.h == h)
         return g_made.out;
     auto d = std::make_shared<gpu::dev::UiDraw>();
     const float sx = w / 640.0f, sy = h / 480.0f;
@@ -62,7 +63,7 @@ std::shared_ptr<const gpu::dev::UiDraw> combined(float x, float y, float w, floa
         }
         d->textures.insert(d->textures.end(), top->textures.begin(), top->textures.end());
     }
-    g_made = {game.get(), top.get(), x, y, w, h, d};
+    g_made = {game, top, x, y, w, h, d};
     return d;
 }
 
