@@ -986,9 +986,9 @@ enum class Phase { kIdle, kStarting, kSelect, kRun, kCleared, kFailed, kExit };
 void phase(Phase p);
 Phase g_phase = Phase::kIdle;
 bool g_result_started = false;  // (the arcade's mission result has begun: set by result_bonus)
-// path frames: the fade from just before the door at the top of the stairs moves (~1605) to black as it stands open
-// (~1620); the stage clear behind the black
-constexpr float kFadeFrame = 1598.0f, kFadeEnd = 1616.0f, kClearFrame = 1630.0f;
+// path frames: the door at the top of the stairs swings open (~1605-1618), then the fade to black; the stage clear
+// behind the black
+constexpr float kFadeFrame = 1616.0f, kFadeEnd = 1632.0f, kClearFrame = 1640.0f;
 bool g_retry_after_exit = false;
 
 void open(Screen s) {
@@ -1084,7 +1084,7 @@ void run_retry() {
 // (ene_reset_attack_interval fn_0006c680); the clear clock (the observer, task 0x29 +0 bit 1; +0x2C the frames)
 // runs from the second route's start to the Time Attack's success; the Time Attack's time up = the run failed
 // (Retry / End); dying by enemies never ends in game over (the continue countdown, record +0x19C, kept up).
-// Success: the door opening (path frames 1598..1616) -> our fade to black; past 1630 the stage is cleared (player object +0x168 bit 0) -> the arcade's mission result ->
+// Success: the door open, then our fade to black (path frames 1616..1632); past 1640 the stage is cleared (player object +0x168 bit 0) -> the arcade's mission result ->
 // back at the mission select the game is sent out (GameExit, state 34) and our level select comes back.
 constexpr uint32_t kGw = 0x458460, kPlayers = 0x465A20, kPlayerStride = 0x1AC;
 constexpr uint32_t kRoute9List = 0x2b07f8, kRoute10List = 0x2b0980;
