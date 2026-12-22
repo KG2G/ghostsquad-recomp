@@ -42,7 +42,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 53;
+constexpr int kVersion = 57;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -173,11 +173,13 @@ int w2a(int w) {
 
 // ---- Wii NN models ---------------------------------------------------------------------------------
 struct Vtx {
-    float pos[3], nrm[3], uv[2];
+    float pos[3], nrm[3], uv[2], uv1[2] = {0, 0};  // (uv1: the second set, a decal stage's)
     std::vector<std::pair<int, float>> w;  // (matrix, weight)
 };
-struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; };  // (mesh: its vertex list)
-struct Mat { int diffuse = -1, spec = -1; uint32_t flags = 0; float spec_col[3] = {1, 1, 1}; };  // indices into the model's texture names; flags: word 0 (0x20000: drawn added on, sparks); spec_col: words 8-10, the specular colour
+struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; bool uv1 = false; };  // (mesh: its vertex list)
+// decal: the second stage's texture (a name index) when that stage is laid over with the second uv set by its alpha
+// (stage flags 0x0247 in a two-stage material, type bit 0x40000): Paradise's egg helicopter's paint (palm, flowers).
+struct Mat { int diffuse = -1, spec = -1; uint32_t flags = 0; float spec_col[3] = {1, 1, 1}; int decal = -1; };  // indices into the model's texture names; flags: word 0 (0x20000: drawn added on, sparks); spec_col: words 8-10, the specular colour
 struct NN {
     View b;
     uint32_t obj = 0;
@@ -217,6 +219,7 @@ struct NN {
         for (uint32_t i = 0; i < nMat; ++i) {
             const size_t m = P(b.be32(P(pMat) + 8 * i + 4));
             r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29)), b.be32(m), {b.bef(m + 4 * 8), b.bef(m + 4 * 9), b.bef(m + 4 * 10)}});
+            if ((b.be32(P(pMat) + 8 * i) & 0x40000) && (b.be32(m + 4 * 28) & 0xffff) == 0x0247) r.back().decal = int(b.be32(m + 4 * 29));
             if (std::getenv("GSQUAD_TRACE_NINJA_MAT")) {
                 std::fprintf(stderr, "[ninja] mat %u type %08x:", i, b.be32(P(pMat) + 8 * i));
                 for (int k = 0; k < 32; ++k) std::fprintf(stderr, " %08x", b.be32(m + 4 * size_t(k)));
@@ -273,7 +276,7 @@ struct NN {
     }
     struct List {
         std::vector<std::array<float, 3>> pos, nrm;
-        std::vector<std::array<float, 2>> uv;
+        std::vector<std::array<float, 2>> uv, uv1;
         std::vector<std::vector<std::pair<int, float>>> w;  // per position (empty: rigid list)
     };
     std::vector<List> lists() const {
@@ -313,6 +316,9 @@ struct NN {
                 l.nrm.push_back({int8_t(b.u8(P(ptr[1]) + 3 * j)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 1)) / 64.0f, int8_t(b.u8(P(ptr[1]) + 3 * j + 2)) / 64.0f});
             for (int j = 0; j < cnt[3]; ++j)
                 l.uv.push_back({int16_t(b.be16(P(ptr[3]) + 4 * j)) / 256.0f, int16_t(b.be16(P(ptr[3]) + 4 * j + 2)) / 256.0f});
+            if (kind[4] == 2)
+                for (int j = 0; j < cnt[4]; ++j)
+                    l.uv1.push_back({int16_t(b.be16(P(ptr[4]) + 4 * j)) / 256.0f, int16_t(b.be16(P(ptr[4]) + 4 * j + 2)) / 256.0f});
             if (std::getenv("GSQUAD_TRACE_NINJA")) {
                 int mn = 1 << 30, mx = -(1 << 30);
                 for (int j = 0; j < cnt[3]; ++j)
@@ -352,13 +358,13 @@ struct NN {
         return r;
     }
     // A GX display list -> triangles of (pos, nrm, uv) indices.
-    std::vector<std::array<std::array<int, 3>, 3>> prim(uint32_t pi) const {
+    std::vector<std::array<std::array<int, 4>, 3>> prim(uint32_t pi) const {  // (pos, nrm, uv, uv1)
         const size_t pd = P(b.be32(P(pPrim) + 8 * pi + 4));
         size_t q = P(b.be32(pd + 4));
         const size_t end = q + b.be32(pd + 8);
         b.need(q, end - q);
         uint32_t lo = 0, hi = 0;
-        std::vector<std::array<std::array<int, 3>, 3>> tris;
+        std::vector<std::array<std::array<int, 4>, 3>> tris;
         auto rd = [&](uint32_t mode) -> int {
             if (mode == 2) return b.u8(q++);
             if (mode == 3) { const int v = b.be16(q); q += 2; return v; }
@@ -382,16 +388,21 @@ struct NN {
             const uint8_t op = cmd & 0xf8;
             const int n = b.be16(q);
             q += 2;
-            std::vector<std::array<int, 3>> vs;
+            std::vector<std::array<int, 4>> vs;
             for (int i = 0; i < n; ++i) {
                 if (lo & 1) q++;
                 for (int k = 0; k < 8; ++k) if (lo & (2u << k)) q++;
-                std::array<int, 3> a;
+                std::array<int, 4> a;
                 a[0] = rd((lo >> 9) & 3);
                 a[1] = rd((lo >> 11) & 3);
                 for (int sh : {13, 15}) if ((lo >> sh) & 3) rd((lo >> sh) & 3);
                 a[2] = rd(hi & 3);
-                for (int k = 1; k < 8; ++k) if ((hi >> (2 * k)) & 3) rd((hi >> (2 * k)) & 3);
+                a[3] = -1;
+                for (int k = 1; k < 8; ++k)
+                    if ((hi >> (2 * k)) & 3) {
+                        const int v = rd((hi >> (2 * k)) & 3);
+                        if (k == 1) a[3] = v;
+                    }
                 vs.push_back(a);
             }
             if (op == 0x90) for (int i = 0; i + 2 < n; i += 3) tris.push_back({vs[i], vs[i + 1], vs[i + 2]});
@@ -415,9 +426,9 @@ struct NN {
                 if (vl >= ls.size() || pr >= nPrim) throw Bad("damaged Wii model");
                 const List& l = ls[vl];
                 for (const auto& t : prim(pr)) {
-                    Tri tri{type == 0x201 ? 1 : 0, mat, {}, !l.uv.empty(), int(vl)};
+                    Tri tri{type == 0x201 ? 1 : 0, mat, {}, !l.uv.empty(), int(vl), !l.uv1.empty()};
                     for (int c = 0; c < 3; ++c) {
-                        const auto [pi, ni, ti] = t[c];
+                        const auto [pi, ni, ti, t1] = t[c];
                         if (pi < 0 || size_t(pi) >= l.pos.size()) throw Bad("damaged Wii model");
                         Vtx& v = tri.v[c];
                         std::copy(l.pos[pi].begin(), l.pos[pi].end(), v.pos);
@@ -425,6 +436,8 @@ struct NN {
                         else v.nrm[0] = 0, v.nrm[1] = 1, v.nrm[2] = 0;
                         if (ti >= 0 && size_t(ti) < l.uv.size()) std::copy(l.uv[ti].begin(), l.uv[ti].end(), v.uv);
                         else v.uv[0] = v.uv[1] = 0;
+                        if (t1 >= 0 && size_t(t1) < l.uv1.size()) std::copy(l.uv1[t1].begin(), l.uv1[t1].end(), v.uv1);
+                        else tri.uv1 = false;
                         if (!l.w.empty() && mtx < 0) {
                             if (size_t(pi) >= l.w.size()) throw Bad("damaged Wii model");
                             for (const auto& [mm, x] : l.w[pi]) {
@@ -931,10 +944,14 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         const auto mats = nn.materials();
         for (size_t i = 0; i < mats.size(); ++i) {
             const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? texture(names[size_t(mats[i].diffuse)]) : -1;
-            int s = mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
+            // (the colour texture itself in the specular slot -- kunoichi's head, some hair -- is no specular map:
+            // left out, else the whole head shines)
+            int s = mats[i].spec >= 0 && mats[i].spec != mats[i].diffuse && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
             // The specular map as the Wii uses it: times the material's specular colour (skin: about 0.3) -- at full
-            // strength the arcade's second stage makes chrome patches of the skin.
-            const float* sc = mats[i].spec_col;
+            // strength the arcade's second stage makes chrome patches of the skin. Capped at 0.3: faces and hair
+            // with colour 1.0 (McCoy, the women of both modes) came out shiny.
+            constexpr float kMaxSpec = 0.3f;
+            const float sc[3] = {std::min(mats[i].spec_col[0], kMaxSpec), std::min(mats[i].spec_col[1], kMaxSpec), std::min(mats[i].spec_col[2], kMaxSpec)};
             if (s >= int(tbase) && size_t(s - int(tbase)) < texs.size() && texs[size_t(s) - tbase].cfmt == 0x0c &&
                 (sc[0] < 0.99f || sc[1] < 0.99f || sc[2] < 0.99f)) {
                 char tag[48];
@@ -1445,6 +1462,43 @@ struct ArcSet {
     }
 };
 
+// A decal stage (Mat::decal) as triangles of its own: the face (already in the arcade object's space, wound for
+// it) with the second uv set, clipped to the decal's square (the Wii clamps it: else it repeats all over), lifted a
+// hair off the face along its normal (drawn after it, no z-fighting), see-through pass, material key 1000 + mat.
+void decal(const OutTri& face, const Tri& t, std::vector<OutTri>& out) {
+    std::vector<OutVtx> poly(face.v, face.v + 3);
+    const float* uv1[3] = {t.v[0].uv1, t.v[2].uv1, t.v[1].uv1};  // (face has v1/v2 swapped)
+    for (int c = 0; c < 3; ++c) poly[size_t(c)].uv[0] = uv1[c][0], poly[size_t(c)].uv[1] = uv1[c][1];
+    auto lerp = [](const OutVtx& a, const OutVtx& b, float f) {
+        OutVtx r = a;
+        for (int k = 0; k < 3; ++k) r.pos[k] = a.pos[k] + (b.pos[k] - a.pos[k]) * f, r.nrm[k] = a.nrm[k] + (b.nrm[k] - a.nrm[k]) * f;
+        for (int k = 0; k < 2; ++k) r.uv[k] = a.uv[k] + (b.uv[k] - a.uv[k]) * f;
+        for (size_t k = 0; k < r.sw.size() && k < b.sw.size(); ++k) r.sw[k] = a.sw[k] + (b.sw[k] - a.sw[k]) * f;
+        return r;
+    };
+    for (int axis = 0; axis < 2; ++axis)
+        for (float side : {0.0f, 1.0f}) {
+            auto in = [&](const OutVtx& v) { return side == 0 ? v.uv[axis] >= 0 : v.uv[axis] <= 1; };
+            std::vector<OutVtx> next;
+            for (size_t i = 0; i < poly.size(); ++i) {
+                const OutVtx& a = poly[i];
+                const OutVtx& b = poly[(i + 1) % poly.size()];
+                if (in(a)) next.push_back(a);
+                if (in(a) != in(b)) next.push_back(lerp(a, b, (side - a.uv[axis]) / (b.uv[axis] - a.uv[axis])));
+            }
+            poly = std::move(next);
+            if (poly.size() < 3) return;
+        }
+    for (OutVtx& v : poly) {
+        const float n = std::sqrt(v.nrm[0] * v.nrm[0] + v.nrm[1] * v.nrm[1] + v.nrm[2] * v.nrm[2]);
+        if (n > 1e-6f) for (int k = 0; k < 3; ++k) v.pos[k] += v.nrm[k] / n * 0.004f;
+    }
+    for (size_t i = 1; i + 1 < poly.size(); ++i) {
+        OutTri d{1, 1000 + t.mat, {poly[0], poly[i], poly[i + 1]}};
+        out.push_back(d);
+    }
+}
+
 struct PropJob { const char* arcade; std::vector<const char*> wii; uint32_t setid; };
 const std::vector<PropJob>& prop_jobs() {
     static const std::vector<PropJob> j = {
@@ -1500,6 +1554,57 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
     auto blended = [&](uint32_t o) {
         const View ao = arc.obj(o);
         return ao.le32(0x1c) + 88 <= ao.le32(0x20) && (ao.le32(ao.le32(0x1c) + 8) & 0x1000000) != 0;
+    };
+    // The river's water (kind bit 0x100000: bump map, wave, reflection in three stages): a plain material makes it a
+    // flat painted surface. It keeps the arcade object; only a stage whose texture the mode has its own of (Paradise's
+    // SI_JUNG_WAVE_Y -> si_jung_wave_y_p) takes that one.
+    auto bump_water = [&](uint32_t o) {
+        const View ao = arc.obj(o);
+        return ao.le32(0x1c) + 88 <= ao.le32(0x20) && (ao.le32(ao.le32(0x1c) + 4) & 0x100000) != 0;
+    };
+    std::vector<std::string> arc_tex;  // (the arcade pack's texture names, lower case)
+    {
+        const View tv{origtex.data(), origtex.size()};
+        const uint32_t nms = tv.le32(0x14);
+        for (uint32_t i = 0; i < uint32_t(bank.base); ++i) {
+            std::string s;
+            for (size_t q = nms + tv.le32(nms + 4 * i); tv.u8(q); ++q) s += char(std::tolower(tv.u8(q)));
+            arc_tex.push_back(s);
+        }
+    }
+    // The mode's water texture has no soft alpha (Wii CMPR); the arcade's (DXT5) see-through comes from its alpha:
+    // a DXT5 of the mode's colours (Paradise: clear turquoise) and the arcade texture's alpha blocks.
+    std::map<std::string, int> water_made;
+    auto water_texture = [&](uint32_t ti, const std::string& wii_name) -> int {
+        const int b = bank.get(wii_name);
+        if (b < 0) return -1;
+        if (const auto f = water_made.find(wii_name); f != water_made.end()) return f->second;
+        const Tex& t = bank.texs[size_t(b - bank.base)];
+        const View tv{origtex.data(), origtex.size()};
+        const uint32_t xpr = tv.le32(8), ohdr = tv.le32(xpr + 8), e = xpr + 12 + 20 * ti;
+        const uint32_t fmt = tv.le32(e + 12), aw = 1u << ((fmt >> 20) & 15), ah = 1u << ((fmt >> 24) & 15);
+        if (((fmt >> 8) & 0xff) != 0x0f || t.cfmt != 0x0c || int(aw) != t.w || int(ah) != t.h) return water_made[wii_name] = b;
+        const View src = tv.sub(xpr + ohdr + tv.le32(e + 4), size_t(aw) * ah);
+        Tex nt{wii_name + "_a", t.w, t.h, Bytes(size_t(aw) * ah), true, 0x0f};
+        for (size_t k = 0; k < size_t(aw) * ah / 16; ++k) {
+            uint8_t* d = nt.px.data() + 16 * k;
+            std::memcpy(d, src.p + 16 * k, 8);              // (the arcade's alpha block)
+            std::memcpy(d + 8, t.px.data() + 8 * k, 8);     // (the mode's colour block)
+            const uint16_t c0 = uint16_t(d[8] | d[9] << 8), c1 = uint16_t(d[10] | d[11] << 8);
+            if (c0 <= c1) {  // (a 3-colour block: DXT5 colours are always 4: swap the ends, index 3 (black) -> the middle)
+                std::swap(d[8], d[10]), std::swap(d[9], d[11]);
+                for (int q = 12; q < 16; ++q) {
+                    uint8_t r = 0;
+                    for (int sh = 0; sh < 8; sh += 2) {
+                        const int i = (d[q] >> sh) & 3;
+                        r |= uint8_t((i == 0 ? 1 : i == 1 ? 0 : 2) << sh);
+                    }
+                    d[q] = r;
+                }
+            }
+        }
+        bank.texs.push_back(std::move(nt));
+        return water_made[wii_name] = bank.base + int(bank.texs.size()) - 1;
     };
     std::vector<Box> boxes(arc.n);
     for (uint32_t i = 0; i < arc.n; ++i) boxes[i] = arc.box(i);
@@ -1637,7 +1742,7 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
             const std::string an = lower(arc.name(o));
             if ((an == lower(p.name) || an == lower(p.nname)) && !owner.count(o) &&
                 std::none_of(objs.begin(), objs.end(), [&](auto& e) { return e[0] == int(o); }))
-                objs.push_back({int(o), 0, -1}), owner[o] = pi;
+                objs.push_back({int(o), p.objs.empty() && jinv.size() > 1 ? -2 : 0, -1}), owner[o] = pi;  // (-2: a model of parts, none matched by shape -> all of it)
         }
         if (!same)
             for (uint32_t o = 0; o < arc.n; ++o)
@@ -1666,7 +1771,15 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
         std::map<int, std::pair<int, int>> texmap;
         for (size_t i = 0; i < mats.size(); ++i) {
             const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? bank.get(names[size_t(mats[i].diffuse)]) : -1;
+            if (d < 0 && trace)
+                std::fprintf(stderr, "[ninja] %s %s: texture %s not found\n", job.arcade, p.name.c_str(),
+                             mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? names[size_t(mats[i].diffuse)].c_str() : "-");
             texmap[int(i)] = {d >= 0 ? d : 0, -1};
+            if (mats[i].decal >= 0 && size_t(mats[i].decal) < names.size())  // (the decal stage: its own triangles, key 1000 + material)
+                if (const int dt = bank.get(names[size_t(mats[i].decal)]); dt >= 0) {
+                    texmap[1000 + int(i)] = {dt, -1};
+                    if (trace) std::fprintf(stderr, "[ninja] %s %s: material %zu decal %s\n", job.arcade, p.name.c_str(), i, names[size_t(mats[i].decal)].c_str());
+                }
         }
         const std::vector<Tri> tris = jn.triangles();
         static const std::array<float, 16> ident{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -1682,6 +1795,31 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
                 if (trace) std::fprintf(stderr, "[ninja] %s object %u %s kept (effect material)\n", job.arcade, o, arc.name(o).c_str());
                 continue;
             }
+            if (same && bump_water(o)) {
+                const View ao = arc.obj(o);
+                Bytes copy(ao.p, ao.p + ao.n);
+                bool changed = false;
+                for (uint32_t m = ao.le32(0x1c); m + 88 <= ao.le32(0x20); m += 88)
+                    for (uint32_t w : {6u, 11u, 16u}) {
+                        const uint32_t ti = ao.le32(m + 4 * w);
+                        if (ti >= arc_tex.size()) continue;
+                        for (const auto& tn : names) {  // (the mode's own: the arcade name + "_<suffix>")
+                            std::string s = lower(tn);
+                            if (s.size() > 4 && s.compare(s.size() - 4, 4, ".gvr") == 0) s.resize(s.size() - 4);
+                            const std::string& a = arc_tex[ti];
+                            if (s.size() <= a.size() + 1 || s.compare(0, a.size() + 1, a + "_") || s.find('_', a.size() + 1) != std::string::npos) continue;
+                            if (const int b = water_texture(ti, s); b >= 0) {
+                                set32(copy, m + 4 * w, uint32_t(b));
+                                changed = true;
+                                if (trace) std::fprintf(stderr, "[ninja] %s object %u %s: water texture %s -> %s\n", job.arcade, o, arc.name(o).c_str(), a.c_str(), s.c_str());
+                            }
+                            break;
+                        }
+                    }
+                if (!changed && trace) std::fprintf(stderr, "[ninja] %s object %u %s kept (water)\n", job.arcade, o, arc.name(o).c_str());
+                fresh[o] = std::move(copy);  // (as it was, or retextured; not rebuilt by another pair)
+                continue;
+            }
             std::vector<OutTri> out;
             auto put = [&](const Tri& t, const std::array<float, 16>& to_obj) {
                 const auto tm = texmap.find(t.mat);
@@ -1692,6 +1830,7 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
                     std::memcpy(a.v[c].uv, t.v[c].uv, 8);
                 }
                 std::swap(a.v[1], a.v[2]);  // (the Wii's front faces wind the other way)
+                if (t.uv1 && texmap.count(1000 + t.mat)) decal(a, t, out);
                 if (back_copies()) {  // (both sides: the Wii draws them so; else the double-sided material does it)
                     OutTri back = a;
                     std::swap(back.v[1], back.v[2]);
@@ -1702,7 +1841,11 @@ bool convert_props(const fs::path& wii, const fs::path& media, const fs::path& d
             };
             auto mtx_of = [](const Tri& t) { return t.v[0].w.empty() ? -1 : t.v[0].w[0].first; };
             const char* how = "empty";
-            if (same) {
+            if (same && m == -2) {  // (the whole model in one arcade object, its shape changed: Paradise's mushroom mine)
+                how = "whole, by name";
+                for (const Tri& t : tris)
+                    if (t.uv && !fx(t)) put(t, ident);
+            } else if (same) {
                 how = "node";
                 if (jinv.count(m))
                     for (const Tri& t : tris)
