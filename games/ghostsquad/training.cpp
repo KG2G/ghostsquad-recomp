@@ -1718,6 +1718,24 @@ void clock_beep() {
     const int every = r > 210 ? 0 : r > 150 ? 30 : r > 90 ? 10 : r > 30 ? 5 : 2;
     if (every && r % every == 0) sound(kSndTime);
 }
+// The players' guns while the match's game runs (from the mission's first frame, under the loading picture: no other
+// gun seen first): the M209 handgun (the Wii's weapon 37 shows as it), one shot a pull, the magazine full. Run after
+// run_match (which counts the rounds gone since the last vblank).
+void match_guns() {
+    // (A slot: +0 parameters (0x244000 + id * 0x64), +4 type entry (0x244E78 + id * 0x24: name, HUD pictures),
+    // +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.)
+    constexpr uint32_t kM209 = 11, kM209Param = 0x244000 + kM209 * 0x64, kM209Type = 0x244E78 + kM209 * 0x24;
+    for (int p = 0; p < 2; ++p)
+        if (const uint32_t w = weapon_in_hand(p)) {
+            if (rd<uint32_t>(w) != kM209Param) {
+                wr<uint32_t>(w, kM209Param), wr<uint32_t>(w + 4, kM209Type), wr<uint32_t>(w + 8, kM209);
+                std::fprintf(stderr, "[training] vblank %lu: Shooting Match: P%d's gun -> M209\n", g_vb, p + 1);
+            }
+            wr<int32_t>(w + 0x20, 1);
+            const int size = rd<int32_t>(rd<uint32_t>(w) + 4);
+            if (size > 0 && size < 1000) wr<int32_t>(w + 0x0C, size);
+        }
+}
 void run_match() {
     const unsigned long t = since();
     // the turn's player's shots: rounds gone from the magazine since the last vblank
@@ -1734,20 +1752,6 @@ void run_match() {
         std::snprintf(f, sizeof f, "work/sm/%06lu.ppm", g_vb);
         gpu::request_window_shot(f);
     }
-    // the players' guns: the M209 handgun (the Wii's weapon 37 shows as it), one shot a pull, the magazine full.
-    // (A slot: +0 parameters (0x244000 + id * 0x64), +4 type entry (0x244E78 + id * 0x24: name, HUD pictures),
-    // +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.)
-    constexpr uint32_t kM209 = 11, kM209Param = 0x244000 + kM209 * 0x64, kM209Type = 0x244E78 + kM209 * 0x24;
-    for (int p = 0; p < 2; ++p)
-        if (const uint32_t w = weapon_in_hand(p)) {
-            if (rd<uint32_t>(w) != kM209Param) {
-                wr<uint32_t>(w, kM209Param), wr<uint32_t>(w + 4, kM209Type), wr<uint32_t>(w + 8, kM209);
-                std::fprintf(stderr, "[training] Shooting Match: P%d's gun -> M209\n", p + 1);
-            }
-            wr<int32_t>(w + 0x20, 1);
-            const int size = rd<int32_t>(rd<uint32_t>(w) + 4);
-            if (size > 0 && size < 1000) wr<int32_t>(w + 0x0C, size);
-        }
     if (g_m.clock_on) {
         clock_beep();
         if (g_m.clock > 0) --g_m.clock;
@@ -2291,6 +2295,7 @@ void per_vblank(unsigned long vblank) {
         default: break;
     }
     run_exercise();
+    if (g_game == Game::kShooting && g_playing && g_phase != Phase::kExit) match_guns();  // (after run_match: see there)
     io::set_held(!g_playing || (g_screen != Screen::kNone && g_screen != Screen::kMatch) || match_holds());
     if (g_game == Game::kShooting) {
         // The match: everyone who plays joins the game; then only the turn's player shoots.
