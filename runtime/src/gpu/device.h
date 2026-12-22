@@ -262,6 +262,7 @@ struct UiCmd {
     float clip[4];  // x0, y0, x1, y1 (window pixels)
     int tex;        // UiTexture::id
     uint32_t idx_off, idx_count, vtx_off;
+    bool add = false;  // additive (glows): colour * alpha added to what is there
 };
 struct UiTexture {  // RGBA bytes, rows top-down
     int id = 0, w = 0, h = 0;

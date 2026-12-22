@@ -2465,6 +2465,8 @@ void draw_ui_gl(const dev::UiDraw& ui, int w, int h) {
         const int x1 = std::min(w, int(std::ceil(c.clip[2]))), y1 = std::min(h, int(std::ceil(c.clip[3])));
         if (x1 <= x0 || y1 <= y0) continue;
         glScissor(x0, h - y1, x1 - x0, y1 - y0);  // (GL's rows run bottom-up)
+        if (c.add) glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+        else glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glBindTexture(GL_TEXTURE_2D, it->second.first);
         glDrawElementsBaseVertex(GL_TRIANGLES, GLsizei(c.idx_count), GL_UNSIGNED_SHORT,
                                  reinterpret_cast<const void*>(uintptr_t(c.idx_off) * sizeof(uint16_t)), GLint(c.vtx_off));
