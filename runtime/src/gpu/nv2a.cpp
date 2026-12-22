@@ -2098,8 +2098,10 @@ void set_crosshair_color(int player, const std::string& rrggbb) {
 }
 // "on" (both players), "p1", "p2" (that player only), "off"
 std::atomic<bool> g_no_cursor{false};  // "none": not even the game's cursor in its menus
+std::atomic<int> g_crosshair_pref{3};  // the setting's players before the training override (our Training menus)
 int crosshair_mask(const char* v) {
     g_no_cursor = v && !std::strcmp(v, "none");
+    g_crosshair_pref = !v || !std::strcmp(v, "on") ? 3 : !std::strcmp(v, "p1") ? 1 : !std::strcmp(v, "p2") ? 2 : 0;
     // Training mode (setting game_mode): no crosshair in gameplay whatever the crosshair setting (as "off": the game's
     // own cursor in its menus only; "none" stays none)
     if (const char* m = std::getenv("GSQUAD_GAME_MODE"); m && !std::strcmp(m, "training")) return 0;
@@ -2108,6 +2110,19 @@ int crosshair_mask(const char* v) {
 void set_crosshair(const char* which, float size) {
     g_crosshair_on = crosshair_mask(which);
     g_crosshair_size = std::clamp(size > 0 ? size : 1.0f, 0.25f, 4.0f);
+}
+
+namespace {
+void crosshair_from_env();
+}
+CrosshairLook crosshair_look(int p) {
+    crosshair_from_env();
+    CrosshairLook l;
+    l.on = (g_crosshair_pref.load() >> (p & 1)) & 1;  // (the setting itself: Training turns off only gameplay's)
+    l.rgb = g_crosshair_rgb[p & 1].load();
+    l.size = g_crosshair_size.load();
+    l.custom = !crosshair::game_style();
+    return l;
 }
 
 namespace {
@@ -2257,17 +2272,19 @@ void select_picture(u32 start) {
 // top-left origin, drawn after the picture (outline first).
 using dev::OverlayRect;
 using dev::OverlayImage;
+void crosshair_from_env() {
+    if (g_crosshair_on >= 0) return;
+    const char* m = std::getenv("GSQUAD_CROSSHAIR");
+    g_crosshair_on = crosshair_mask(m);
+    const char* e = std::getenv("GSQUAD_CROSSHAIR_SIZE");
+    const float v = e ? float(std::atof(e)) : 1.0f;
+    g_crosshair_size = std::clamp(v > 0 ? v : 1.0f, 0.25f, 4.0f);
+    for (int p = 0; p < 2; ++p)
+        if (const char* c = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_COLOR_P1" : "GSQUAD_CROSSHAIR_COLOR_P2")) set_crosshair_color(p, c);
+}
 std::vector<OverlayRect> crosshair_rects(int wh, float x, float y, float pw, float ph, std::vector<OverlayImage>& images) {
     std::vector<OverlayRect> out;
-    if (g_crosshair_on < 0) {
-        const char* m = std::getenv("GSQUAD_CROSSHAIR");
-        g_crosshair_on = crosshair_mask(m);
-            const char* e = std::getenv("GSQUAD_CROSSHAIR_SIZE");
-        const float v = e ? float(std::atof(e)) : 1.0f;
-        g_crosshair_size = std::clamp(v > 0 ? v : 1.0f, 0.25f, 4.0f);
-        for (int p = 0; p < 2; ++p)
-            if (const char* c = std::getenv(p == 0 ? "GSQUAD_CROSSHAIR_COLOR_P1" : "GSQUAD_CROSSHAIR_COLOR_P2")) set_crosshair_color(p, c);
-    }
+    crosshair_from_env();
     // The game's own cursor: style "Game cursor" -- for these players everywhere (its picture drawn by us in gameplay); Standard/Custom -- left
     // out for these players (ours instead, menus and gameplay). Players without a crosshair: the game's in its menus only.
     const bool game_style = crosshair::game_style();
