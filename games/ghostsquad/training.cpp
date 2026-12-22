@@ -2158,7 +2158,9 @@ bool result_bonus(Cpu& c) {
 
 }  // namespace
 
-bool gun_hidden(int p) { return on() && g_game == Game::kShooting && g_playing && g_m.step != MP::kOff && p != g_m.cur; }
+// (before the match begins -- the mission loading under our picture -- the first turn's, player 1's: both guns showed
+// at the start)
+bool gun_hidden(int p) { return on() && g_game == Game::kShooting && g_playing && p != (g_m.step == MP::kOff ? 0 : g_m.cur); }
 
 bool on() {
     static const bool v = [] {
