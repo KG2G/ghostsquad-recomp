@@ -431,6 +431,15 @@ void ninja_cry(Cpu& c) {
 // heard as a reload sound (user). fn_000d6590(id), cdecl: skipped by popping the return address.
 bool wii_dry_click(Cpu& c) {
     ninja_cry(c);
+    // Ninja's shuriken never runs out (1000 rounds, kept), so its throws don't show as rounds used: the fire
+    // routine's shot sound (fn_0001b850, return 0x1b928, the slot in ebp) counts them instead (outputs, held star).
+    if (rd<uint32_t>(c.esp) == 0x0001b928) {
+        static const bool ninja_mode = ninja::overlay_dir().filename() == "ninja";
+        const WiiWeapon& ww = wii_weapon();
+        if (ninja_mode && ww.id && ram_addr(c.ebp) && rd<uint32_t>(c.ebp + 8) == ww.id)
+            for (int p = 0; p < kMaxPlayers; ++p)
+                if (player_weapon(p) == c.ebp) g_out[p].fired = true;
+    }
     if (rd<uint32_t>(c.esp) != 0x0001b9ed || rd<uint32_t>(c.esp + 4) != 0x003201a9) return false;
     const WiiWeapon& ww = wii_weapon();
     const uint32_t slot = c.ebp;  // (the weapon update's ebp = its block's +0x20, the slot)
@@ -1040,6 +1049,47 @@ void gun_follow(int p, uint32_t model, bool reloading) {
         r.yaw *= 0.7f, r.roll *= 0.7f;
         if (std::fabs(r.x) < 0.002f && std::fabs(r.v) < 0.002f) r.x = r.v = 0;
     }
+    // A thrown weapon (Ninja mode's shuriken) has no kick: each throw cocks the hand back (wrist up), flicks it out
+    // toward the middle and the aim (wrist down, turned in), then it dips and comes back up with the next star.
+    // GSQUAD_TEST_GUN_THROW=reach,lift,cock,flick,drop,frames (test).
+    struct Throw { float reach, lift, cock, flick, drop; int frames; };
+    static const Throw tk = [] {
+        Throw v{0.08f, 0.04f, 0.12f, 0.12f, 0.04f, 14};
+        if (const char* e = std::getenv("GSQUAD_TEST_GUN_THROW"))
+            std::sscanf(e, "%f,%f,%f,%f,%f,%d", &v.reach, &v.lift, &v.cock, &v.flick, &v.drop, &v.frames);
+        return v;
+    }();
+    static int throw_f[kMaxPlayers] = {-1, -1};
+    static unsigned long throw_seen[kMaxPlayers];
+    float tp[3] = {}, tr[3] = {};
+    {
+        const WiiWeapon& ww = wii_weapon();
+        const uint32_t w = player_weapon(p);
+        static const bool ninja_mode = ninja::overlay_dir().filename() == "ninja";
+        const bool thrown = ninja_mode && ww.id && w && rd<uint32_t>(w + 8) == ww.id;
+        if (thrown) {
+            r.x = r.v = r.yaw = r.roll = 0;
+            if (shot != throw_seen[p]) throw_seen[p] = shot, throw_f[p] = 0;
+        } else throw_f[p] = -1, throw_seen[p] = shot;
+        if (throw_f[p] >= 0) {
+            const int f = throw_f[p]++, n = std::max(tk.frames, 8);
+            const float side = p == 0 ? 1.0f : -1.0f;
+            auto ease = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3 - 2 * t); };
+            float out = 0, cock = 0, dip = 0;  // (out: 0..1 along the flick; cock: wrist up 1 .. down -1)
+            if (f < 2) cock = ease(float(f + 1) / 2);                                   // cocked back
+            else if (f < 5) { const float t = ease(float(f - 1) / 3); out = t, cock = 1 - 2 * t; }  // the flick
+            else {                                                                        // back, the next star
+                const float t = ease(float(f - 4) / float(n - 4));
+                out = 1 - t, cock = -(1 - t), dip = std::sin(t * 3.14159f);
+            }
+            tp[0] = side * tk.reach * 0.6f * out + ax * tk.reach * 0.3f * out;
+            tp[1] = tk.lift * out + ay * tk.reach * 0.3f * out - tk.drop * dip + (cock > 0 ? tk.lift * 0.3f * cock : 0);
+            tp[2] = -tk.reach * out + (cock > 0 ? tk.reach * 0.3f * cock : 0);
+            tr[0] = (cock > 0 ? tk.cock : tk.flick) * cock;
+            tr[1] = -side * 0.25f * out;
+            if (f + 1 >= n) throw_f[p] = -1;
+        }
+    }
     const float kick = r.x;
     // During a reload the gun eases back toward the player a little (down a touch, tipped in), and out again after it.
     static float back[kMaxPlayers];
@@ -1129,9 +1179,9 @@ void gun_follow(int p, uint32_t model, bool reloading) {
                 d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + ax * k.yaw + r.yaw * k.kp * 0.5f,
                             side * (B[5] + back[p] * 0.08f) + r.roll * k.kp * 0.5f};
     for (uint32_t base : {0x2A4u, 0x2F8u})
-        for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i]);
+        for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i] + tp[i]);
     for (uint32_t base : {0x2C8u, 0x304u})
-        for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_rot[i]);
+        for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_rot[i] + tr[i]);
 }
 struct GunView { int step = 0; uint32_t weapon = 0, model = 0; float held_y = 0; bool held = false; };
 // The gun model's motion put back to its first frame and stopped (clock +0x14/+0x18 of both tracks, its "ended" bit

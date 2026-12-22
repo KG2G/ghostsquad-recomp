@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 44;
+constexpr int kVersion = 45;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -176,7 +176,7 @@ struct Vtx {
     std::vector<std::pair<int, float>> w;  // (matrix, weight)
 };
 struct Tri { int pass, mat; Vtx v[3]; bool uv = true; int mesh = 0; };  // (mesh: its vertex list)
-struct Mat { int diffuse = -1, spec = -1; uint32_t flags = 0; };  // indices into the model's texture names; flags: word 0 (0x20000: drawn added on, sparks)
+struct Mat { int diffuse = -1, spec = -1; uint32_t flags = 0; float spec_col[3] = {1, 1, 1}; };  // indices into the model's texture names; flags: word 0 (0x20000: drawn added on, sparks); spec_col: words 8-10, the specular colour
 struct NN {
     View b;
     uint32_t obj = 0;
@@ -215,7 +215,7 @@ struct NN {
         std::vector<Mat> r;
         for (uint32_t i = 0; i < nMat; ++i) {
             const size_t m = P(b.be32(P(pMat) + 8 * i + 4));
-            r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29)), b.be32(m)});
+            r.push_back({int(b.be32(m + 4 * 24)), int(b.be32(m + 4 * 29)), b.be32(m), {b.bef(m + 4 * 8), b.bef(m + 4 * 9), b.bef(m + 4 * 10)}});
             if (std::getenv("GSQUAD_TRACE_NINJA_MAT")) {
                 std::fprintf(stderr, "[ninja] mat %u type %08x:", i, b.be32(P(pMat) + 8 * i));
                 for (int k = 0; k < 32; ++k) std::fprintf(stderr, " %08x", b.be32(m + 4 * size_t(k)));
@@ -635,6 +635,42 @@ Bytes rgb5a3_to_argb(int w, int h, View src, bool& alpha) {
     return dst;
 }
 // A converted texture: DXT1 (colour format 0x0c) or A8R8G8B8 swizzled (0x06).
+// A DXT1 texture's colours scaled by (r, g, b) (0..1), block by block: both end colours scaled, a block whose order
+// flips (or that becomes one colour) kept in the same 4-colour / 3-colour mode by swapping the ends and its indices.
+Bytes scale_dxt1(const Bytes& px, float r, float g, float b) {
+    Bytes o = px;
+    auto sc = [&](uint16_t c) {
+        const int R = int(std::lround(float(c >> 11) * r)), G = int(std::lround(float((c >> 5) & 63) * g)), B = int(std::lround(float(c & 31) * b));
+        return uint16_t(std::clamp(R, 0, 31) << 11 | std::clamp(G, 0, 63) << 5 | std::clamp(B, 0, 31));
+    };
+    for (size_t k = 0; k + 8 <= o.size(); k += 8) {
+        const uint16_t c0 = uint16_t(o[k] | o[k + 1] << 8), c1 = uint16_t(o[k + 2] | o[k + 3] << 8);
+        uint16_t n0 = sc(c0), n1 = sc(c1);
+        uint32_t idx = uint32_t(o[k + 4] | o[k + 5] << 8 | o[k + 6] << 16 | uint32_t(o[k + 7]) << 24);
+        const bool four = c0 > c1;
+        if (four && n0 <= n1) {
+            if (n0 == n1) {
+                if (n0 < 0xffff) ++n0; else --n1;  // (a hair apart: stays 4-colour, the colours all but one)
+            }
+            if (n0 < n1) {
+                std::swap(n0, n1);
+                idx ^= 0x55555555u;  // (0<->1, 2<->3)
+            }
+        } else if (!four && n0 > n1) {
+            std::swap(n0, n1);
+            uint32_t m = 0;
+            for (int j = 0; j < 16; ++j) {
+                const uint32_t v = (idx >> (2 * j)) & 3;
+                m |= (v == 0 ? 1u : v == 1 ? 0u : v) << (2 * j);  // (0<->1; 2 = the middle; 3 = black)
+            }
+            idx = m;
+        }
+        o[k] = uint8_t(n0), o[k + 1] = uint8_t(n0 >> 8), o[k + 2] = uint8_t(n1), o[k + 3] = uint8_t(n1 >> 8);
+        for (int j = 0; j < 4; ++j) o[k + 4 + size_t(j)] = uint8_t(idx >> (8 * j));
+    }
+    return o;
+}
+
 struct Tex { std::string name; int w, h; Bytes px; bool alpha = false; uint32_t cfmt = 0x0c; };
 // A DXT1 texture with transparent texels (a 3-colour block using index 3).
 bool has_alpha(const Bytes& px) {
@@ -843,7 +879,24 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         const auto mats = nn.materials();
         for (size_t i = 0; i < mats.size(); ++i) {
             const int d = mats[i].diffuse >= 0 && size_t(mats[i].diffuse) < names.size() ? texture(names[size_t(mats[i].diffuse)]) : -1;
-            const int s = mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
+            int s = mats[i].spec >= 0 && size_t(mats[i].spec) < names.size() ? texture(names[size_t(mats[i].spec)]) : -1;
+            // The specular map as the Wii uses it: times the material's specular colour (skin: about 0.3) -- at full
+            // strength the arcade's second stage makes chrome patches of the skin.
+            const float* sc = mats[i].spec_col;
+            if (s >= int(tbase) && size_t(s - int(tbase)) < texs.size() && texs[size_t(s) - tbase].cfmt == 0x0c &&
+                (sc[0] < 0.99f || sc[1] < 0.99f || sc[2] < 0.99f)) {
+                char tag[48];
+                std::snprintf(tag, sizeof tag, "*%.3f,%.3f,%.3f", double(sc[0]), double(sc[1]), double(sc[2]));
+                const std::string key = texs[size_t(s) - tbase].name + tag;
+                if (const auto f = texidx.find(key); f != texidx.end()) s = f->second;
+                else {
+                    Tex t = texs[size_t(s) - tbase];
+                    t.px = scale_dxt1(t.px, std::clamp(sc[0], 0.0f, 1.0f), std::clamp(sc[1], 0.0f, 1.0f), std::clamp(sc[2], 0.0f, 1.0f));
+                    t.name = key;
+                    texs.push_back(std::move(t));
+                    s = texidx[key] = int(tbase + texs.size() - 1);
+                }
+            }
             texmap[int(i)] = {d >= 0 ? d : int(tbase), s};
             if (std::getenv("GSQUAD_TRACE_NINJA"))
                 std::fprintf(stderr, "[ninja] model %zu mat %zu diffuse %d (%s) -> %d spec %d -> %d\n", k, i, mats[i].diffuse,
