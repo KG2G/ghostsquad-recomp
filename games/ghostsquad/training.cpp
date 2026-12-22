@@ -978,12 +978,22 @@ void draw_retry(Draw& d) {
 enum class Game { kCombat, kShooting };
 Game g_game = Game::kCombat;  // (what the game is started for)
 void draw_match(Draw& d);  // (the Shooting Match's screen: below)
+void draw_board(Draw& d);  // (its target board, drawn into the game's picture: game_overlay::set_scene)
+bool board_ready();
 
 // The loading picture's opacity: it fades out into the mission once the arcade's own briefing has gone.
 float g_loading_alpha = 1.0f;
 float g_black_alpha = 1.0f;  // (the black's opacity: the Combat Exercise's end fades it in along the path)
 
 void publish() {
+    // The range's board goes into the game's picture, under the held gun (over it, it covered the gun).
+    if (g_game == Game::kShooting && board_ready() && (g_screen == Screen::kMatch || g_screen == Screen::kLoading)) {
+        Draw b;
+        draw_board(b);
+        game_overlay::set_scene(b.done(++g_version));
+    } else {
+        game_overlay::set_scene(nullptr);
+    }
     if (g_screen == Screen::kNone) {
         game_overlay::set(nullptr);
         return;
@@ -1468,6 +1478,7 @@ bool project(float x, float y, float z, float& sx, float& sy) {
     sx = 320 + kF * x / -z, sy = 240 - kF * y / -z;
     return true;
 }
+bool board_ready() { return g_match_ready; }
 void draw_board(Draw& d) {
     const Board& b = g_boards[size_t(g_m.board & 1)];
     d.clip_ext = 4000;
@@ -1553,7 +1564,6 @@ void draw_match(Draw& d) {
     const unsigned long t = since();
     const Sheet& s = g_tr_sheet;
     const MP st = g_m.step;
-    draw_board(d);
     // the board's "don't shoot yet" mark, until START
     if (st == MP::kSetup || st == MP::kInstr || st == MP::kInstrClose || st == MP::kCount)
         d.centred(s, kTmNoShoot, 320, 240, 0.78f, rgba(255, 255, 255, 210));
