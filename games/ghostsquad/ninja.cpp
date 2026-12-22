@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 47;
+constexpr int kVersion = 48;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -807,7 +807,32 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     {
         // Opaque: object 0's first material. See-through: the first see-through subset's material of an object
         // that has one (a face's: hair, lashes), else object 7's (as before; opaque in every set seen).
-        const View o0 = objv(0);
+        // Unless that one is glossy (word 2 bits 0x4800: the black suits' shoes, the hostages' and the President's
+        // clothes -- on skin a chrome sheen): then a hand's (bare skin, e.g. the black suits' 0x22400 / 0x22401).
+        View o0 = objv(0);
+        if (o0.le32(o0.le32(0x1c) + 8) & 0x4800) {
+            // (a hand part first: "_te_" in its name, from the part lists and the hands; else any plain part)
+            uint32_t pick = ~0u;
+            for (int pass = 0; pass < 2 && pick == ~0u; ++pass)
+                for (const auto& mdl : models) {
+                    std::vector<Part> all_parts = mdl.parts;
+                    all_parts.insert(all_parts.end(), mdl.hands.begin(), mdl.hands.end());
+                    for (const auto& q : all_parts) {
+                        const uint32_t i = q.obj & 0xffff;
+                        if (i >= n || offs[i + 1] < offs[i] + 0x24) continue;
+                        if (pass == 0 && obj_name(i).find("_te_") == std::string::npos) continue;
+                        const View o = objv(i);
+                        if (o.le32(o.le32(0x1c) + 8) & 0x4800) continue;
+                        pick = i;
+                        break;
+                    }
+                    if (pick != ~0u) break;
+                }
+            if (pick != ~0u) {
+                o0 = objv(pick);
+                if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s opaque material from object %u %s\n", spec.name, pick, obj_name(pick).c_str());
+            }
+        }
         for (int k = 0; k < 22; ++k) t.opaque[size_t(k)] = o0.le32(o0.le32(0x1c) + 4 * size_t(k));
         size_t tm = 0;
         View to = objv(std::min<uint32_t>(7, n - 1));
