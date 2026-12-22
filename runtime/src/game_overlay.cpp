@@ -21,6 +21,8 @@ struct Made {
 std::atomic<bool> g_hold_req{false};
 std::atomic<float> g_screen_h{0.0f};
 float screen_height() { return g_screen_h.load(std::memory_order_relaxed); }
+std::atomic<float> g_screen_side{0.0f};
+float screen_side() { return g_screen_side.load(std::memory_order_relaxed); }
 std::atomic<void (*)()> g_tick{nullptr};
 void request_hold(bool on) { g_hold_req = on; }
 bool hold_requested() { return g_hold_req; }
@@ -40,6 +42,7 @@ std::shared_ptr<const gpu::dev::UiDraw> get() {
 
 std::shared_ptr<const gpu::dev::UiDraw> combined(float x, float y, float w, float h, std::shared_ptr<const gpu::dev::UiDraw> top) {
     g_screen_h.store(h, std::memory_order_relaxed);
+    g_screen_side.store(w > 0 ? std::max(0.0f, x) * 640.0f / w : 0.0f, std::memory_order_relaxed);
     const auto game = get();
     if (!game) return top;
     std::lock_guard lk(g_m);

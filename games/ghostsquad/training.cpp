@@ -602,7 +602,12 @@ float menu_x(int i) { return 108.0f + 212.0f * float(i); }
 // The Wii's bottom bar: the help line between two red lines (the Wii Remote's icons before it left out).
 void help_bar(Draw& d, int help) {
     const Sheet& s = g_mode_sheet;
-    d.sprite(s, kBarBase, 0, 396, 1, kWhite, 640, 50);
+    // (in widescreen the bar reaches halfway out over the sides, fading into their black)
+    const float e = std::floor(game_overlay::screen_side() / 2);
+    d.clip_ext = e;
+    d.sprite(s, kBarBase, -e, 396, 1, kWhite, 640 + 2 * e, 50);
+    if (e > 0) d.fill_h(-e, 396, 0, 446, rgba(0, 0, 0), rgba(0, 0, 0, 0)), d.fill_h(640, 396, 640 + e, 446, rgba(0, 0, 0, 0), rgba(0, 0, 0));
+    d.clip_ext = 0;
     d.sprite(s, help < 0 ? kTxtPoint : help, 40, 421 - 25 * 1.0f, 1.0f);
 }
 // A menu button's outline (the frame's middle line, around its centre; the cut corners top right and bottom left),
@@ -631,8 +636,8 @@ constexpr double kMenuIntro = 0.5, kPickPress = 0.08, kPickFade = 0.8, kPickDone
 void draw_menu(Draw& d) {
     const Sheet& s = g_mode_sheet;
     const double t = now() - g_open_t;
-    backdrop(d, s, kMapBg, 200, rgba(60, 100, 200));
-    d.centred(s, kEmblem, 320, 205, 0.76f, rgba(255, 255, 255, 120));
+    backdrop(d, s, kMapBg, 190);
+    d.centred(s, kEmblem, 320, 205, 0.76f, rgba(255, 255, 255, 110));
     d.sprite(s, kTitleTraining, 630 - 312 * 0.96f, 12, 0.96f);
     d.sprite(s, kTitleLine, 0, 62, 1, kWhite, 632, 4, true);  // (strong on the right, under the title)
     d.centred(s, kTxtNoReticle, 313, 83, 0.9f);
