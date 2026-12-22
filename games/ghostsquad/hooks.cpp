@@ -1296,7 +1296,7 @@ bool gun_update(Cpu& c) {
             std::fprintf(stderr, " | step %u\n", rd<uint32_t>(obj + 0x1B0));
         }
     }
-    const bool wanted = opt == "both" || (opt == "p1" && p == 0) || (opt == "p2" && p == 1);
+    const bool wanted = (opt == "both" || (opt == "p1" && p == 0) || (opt == "p2" && p == 1)) && !training::gun_hidden(p);
     if (!wanted && !g.step) return false;  // (this player's gun not shown: the game's own reload view as it is)
     if (rd<uint32_t>(obj + 0x1B0) != 0) {  // the game's own reload: run as it is, then put where the held gun is
         g.step = 0;

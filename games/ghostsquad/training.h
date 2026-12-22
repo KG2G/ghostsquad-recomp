@@ -23,6 +23,9 @@ bool active();
 // The exercise's hooks (config/hooks.txt: 0xd07e0, 0x99ad0, 0x999d0, 0x6c680, 0x9c280, 0xb84f0); true = the function was answered here.
 bool guest_hook(Cpu& c, uint32_t entry);
 
+// Player p's gun not shown (option show_gun): the Shooting Match shows the turn's player's alone.
+bool gun_hidden(int p);
+
 // The folder with Training mode's changed game files (kernel/io.cpp reads \media\ files from there when it has them):
 // spr_anime_game.xts with the result's "Event Clear Bonus" label made "Level Bonus" (from that label's own letters,
 // as the Wii's Combat Exercise result shows a LEVEL row). Written at the first call; empty when Training mode is off.
