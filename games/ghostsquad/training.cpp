@@ -229,7 +229,7 @@ enum : int {
     kMapBg = 0, kTxtNoReticle = 1, kHelpCombat = 2, kHelpQuick = 3, kEmblem = 4, kBackTxt = 5, kCursorDot = 6,
     kTitleTraining = 16, kIconCombat = 17, kFrameRed = 18, kFrameSilver = 20, kBackPlateRed = 22, kTitleLine = 24,
     kNameCombat = 25, kNameQuick = 26, kNameShoot = 27, kIconShoot = 28, kIconQuick = 29, kHelpShoot = 31, kButtonBase = 32,
-    kBackPlateLight = 33, kBackPlate = 34,
+    kBackPlateLight = 33, kBackPlate = 34, kCornerUp = 7, kCornerDown = 8,
 };
 // TRAINING.gvx sprites (set 0x121)
 enum : int {
@@ -445,10 +445,10 @@ int g_player = 0;  // who plays the exercise (who pressed START)
 int g_hover_menu = -1, g_hover_level = -1;
 uint64_t g_version = 1;
 
-void backdrop(Draw& d, const Sheet& s, int map) {
+void backdrop(Draw& d, const Sheet& s, int map, int alpha = 110) {
     d.wide_fill(rgba(0, 0, 0));
     d.fill(0, 0, 640, 480, rgba(28, 30, 52));
-    d.sprite(s, map, 0, 0, 1, rgba(255, 255, 255, 110), 640, 480);
+    d.sprite(s, map, 0, 0, 1, rgba(255, 255, 255, alpha), 640, 480);
 }
 // Each active player's crosshair, as set in the launcher (style, size, colour, custom picture); the Wii's dot for a
 // player whose crosshair is off (our screens need something to aim with).
@@ -504,28 +504,32 @@ void back_button(Draw& d, bool hover) {
     d.centred(s, kBackTxt, (kBackX0 + kBackX1) / 2, (kBackY0 + kBackY1) / 2, 0.9f, hover ? rgba(40, 30, 0) : kWhite);
 }
 
-// The Training menu: three buttons (picture in a green panel, silver frame, red when aimed at; name below) and Back.
+// The Training menu (laid out as the Wii's, from a picture of it): three buttons -- the picture on a green panel in a
+// silver frame (red when aimed at) with silver corner pieces at its cut corners, the name inside at the bottom; the
+// title at the top right over a red line, the subtitle below; the world map and the emblem behind.
 struct MenuButton { int icon, name, help; bool ready; };
 const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, false}, {kIconQuick, kNameQuick, kHelpQuick, false},
                              {kIconCombat, kNameCombat, kHelpCombat, true}};
-constexpr float kMenuY = 215, kMenuSize = 150;
-float menu_x(int i) { return 130.0f + 190.0f * float(i); }
+constexpr float kMenuY = 217, kMenuSize = 182;
+float menu_x(int i) { return 108.0f + 212.0f * float(i); }
 void draw_menu(Draw& d) {
     const Sheet& s = g_mode_sheet;
-    backdrop(d, s, kMapBg);
-    d.centred(s, kEmblem, 320, 250, 0.9f, rgba(255, 255, 255, 28));
-    d.sprite(s, kTitleTraining, 24, 22, 0.85f);
-    d.sprite(s, kTitleLine, 16, 82, 1, kWhite, 608, 4);
-    d.sprite(s, kTxtNoReticle, 18, 90, 0.9f);
+    backdrop(d, s, kMapBg, 190);
+    d.centred(s, kEmblem, 320, 205, 0.76f, rgba(255, 255, 255, 110));
+    d.sprite(s, kTitleTraining, 630 - 312 * 0.96f, 12, 0.96f);
+    d.sprite(s, kTitleLine, 0, 62, 1, kWhite, 632, 4, true);  // (strong on the right, under the title)
+    d.centred(s, kTxtNoReticle, 313, 83, 0.9f);
     for (int i = 0; i < 3; ++i) {
         const MenuButton& b = kMenu[i];
         const bool hover = g_hover_menu == i;
         const uint32_t col = b.ready ? kWhite : rgba(110, 110, 110, 200);
-        const float cx = menu_x(i);
-        d.centred(s, kButtonBase, cx, kMenuY, kMenuSize / 158.0f * 0.92f, col);
-        d.centred(s, b.icon, cx, kMenuY, 0.8f, col);
-        d.centred(s, hover ? kFrameRed : kFrameSilver, cx, kMenuY, kMenuSize / 182.0f * (hover ? 1.04f : 1.0f), col);
-        d.centred(s, b.name, cx, kMenuY + kMenuSize / 2 + 34, 0.82f, col);
+        const float cx = menu_x(i), cy = kMenuY;
+        d.centred(s, kButtonBase, cx, cy, 1.05f, col);
+        d.centred(s, b.icon, cx - 4, cy - 18, 1.0f, col);
+        d.centred(s, hover ? kFrameRed : kFrameSilver, cx, cy, hover ? 1.0f : 1.0f, col);
+        d.sprite(s, kCornerUp, cx + 39, cy - 91, 1, col);
+        d.sprite(s, kCornerDown, cx - 91, cy + 39, 1, col);
+        d.centred(s, b.name, cx + 6, cy + 38, 0.95f, col);
     }
     if (g_hover_menu >= 0) d.centred(s, kMenu[g_hover_menu].help, 320, 395, 0.9f);
     // (no Back: the Training menu is Training mode's home screen)
@@ -638,7 +642,7 @@ void run_menu() {
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
         for (int i = 0; i < 3; ++i)
-            if (inside(q, menu_x(i) - kMenuSize / 2, kMenuY - kMenuSize / 2, menu_x(i) + kMenuSize / 2, kMenuY + kMenuSize / 2 + 60)) at = i;
+            if (inside(q, menu_x(i) - kMenuSize / 2, kMenuY - kMenuSize / 2, menu_x(i) + kMenuSize / 2, kMenuY + kMenuSize / 2)) at = i;
         if (at >= 0 && !kMenu[at].ready) at = -1;  // dimmed: no frame, no shot
         if (at >= 0) g_hover_menu = at;
         if (!q.shot || at < 0) continue;
