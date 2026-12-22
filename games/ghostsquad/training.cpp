@@ -1418,12 +1418,14 @@ bool want_hold() {
 // game's own silenced meanwhile.
 void update_music() {
     std::shared_ptr<const audio::apu::HostTrack> t;
+    // (once the mission runs, its music and the commander's first line come in while our loading picture fades)
+    const bool loading = g_screen == Screen::kLoading && g_phase != Phase::kRun;
     {
         std::lock_guard lk(g_music_m);
-        t = g_screen == Screen::kMenu ? g_track_menu : g_screen == Screen::kLevel || g_screen == Screen::kLoading ? g_track_combat : nullptr;
+        t = g_screen == Screen::kMenu ? g_track_menu : g_screen == Screen::kLevel || loading ? g_track_combat : nullptr;
     }
     audio::apu::host_music_play(t);
-    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || g_screen == Screen::kLoading);
+    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || loading);
 }
 void held_tick() {
     read_input();
@@ -1495,11 +1497,12 @@ void per_vblank(unsigned long vblank) {
     // (The announcer's lines -- "Mission 1" -- are streamed .adx files, which the APU can't tell from the music:
     // kernel/io.cpp reads them as silence meanwhile, voices_silenced().)
     static bool muted = false;
-    // (and for half a second into the run: the arcade's mission-start sound bite starts just as our screen goes)
-    const bool starting = g_phase == Phase::kRun && g_vb - g_phase_vb < kLoadingOutEnd + 30;
-    if (const bool m = (g_screen != Screen::kNone && !want_hold()) || starting; m != muted) {
+    // (The arcade's mission-start sound bite starts with state 14, under our loading picture: silent to its end.
+    // The voices come back with state 14 though: the commander's first line starts while our picture fades out.)
+    const bool m = g_screen != Screen::kNone && !want_hold();
+    g_voices_silenced = m && g_phase != Phase::kRun;
+    if (m != muted) {
         muted = m;
-        g_voices_silenced = m;
         audio::apu::set_game_muted(m);
         std::fprintf(stderr, "[training] %.2f s: game sound %s\n", log::uptime(), m ? "effects silenced (our screen over the running game)" : "effects back");
     }
