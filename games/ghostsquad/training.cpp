@@ -1008,12 +1008,12 @@ void per_vblank(unsigned long vblank) {
     io::set_held(!g_playing || g_screen != Screen::kNone);
     game_overlay::request_hold(want_hold());
     // A screen of ours over the game while it runs on behind (into the exercise: the arcade's mission select and its
-    // "Mission 1"; out of it): its sound silenced -- the Wii goes from its loading picture straight into the course.
+    // "Mission 1"; out of it): its sound effects and voices silenced, the music plays on -- the Wii has no such voice.
     static bool muted = false;
     if (const bool m = g_screen != Screen::kNone && !want_hold(); m != muted) {
         muted = m;
         audio::apu::set_game_muted(m);
-        std::fprintf(stderr, "[training] %.2f s: game sound %s\n", log::uptime(), m ? "silenced (our screen over the running game)" : "back");
+        std::fprintf(stderr, "[training] %.2f s: game sound %s\n", log::uptime(), m ? "effects silenced (our screen over the running game)" : "effects back");
     }
     publish();
 }

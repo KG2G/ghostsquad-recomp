@@ -683,6 +683,9 @@ float attenuate(uint32_t vol) {
 }
 
 float g_music_volume = 1.0f, g_sfx_volume = 1.0f;
+// set_game_muted: the sound effects (voices too) faded out / back over ~50 ms, a step per VP frame; music plays on.
+std::atomic<bool> g_game_muted{false};
+float g_sfx_mute_gain = 1.0f;
 
 // Music = streams and the stereo looping 16-bit buffers the CRI middleware decodes its ADX
 // music / movie sound into; sound effects = the rest (mono ADPCM effects and voices).
@@ -690,7 +693,7 @@ float g_music_volume = 1.0f, g_sfx_volume = 1.0f;
 float category_gain(uint32_t fmt) {
     if (fmt & FMT_MULTIPASS) return 1.0f;
     const bool music = (fmt & FMT_STREAM) || ((fmt & FMT_STEREO) && (fmt & FMT_LOOP) && (fmt >> 30) != 2);
-    return music ? g_music_volume : g_sfx_volume;
+    return music ? g_music_volume : g_sfx_volume * g_sfx_mute_gain;
 }
 
 void process_voice(uint16_t v, float (*mix)[kFrame]) {
@@ -996,6 +999,7 @@ bool run_frame(float* out) {
     if (mode == FECTL_TRAPPED) ++g_stat.idle_trapped;
     else if (mode == FECTL_HALTED) ++g_stat.idle_halted;
     ++g_stat.frames;
+    g_sfx_mute_gain += std::clamp((g_game_muted.load(std::memory_order_relaxed) ? 0.0f : 1.0f) - g_sfx_mute_gain, -1.0f / 75.0f, 1.0f / 75.0f);
     float mix[kMixbins][kFrame] = {};
     bool trapped = mode == FECTL_TRAPPED || mode == FECTL_HALTED;  // one trap at a time
     for (int list = 0; list < 3; ++list) {
@@ -1070,7 +1074,6 @@ SDL_AudioStream* g_stream = nullptr;
 FILE* g_wav = nullptr;
 uint32_t g_wav_bytes = 0;
 float g_volume = 1.0f;
-std::atomic<bool> g_game_muted{false};
 
 void wav_header() {
     if (!g_wav) return;
@@ -1094,11 +1097,8 @@ void output(const float* buf, int frames) {
     // ~100 ms release) instead of being clipped, which crackles like static.
     static float gain = 1.0f;
     constexpr float kCeiling = 0.95f, kRelease = 1.0f / (0.1f * 48000.0f);
-    static float mute_gain = 1.0f;  // (set_game_muted: faded, not cut)
-    const float mute_to = g_game_muted.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
     for (int i = 0; i < frames; ++i) {
-        mute_gain += std::clamp(mute_to - mute_gain, -1.0f / 2400.0f, 1.0f / 2400.0f);
-        const float l = buf[2 * i] * g_volume * mute_gain, r = buf[2 * i + 1] * g_volume * mute_gain;
+        const float l = buf[2 * i] * g_volume, r = buf[2 * i + 1] * g_volume;
         const float peak = std::max(std::fabs(l), std::fabs(r));
         if (peak * gain > kCeiling) gain = kCeiling / peak;
         else gain = std::min(1.0f, gain + kRelease);
