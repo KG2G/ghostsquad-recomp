@@ -168,11 +168,53 @@ bool load_sheet(const fs::path& file, int id_base, Sheet& s) {
 
 Sheet g_mode_sheet, g_tr_sheet;  // TRAINING_MODE.gvx (set 0x123), TRAINING.gvx (set 0x121)
 bool g_loaded = false, g_load_failed = false;
+// The Combat Exercise card's picture as the Wii shows it: TRAINING_ENSYU cut to the card's shape (its mask sprite,
+// MIS_STA_ICON_MASK01), scaled to the mask's height and centred -- a sprite of its own (g_card_pic).
+int g_card_pic = -1;
+void make_card_picture(Sheet& sh) {
+    constexpr int kPic = 2, kMask = 48;
+    if (sh.spr.size() <= size_t(kMask)) return;
+    const Sprite& pp = sh.spr[kPic];
+    const Sprite& mp = sh.spr[kMask];
+    if (pp.tex < 0 || mp.tex < 0) return;
+    const auto& pt = *sh.tex[size_t(pp.tex)];
+    const auto& mt = *sh.tex[size_t(mp.tex)];
+    const int w = mp.x1 - mp.x0, h = mp.y1 - mp.y0, pw = pp.x1 - pp.x0, ph = pp.y1 - pp.y0;
+    if (w <= 0 || h <= 0 || pw <= 0 || ph <= 0) return;
+    auto t = std::make_shared<gpu::dev::UiTexture>();
+    t->id = 0x7A000020, t->w = w, t->h = h, t->version = 1, t->px.resize(size_t(w) * size_t(h));
+    const float f = float(h) / float(ph), ox = (float(w) - float(pw) * f) / 2;
+    auto at = [](const gpu::dev::UiTexture& tx, int x, int y) {
+        return tx.px[size_t(std::clamp(y, 0, tx.h - 1)) * size_t(tx.w) + size_t(std::clamp(x, 0, tx.w - 1))];
+    };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint32_t m = at(mt, mp.x0 + x, mp.y0 + y);
+            // (bilinear from the picture)
+            const float sx = (float(x) + 0.5f - ox) / f - 0.5f, sy = (float(y) + 0.5f) / f - 0.5f;
+            const int x0 = int(std::floor(sx)), y0 = int(std::floor(sy));
+            const float fx = sx - float(x0), fy = sy - float(y0);
+            float c[4] = {};
+            for (int k = 0; k < 4; ++k) {
+                const uint32_t q = at(pt, pp.x0 + std::clamp(x0 + (k & 1), 0, pw - 1), pp.y0 + std::clamp(y0 + (k >> 1), 0, ph - 1));
+                const float wt = ((k & 1) ? fx : 1 - fx) * ((k >> 1) ? fy : 1 - fy);
+                for (int ch = 0; ch < 4; ++ch) c[ch] += wt * float((q >> (8 * ch)) & 0xFF);
+            }
+            const uint32_t a = uint32_t(c[3] * float(m >> 24) / 255.0f + 0.5f);
+            t->px[size_t(y) * size_t(w) + size_t(x)] =
+                uint32_t(c[0] + 0.5f) | uint32_t(c[1] + 0.5f) << 8 | uint32_t(c[2] + 0.5f) << 16 | std::min(a, 255u) << 24;
+        }
+    sh.tex.push_back(t);
+    g_card_pic = int(sh.spr.size());
+    sh.spr.push_back({int(sh.tex.size() - 1), 0, 0, w, h});
+}
 bool load() {
     if (g_loaded || g_load_failed) return g_loaded;
     const fs::path spr = "work/wiidata/files/spr";
-    if (load_sheet(spr / "TRAINING_MODE.gvx", 0x7A000000, g_mode_sheet) && load_sheet(spr / "TRAINING.gvx", 0x7A000010, g_tr_sheet))
+    if (load_sheet(spr / "TRAINING_MODE.gvx", 0x7A000000, g_mode_sheet) && load_sheet(spr / "TRAINING.gvx", 0x7A000010, g_tr_sheet)) {
+        make_card_picture(g_tr_sheet);
         return g_loaded = true;
+    }
     std::fprintf(stderr, "[training] the Wii's Training pictures (spr/TRAINING*.gvx) aren't in the Wii import: import the Wii "
                          "files again (Game files page)\n");
     g_load_failed = true;
@@ -277,6 +319,7 @@ enum : int {
     kTrLoadImg = 0, kTrMapBg = 3, kTrEnsyuPic = 2, kTrHelpReturn = 37, kTrHelpLevel = 35, kTrHelpLog = 36, kTrLevelSelect = 39, kTrHighScore = 40,
     kTrScoreLog = 41, kTrEnd = 60, kTrRetry = 61, kTrPlateYellow = 62, kTrPlateRed = 63, kTrPlateMetal = 64, kTrStart = 74,
     kTrBackTxt = 79, kTrBackLight = 80, kTrBackPlate = 81, kTrCombatName = 96, kTrArrow = 113, kTrLvTxt = 147,
+    kTrCardRed = 46, kTrCardFrame = 47, kTrCardCover = 49, kTrNoise = 50, kTrLine = 42, kTrPt = 32,
     kTrLvDigit0 = 161,     // MIS_SEL_LV_TXT0 .. 9 = 161 down to 152
     kTrScoreNum0 = 181,    // SCORE_NUM0 .. 9 = 181 down to 172
     kTrScoreLv = 31,       // "Lv." small
@@ -470,17 +513,17 @@ fs::path media_dir() {
     const char* root = std::getenv("GSQUAD_GAME_DIR");
     return (root && *root ? fs::path(root) : fs::path("work/fs")) / "media";
 }
-// The Training menus' music: the arcade's mission select tune (media/adx/bgm013.adx, as the Wii plays it there),
-// decoded here (CRI ADX: 18-byte frames of 32 4-bit samples per channel, a 2-pole predictor from the header's high-pass
+// The Training menus' music, as the Wii's (matched against a recording of it): the menu bgm018, the Combat Exercise's
+// level select and loading picture bgm013 (the arcade's mission select tune) -- media/adx files of the arcade, decoded here (CRI ADX: 18-byte frames of 32 4-bit samples per channel, a 2-pole predictor from the header's high-pass
 // frequency) to 48 kHz stereo for the APU's own music (the game is held behind the menus). Its loop: the header's.
-bool load_music() {
-    const std::vector<uint8_t> a = read_all(media_dir() / "adx" / "bgm013.adx");
+std::shared_ptr<const audio::apu::HostTrack> load_track(const char* name) {
+    const std::vector<uint8_t> a = read_all(media_dir() / "adx" / name);
     auto be16 = [&](size_t o) { return o + 2 <= a.size() ? unsigned(a[o] << 8 | a[o + 1]) : 0u; };
     auto be32 = [&](size_t o) { return be16(o) << 16 | be16(o + 2); };
-    if (a.size() < 0x40 || a[0] != 0x80 || a[4] != 3 || a[5] != 18 || a[6] != 4 || a[0x13] != 0) return false;  // (plain ADX only)
+    if (a.size() < 0x40 || a[0] != 0x80 || a[4] != 3 || a[5] != 18 || a[6] != 4 || a[0x13] != 0) return nullptr;  // (plain ADX only)
     const unsigned ch = a[7], rate = be32(8), total = be32(12), hp = be16(16), ver = a[0x12];
     const size_t data = be16(2) + 4;
-    if (ch < 1 || ch > 2 || !rate) return false;
+    if (ch < 1 || ch > 2 || !rate) return nullptr;
     const size_t lo = ver == 4 ? 0x24 : 0x18;  // (the loop record: v4 has 12 more bytes before it)
     const unsigned loop_on = be32(lo), loop_from = loop_on ? be32(lo + 4) : 0;
     const double sq2 = std::sqrt(2.0), x = sq2 - std::cos(2.0 * 3.14159265358979 * hp / rate), y = sq2 - 1.0;
@@ -506,19 +549,26 @@ bool load_music() {
         }
 done:
     // to 48 kHz (linear)
-    auto out = std::make_shared<std::vector<float>>();
+    auto tr = std::make_shared<audio::apu::HostTrack>();
+    std::vector<float>& out = tr->pcm;
     const size_t n48 = size_t(double(total) * 48000.0 / rate);
-    out->resize(n48 * 2);
+    out.resize(n48 * 2);
     for (size_t i = 0; i < n48; ++i) {
         const double t = double(i) * rate / 48000.0;
         const size_t j = std::min<size_t>(size_t(t), total - 1), j1 = std::min<size_t>(j + 1, total - 1);
         const float u = float(t - double(j));
-        for (int k = 0; k < 2; ++k) (*out)[i * 2 + size_t(k)] = pcm[j * 2 + size_t(k)] * (1 - u) + pcm[j1 * 2 + size_t(k)] * u;
-    }
-    for (float& v : *out) v *= 0.55f;  // (the level the game plays its music at: measured against its mission select)
-    audio::apu::host_music(out, size_t(double(loop_from) * 48000.0 / rate));
-    std::fprintf(stderr, "[training] menu music: %u samples at %u Hz, loop from %u\n", total, rate, loop_from);
-    return true;
+        for (int k = 0; k < 2; ++k) out[i * 2 + size_t(k)] = (pcm[j * 2 + size_t(k)] * (1 - u) + pcm[j1 * 2 + size_t(k)] * u) * 0.55f;
+    }  // (x 0.55: the level the game plays its music at, measured against its mission select)
+    tr->loop_from = size_t(double(loop_from) * 48000.0 / rate);
+    std::fprintf(stderr, "[training] music %s: %u samples at %u Hz, loop from %u\n", name, total, rate, loop_from);
+    return tr;
+}
+std::mutex g_music_m;
+std::shared_ptr<const audio::apu::HostTrack> g_track_menu, g_track_combat;
+void load_music() {
+    auto m = load_track("bgm018.adx"), c = load_track("bgm013.adx");
+    std::lock_guard lk(g_music_m);
+    g_track_menu = m, g_track_combat = c;
 }
 // The menus' sounds, as the Wii's (snd/system_se.csb of the Wii import: the cursor on a choice, a choice made).
 enum Sound { kSndCursor, kSndChoose };
@@ -643,7 +693,7 @@ void dots(Draw& d) {
     }
 }
 // A "Back" button (bottom right): plate, its light when aimed at.
-constexpr float kBackX0 = 470, kBackY0 = 420, kBackX1 = 606, kBackY1 = 466;
+constexpr float kBackX0 = 470, kBackY0 = 365, kBackX1 = 622, kBackY1 = 409;
 void back_button(Draw& d, bool hover) {
     const Sheet& s = g_mode_sheet;
     d.sprite(s, kBackPlate, kBackX0, kBackY0, 1, kWhite, kBackX1 - kBackX0, kBackY1 - kBackY0);
@@ -664,33 +714,37 @@ const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, false}, {kIcon
 constexpr float kMenuY = 217, kMenuSize = 182;
 float menu_x(int i) { return 108.0f + 212.0f * float(i); }
 // The Wii's bottom bar: the help line between two red lines (the Wii Remote's icons before it left out).
-void help_bar(Draw& d, int help) {
+void help_bar(Draw& d, int help, const Sheet& hs = g_mode_sheet, float x = 40, float y0 = 396) {
     const Sheet& s = g_mode_sheet;
     // (in widescreen the bar reaches halfway out over the sides, fading into their black)
     const float e = std::floor(game_overlay::screen_side() / 2);
     d.clip_ext = e;
-    d.sprite(s, kBarBase, -e, 396, 1, kWhite, 640 + 2 * e, 50);
-    if (e > 0) d.fill_h(-e, 396, 0, 446, rgba(0, 0, 0), rgba(0, 0, 0, 0)), d.fill_h(640, 396, 640 + e, 446, rgba(0, 0, 0, 0), rgba(0, 0, 0));
+    d.sprite(s, kBarBase, -e, y0, 1, kWhite, 640 + 2 * e, 50);
+    if (e > 0) d.fill_h(-e, y0, 0, y0 + 50, rgba(0, 0, 0), rgba(0, 0, 0, 0)), d.fill_h(640, y0, 640 + e, y0 + 50, rgba(0, 0, 0, 0), rgba(0, 0, 0));
     d.clip_ext = 0;
-    d.sprite(s, help < 0 ? kTxtPoint : help, 40, 421 - 25 * 1.0f, 1.0f);
+    if (help < 0) d.sprite(s, kTxtPoint, x, y0, 1.0f);
+    else d.sprite(hs, help, x, y0 + 25 - float(hs.spr[size_t(help)].y1 - hs.spr[size_t(help)].y0) / 2);
 }
 // A menu button's outline (the frame's middle line, around its centre; the cut corners top right and bottom left),
 // counter-clockwise from the top left as the Wii's spark runs: the point at distance t along it.
-void frame_point(float t, float& x, float& y) {
-    static const float pts[7][2] = {{-86, -85}, {-86, 37}, {-36, 87}, {87, 87}, {87, -35}, {35, -85}, {-86, -85}};
+void path_point(const float (*pts)[2], int n, float t, float& x, float& y) {  // (n segments, n + 1 points)
     float len = 0;
-    for (int i = 0; i < 6; ++i) len += std::hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    for (int i = 0; i < n; ++i) len += std::hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
     t = std::fmod(t, len);
     if (t < 0) t += len;
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < n; ++i) {
         const float dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], l = std::hypot(dx, dy);
-        if (t <= l || i == 5) {
+        if (t <= l || i == n - 1) {
             const float f = std::min(1.0f, t / l);
             x = pts[i][0] + dx * f, y = pts[i][1] + dy * f;
             return;
         }
         t -= l;
     }
+}
+void frame_point(float t, float& x, float& y) {
+    static const float pts[7][2] = {{-86, -85}, {-86, 37}, {-36, 87}, {87, 87}, {87, -35}, {35, -85}, {-86, -85}};
+    path_point(pts, 6, t, x, y);
 }
 // The menu's animations (as the Wii's, timed from a video of it): the screen in from black; the corner pieces
 // sliding in, then the buttons opening out from a line; aimed at: the red glow over the silver frame, the green
@@ -774,9 +828,13 @@ void draw_menu(Draw& d) {
     dots(d);
 }
 
-// The Combat Exercise level select: Lv. and the level number between two arrows, START, Back; the Score Log
-// (best, last 5) on the right.
-constexpr float kLvCy = 190, kArrowL = 70, kArrowR = 330, kStartCx = 200, kStartCy = 318;
+// The Combat Exercise level select, as the Wii's (laid out from a recording of it): the exercise's card on the left
+// (its picture under a green-grid cover, the name at the top, "Lv. N" on the panel at its foot, green arrows blinking
+// beside it: the Action button steps the level), High Score and the Log of the last five runs on the right, Back.
+// Animations as the menu's: in from black, the card opening out from a line with static on its picture first; aimed
+// at: the red glow and the spark round its frame; shot: pressed with a growing ghost, out to black, the loading picture.
+constexpr float kCardCx = 170, kCardCy = 240, kCardK = 0.93f, kArrowY = 350, kArrowLx = 70, kArrowRx = 232;
+constexpr double kLevelIntro = 0.9;
 void number(Draw& d, long v, float right, float y, float scale, int (*digit)(int), float step) {  // right-aligned
     std::string t = std::to_string(std::max(0L, v));
     float x = right;
@@ -785,43 +843,95 @@ void number(Draw& d, long v, float right, float y, float scale, int (*digit)(int
         d.sprite(g_tr_sheet, digit(*it - '0'), x, y, scale);
     }
 }
+int score_big_digit(int d) { return 131 - d; }  // (TRAINING_SCORE_TXT0..9: the High Score's)
 void draw_level(Draw& d) {
     const Sheet& s = g_tr_sheet;
+    const double t = now() - g_open_t;
     backdrop(d, s, kTrMapBg);
-    d.sprite(s, kTrLevelSelect, 24, 22, 0.9f);
-    d.sprite(g_mode_sheet, kTitleLine, 16, 82, 1, kWhite, 608, 4);
-    d.sprite(s, kTrCombatName, 24, 92, 0.85f);
-    // Level: arrows left (mirrored) and right of "Lv. NN".
-    d.centred(s, kTrArrow, kArrowL, kLvCy, g_hover_level == 0 ? 1.15f : 1.0f, kWhite, true);
-    d.centred(s, kTrArrow, kArrowR, kLvCy, g_hover_level == 1 ? 1.15f : 1.0f);
-    const int lv = g_level + 1;
-    d.sprite(s, kTrLvTxt, 100, kLvCy - 35);
-    if (lv >= 10) d.sprite(s, lv_digit(lv / 10), 180, kLvCy - 35);
-    d.sprite(s, lv_digit(lv % 10), lv >= 10 ? 240 : 210, kLvCy - 35);
-    // START on a metal plate (yellow light when aimed at).
-    const bool hs = g_hover_level == 2;
-    if (hs) d.centred(s, kTrPlateYellow, kStartCx, kStartCy, 1.1f, rgba(255, 255, 255, 200));
-    d.centred(s, kTrPlateMetal, kStartCx, kStartCy, 1.1f);
-    d.centred(s, kTrStart, kStartCx, kStartCy, 0.8f);
-    // The Score Log: best, then the last five (score, Lv., player).
-    const float lx = 400;
-    d.sprite(s, kTrHighScore, lx, 130, 0.7f);
-    float y = 165;
-    auto row = [&](const LogEntry& e, float yy, float scale) {
-        number(d, e.score, 600, yy, scale, score_digit, 20);
-        d.sprite(s, kTrScoreLv, lx, yy, scale * 0.8f);
-        const int l = e.level + 1;
-        if (l >= 10) d.sprite(s, score_lv_digit(l / 10), lx + 26 * scale, yy - 2, scale * 0.8f);
-        d.sprite(s, score_lv_digit(l % 10), lx + (l >= 10 ? 42 : 30) * scale, yy - 2, scale * 0.8f);
+    d.centred(s, kTrLevelSelect, 145, 36, 0.93f);
+    d.sprite(g_mode_sheet, kTitleLine, 0, 56, 1, kWhite, 270, 4);
+    // High Score and the Log: "Lv. N", the score, "pt" over a green line each
+    d.centred(s, kTrHighScore, 369, 76, 0.82f);
+    d.centred(s, kTrLog, 321, 167, 0.75f);
+    auto row = [&](const LogEntry* e, float lvx, float cy, float line_x0, float line_x1, bool big) {
+        d.sprite(s, kTrLine, line_x0, cy + 2, 1, kWhite, line_x1 - line_x0, 14);
+        d.centred(s, kTrScoreLv, lvx, cy - 6, 0.75f);
+        if (e && e->score >= 0) {
+            const int l = e->level + 1;
+            if (l >= 10) d.sprite(s, score_lv_digit(l / 10), lvx + 13, cy - 22, 0.75f);
+            d.sprite(s, score_lv_digit(l % 10), lvx + (l >= 10 ? 26 : 13), cy - 22, 0.75f);
+        }
+        const long v = e && e->score >= 0 ? e->score : 0;
+        if (big) number(d, v, 586, cy - 34, 0.85f, score_big_digit, 25);
+        else number(d, v, 588, cy - 32, 1.05f, score_digit, 20);
+        d.sprite(s, kTrPt, 590, cy - 26, 0.75f);
     };
-    if (g_log.best.score >= 0) row(g_log.best, y, 1.0f);
-    y += 52;
-    d.sprite(s, kTrScoreLog, lx, y - 4, 0.45f);
-    y += 42;
-    for (const auto& e : g_log.last) row(e, y, 0.8f), y += 32;
-    d.centred(s, kTrHelpLevel, 320, 400, 1.0f);
+    row(g_log.best.score >= 0 ? &g_log.best : nullptr, 391, 125, 287, 640, true);
+    for (int i = 0; i < 5; ++i)
+        row(size_t(i) < g_log.last.size() ? &g_log.last[size_t(i)] : nullptr, 426, 177 + 40.0f * float(i), 309, 624, false);
     back_button(d, g_hover_level == 3);
+    // the card
+    const bool hover = g_hover_level == 2 && g_pick < 0, picked = g_pick == 2;
+    const double u = picked ? now() - g_pick_t : 0;
+    float sc = 1;
+    if (picked) sc = u < kPickPress ? 1 - 0.08f * float(u / kPickPress)
+                   : u < 0.22 ? 0.92f + 0.12f * ease_out(float((u - kPickPress) / (0.22 - kPickPress)))
+                   : 1.04f - 0.04f * clamp01((u - 0.22) / 0.15);
+    const float sy = ease_out(clamp01((t - 0.25) / 0.15));
+    auto piece = [&](int n, float dx, float dy, float k, uint32_t c, float extra = 1, bool flip = false) {
+        if (n < 0 || size_t(n) >= s.spr.size() || sy <= 0) return;
+        const Sprite& p = s.spr[size_t(n)];
+        const float z = sc * extra, w = float(p.x1 - p.x0) * k * z, h = float(p.y1 - p.y0) * k * z * sy;
+        d.sprite(s, n, kCardCx + dx * z - w / 2, kCardCy + dy * z * sy - h / 2, 1, c, w, h, flip);
+    };
+    const int lv = g_level + 1;
+    auto card = [&](uint32_t c, float extra) {
+        piece(kTrCardFrame, 0, 0, kCardK, c, extra);
+        piece(kTrCombatName, 1, -98, 0.72f, c, extra);
+        piece(kTrLvTxt, -54, 108, 0.95f, c, extra);
+        if (lv >= 10) piece(lv_digit(lv / 10), -20, 106, 0.8f, c, extra), piece(lv_digit(lv % 10), 14, 106, 0.8f, c, extra);
+        else piece(lv_digit(lv), -4, 106, 0.8f, c, extra);
+    };
+    if (t < 0.4 + 0.5) {  // (its picture comes up as static first)
+        static int jitter = 0;
+        ++jitter;
+        piece(kTrNoise, 0, float(jitter % 3) - 1, kCardK, kWhite, 1, jitter & 2);
+    } else piece(g_card_pic, 0, 0, kCardK, kWhite);
+    piece(kTrCardCover, 0, 0, kCardK, kWhite);
+    card(kWhite, 1);
+    // the arrows, blinking (the Action button steps the level)
+    if (t >= kLevelIntro && !picked && std::fmod(t - kLevelIntro, 0.4) < 0.25) {
+        d.centred(s, kTrArrow, kArrowLx, kArrowY, g_hover_level == 0 ? 0.8f : 0.7f, kWhite, true);
+        d.centred(s, kTrArrow, kArrowRx, kArrowY, g_hover_level == 1 ? 0.8f : 0.7f);
+    }
+    if (hover || picked) {
+        if (hover && g_hover_was != 2) g_hover_was = 2, g_hover_t = now();
+        const double h = picked ? g_pick_t - g_hover_t + u : now() - g_hover_t;
+        const float red = picked ? 1 - clamp01((u - 0.5) / 0.25) : 1;
+        d.add = true;
+        if (picked)
+            if (const float v = clamp01((u - kPickPress) / 0.4); v < 1) {
+                const uint32_t g = rgba(255, 255, 255, int(150 * (1 - v)));
+                card(g, 1 + 0.2f * v);
+                piece(kTrCardRed, 0, 0, kCardK, g, 1 + 0.2f * v);
+            }
+        piece(kTrCardRed, 0, 0, kCardK, rgba(255, 255, 255, int(255 * red)));
+        if (!picked || u < 0.5) {
+            static const float path[12][2] = {{-69, -141}, {-94, -115}, {-94, 60}, {-80, 75}, {-91, 85}, {-91, 125}, {-82, 139},
+                                              {44, 137},   {92, 90},    {92, -115}, {69, -141}, {-69, -141}};
+            for (int k = 0; k < 4; ++k) {
+                float x, y;
+                path_point(path, 11, float(h * 150.0) - float(k) * 5, x, y);
+                d.centred(g_mode_sheet, kSpark, kCardCx + x * kCardK * sc, kCardCy + y * kCardK * sc, 1.4f - 0.2f * float(k),
+                          rgba(255, 255, 255, 255 - 60 * k));
+            }
+        }
+        d.add = false;
+    } else g_hover_was = -1;
+    help_bar(d, kTrHelpLevel, s, 118, 418);
     fade_in(d);
+    if (g_pick >= 0)
+        if (const float k = clamp01((now() - g_pick_t - kPickFade) / (kPickDone - kPickFade)); k > 0) d.wide_fill(rgba(0, 0, 0, int(255 * k)));
     dots(d);
 }
 
@@ -898,27 +1008,30 @@ void run_menu() {
     }
 }
 void run_level() {
+    if (g_pick >= 0) {  // (the card shot: its animation, then the exercise)
+        if (now() - g_pick_t >= kPickDone) start_exercise();
+        return;
+    }
     hover_sound(g_hover_sounded, g_hover_level);
     g_hover_level = -1;
+    if (now() - g_open_t < kLevelIntro) return;  // (still coming in)
     for (int p = g_player; p == g_player; ++p) {  // (the exercise's player alone)
         const Pointer& q = g_ptr[size_t(p)];
         int at = -1;
-        if (inside(q, kArrowL - 30, kLvCy - 40, kArrowL + 30, kLvCy + 40)) at = 0;
-        if (inside(q, kArrowR - 30, kLvCy - 40, kArrowR + 30, kLvCy + 40)) at = 1;
-        if (inside(q, kStartCx - 110, kStartCy - 55, kStartCx + 110, kStartCy + 55)) at = 2;
+        if (inside(q, kCardCx - 92, kCardCy - 135, kCardCx + 92, kCardCy + 135)) at = 2;
+        if (inside(q, kArrowLx - 14, kArrowY - 22, kArrowLx + 10, kArrowY + 22)) at = 0;
+        if (inside(q, kArrowRx - 10, kArrowY - 22, kArrowRx + 14, kArrowY + 22)) at = 1;
         if (inside(q, kBackX0, kBackY0, kBackX1, kBackY1)) at = 3;
         if (at >= 0) g_hover_level = at;
         // (the Action button steps the level up, as on the Wii)
         if (q.action) g_level = (g_level + 1) % 16, sound(kSndCursor);
         if (q.start) at = 2;
         else if (!q.shot || at < 0) continue;
-        sound(at == 2 || at == 3 ? kSndChoose : kSndCursor);
+        sound(at >= 2 ? kSndChoose : kSndCursor);
         if (at == 0) g_level = (g_level + 15) % 16;
         if (at == 1) g_level = (g_level + 1) % 16;
         if (at == 3) open(Screen::kMenu);
-        if (at == 2) {
-            start_exercise();
-        }
+        if (at == 2) g_pick = 2, g_pick_t = now();
         return;
     }
 }
@@ -1287,9 +1400,16 @@ bool want_hold() {
     return (g_screen == Screen::kMenu || g_screen == Screen::kLevel || g_screen == Screen::kRetry) &&
            (g_phase == Phase::kIdle || g_phase == Phase::kFailed);
 }
-// The menu music: on the Training menu and the level select while the game is held behind them.
+// The music: the menu's on the Training menu, the Combat Exercise's on its level select and loading picture; the
+// game's own silenced meanwhile.
 void update_music() {
-    audio::apu::host_music_on(want_hold() && (g_screen == Screen::kMenu || g_screen == Screen::kLevel));
+    std::shared_ptr<const audio::apu::HostTrack> t;
+    {
+        std::lock_guard lk(g_music_m);
+        t = g_screen == Screen::kMenu ? g_track_menu : g_screen == Screen::kLevel || g_screen == Screen::kLoading ? g_track_combat : nullptr;
+    }
+    audio::apu::host_music_play(t);
+    audio::apu::set_game_music_muted(g_screen == Screen::kMenu || g_screen == Screen::kLevel || g_screen == Screen::kLoading);
 }
 void held_tick() {
     read_input();

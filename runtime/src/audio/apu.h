@@ -32,11 +32,17 @@ void set_volume(float v);
 // else, voices included), each relative to the output volume; live.
 void set_music_volume(float v);
 void set_sfx_volume(float v);
-// Music of our own (training.cpp: the Training menus' tune, which the game -- held behind them -- can't play): 48 kHz
-// stereo samples, played from the start and from loop_from (a frame) on at the end; faded in / out over ~0.3 s by
-// host_music_on, at the music volume. It plays while the game is held too (not while the pause menu is open).
-void host_music(std::shared_ptr<const std::vector<float>> pcm, size_t loop_from);
-void host_music_on(bool on);
+// Music of our own (training.cpp: the Training menus' tunes, which the game -- held behind them -- can't play): a track
+// of 48 kHz stereo samples, played from the start and from loop_from (a frame) on at its end, at the music volume.
+// host_music_play: that track (from its start, after the one playing has faded out over ~0.3 s; the same one: plays
+// on), or none (faded out). It plays while the game is held too (not while the pause menu is open).
+struct HostTrack {
+    std::vector<float> pcm;
+    size_t loop_from = 0;
+};
+void host_music_play(std::shared_ptr<const HostTrack> track);
+// The game's own music silenced (while ours plays over a screen of the game's).
+void set_game_music_muted(bool muted);
 void host_music_pause(bool paused);  // (the pause menu is open)
 // A sound effect of our own (the Training menus' cursor / choice sounds): 48 kHz stereo, played once at the effects
 // volume, like host_music while the game is held.
