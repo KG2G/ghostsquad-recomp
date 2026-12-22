@@ -25,5 +25,7 @@ std::shared_ptr<const gpu::dev::UiDraw> combined(float x, float y, float w, floa
 // The 4:3 screen's height in window pixels at the latest combined() (0 before the first): for drawing things a set
 // number of window pixels big (the crosshairs).
 float screen_height();
+// The widescreen side beside the 4:3 picture, in the screens' 640x480 units (0 when none).
+float screen_side();
 
 }  // namespace gsq::game_overlay
