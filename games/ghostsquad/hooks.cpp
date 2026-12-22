@@ -1224,13 +1224,14 @@ void gun_follow(int p, uint32_t model, bool reloading) {
     // (and turned less toward the middle: the same right-handed model turned the mirrored way shows its side, looking
     // bigger and swinging further than player 1's)
     static const float kP2Yaw = std::getenv("GSQUAD_TEST_GUN_P2_YAW") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_YAW"))) : 0.25f;
-    static const float kP2Aim = std::getenv("GSQUAD_TEST_GUN_P2_AIM") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_AIM"))) : 0.87f;  // (its follow of the aim, sideways)
+    static const float kP2Aim = std::getenv("GSQUAD_TEST_GUN_P2_AIM") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_AIM"))) : 1.0f;  // (its follow of the aim, sideways)
+    static const float kP2Turn = std::getenv("GSQUAD_TEST_GUN_P2_TURN") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_TURN"))) : 0.5f;  // (its turn with the aim)
     static const float kP2Lift = std::getenv("GSQUAD_TEST_GUN_P2_LIFT") ? float(std::atof(std::getenv("GSQUAD_TEST_GUN_P2_LIFT"))) : 0.008f;
     // Each player's gun on their own side: player 2's turn toward the middle mirrored too.
     const float side = p == 0 ? 1.0f : -1.0f;
     const float axs = p ? ax * kP2Aim : ax;
     const float d_pos[3] = {side * B[0] - (p ? B[6] : 0.0f) * side + axs * k.px, B[1] + (p ? kP2Lift : 0.0f) + ay * k.py + kick * 0.003f - back[p] * 0.02f, B[2] + kick * k.kz + back[p] * 0.05f},
-                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + (p ? kP2Yaw : 0.0f) + axs * k.yaw + r.yaw * k.kp * 0.5f,
+                d_rot[3] = {B[3] + ay * k.pitch + kick * k.kp, side * B[4] + (p ? kP2Yaw : 0.0f) + (p ? ax * kP2Turn : ax) * k.yaw + r.yaw * k.kp * 0.5f,
                             side * (B[5] + back[p] * 0.08f) + r.roll * k.kp * 0.5f};
     for (uint32_t base : {0x2A4u, 0x2F8u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_pos[i] + tp[i]);
