@@ -274,7 +274,7 @@ void remember_outputs() {
 // name / icon sprites, shell casing, sounds) is the crossbow's with the Wii's name and icon (hud.txt). Event weapons
 // (the sniper sections' CAC80, class 7+) stay.
 struct WiiWeapon {
-    uint32_t id = 0, param = 0, type = 0;
+    uint32_t id = 0, param = 0, type = 0, row = 0;  // (row: its HUD row, wii_hud_row)
 };
 const WiiWeapon& wii_weapon() {
     static const WiiWeapon w = [] {
@@ -296,7 +296,16 @@ const WiiWeapon& wii_weapon() {
         // given): look 0x20C730 + class*0x40 (+0x38 flying object), motion 0x20C280 + class*0x3C (words 11-14 = code:
         // the arcade's kept). The Wii's water trail kind 3 is its own (the arcade's trails: 0-2) -> 1, the tracer.
         if (shot) {
-            if (look[3] > 2) look[3] = 1;
+            if (look[3] > 2) {
+                // (its sizes are for the Wii's own water drawing: on the tracer they make a beam over half the screen
+                // -> the crossbow tracer's length (+0x10), widths (+0x2C / +0x30) and alpha, the Wii's colour)
+                const uint32_t e = 0x20C730u + 6 * 0x40;
+                look[3] = 1;
+                look[4] = rd<uint32_t>(e + 0x10);
+                look[10] = (rd<uint32_t>(e + 0x28) & 0xFF000000u) | (look[10] & 0xFFFFFFu);
+                look[11] = rd<uint32_t>(e + 0x2C);
+                look[12] = rd<uint32_t>(e + 0x30);
+            }
             for (uint32_t k = 0; k < 16; ++k) wr<uint32_t>(0x20C730u + 6 * 0x40 + 4 * k, look[k]);
             for (uint32_t k = 0; k < 11; ++k) wr<uint32_t>(0x20C280u + 6 * 0x3C + 4 * k, motion[k]);
             std::fprintf(stderr, "[wii] the mode's shot: object %x, trail %u colour %08x\n", look[14], look[3], look[10]);
@@ -337,16 +346,66 @@ const WiiWeapon& wii_weapon() {
             uint32_t text = 0, icon = 0;
             if (std::fscanf(h, "%x %x", &text, &icon) == 2 && (text >> 16) == 0x113 && (icon >> 16) == 0x113)
                 wr<uint32_t>(mem + 0x64 + 8, text), wr<uint32_t>(mem + 0x64 + 0x0C, icon);
+            // its magazine's HUD row (round icons): the Wii's, with the round sprite added to the arcade's set
+            char tag[8] = {};
+            uint32_t w[6];
+            bool ok_row = std::fscanf(h, "%7s", tag) == 1 && !std::strcmp(tag, "row");
+            for (uint32_t& x : w) ok_row = ok_row && std::fscanf(h, "%x", &x) == 1;
+            if (ok_row && (w[5] >> 16) == 0x113)
+                if (const uint32_t m = kernel::mm::pool_alloc(0x18)) {
+                    for (uint32_t k = 0; k < 6; ++k) wr<uint32_t>(m + 4 * k, w[k]);
+                    r.row = m;
+                }
             std::fclose(h);
         }
         // (the sprites' atlas keeps its place in the widescreen HUD rules, which know it by content)
         if (std::vector<uint8_t> now, orig; ninja::hud_texture(now, orig))
             gpu::pgraph::glb::alias_texture(now.data(), orig.data(), now.size());
-        r = {id, mem, mem + 0x64};
+        r.id = id, r.param = mem, r.type = mem + 0x64;
         std::fprintf(stderr, "[wii] the mode's weapon: Wii weapon %u (magazine %u)\n", id, words[1]);
         return r;
     }();
     return w;
+}
+// The HUD's weapon change fn_00019690 (ecx the player's HUD: +0x20 the weapon slot, +0xE8 its magazine row, picked
+// as 0x2453B0 + weapon id * 0x18 -- rows for ids 0-36 only): run here, then the mode's weapon gets its own row.
+bool g_hud_row_in_call = false;
+bool wii_hud_row(Cpu& c) {
+    if (g_hud_row_in_call) return false;
+    const WiiWeapon& ww = wii_weapon();
+    if (!ww.row) return false;
+    const uint32_t hud = c.ecx;
+    g_hud_row_in_call = true;
+    const Cpu saved = c;
+    jump_indirect(c, 0x00019690);
+    c = saved;
+    g_hud_row_in_call = false;
+    const uint32_t slot = ram_addr(hud) ? rd<uint32_t>(hud + 0x20) : 0;
+    if (ram_addr(slot) && rd<uint32_t>(slot + 8) == ww.id) wr<uint32_t>(hud + 0xE8, ww.row);
+    c.esp += 4;  // (returned)
+    return true;
+}
+// The magazine's rounds drawn (fn_000197a0, eax the weapon slot: up to 50 icons, the row's spacing apart): the mode's
+// weapon shows only as many as fit the arcade's bar (144 units: the XM-2119's 24 x 6) -- the shuriken's 1000 rounds
+// would draw 50 stars far past it. Its rounds (+0x0C) lowered for the call only.
+bool g_rounds_in_call = false;
+bool wii_hud_rounds(Cpu& c) {
+    if (g_rounds_in_call) return false;
+    const WiiWeapon& ww = wii_weapon();
+    const uint32_t slot = c.eax;
+    if (!ww.row || !ram_addr(slot) || rd<uint32_t>(slot + 8) != ww.id) return false;
+    float adv = rd<float>(ww.row);
+    const int32_t fit = adv > 0.5f ? int32_t(144.0f / adv) : 50, n = rd<int32_t>(slot + 0x0C);
+    if (n <= fit) return false;
+    wr<int32_t>(slot + 0x0C, fit);
+    g_rounds_in_call = true;
+    const Cpu saved = c;
+    jump_indirect(c, 0x000197a0);  // (its stack arguments after the caller's return address, as called)
+    c = saved;
+    g_rounds_in_call = false;
+    wr<int32_t>(slot + 0x0C, n);
+    c.esp += 4;  // (returned)
+    return true;
 }
 bool wii_weapon_lookup(Cpu& c) {
     const WiiWeapon& w = wii_weapon();
@@ -1181,6 +1240,8 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0007f110: return mission_max_level(c);
         case 0x0002c000: return card_record_copy(c);
         case 0x00019fc0: return wii_weapon_lookup(c);
+        case 0x00019690: return wii_hud_row(c);
+        case 0x000197a0: return wii_hud_rounds(c);
         case 0x00038fa0: return wii_profile_menu(c);
         case 0x0007e090: wii_next_state(c); return false;
         case 0x0009ab50: return ninja_costume(c, 0x22C038);
