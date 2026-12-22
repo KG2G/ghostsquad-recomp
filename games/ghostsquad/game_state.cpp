@@ -23,7 +23,8 @@ uint32_t player_object(int p) {
 }
 }  // namespace
 
-// stage, p1/p2 (player state: 0 not playing, 2 playing, 8 continue), life1/life2, score1/score2.
+// stage, p1/p2 (player state: 0 not playing, 2 playing, 8 continue), life1/life2, score1/score2, route1/route2 (route
+// id), path1/path2 (frame along the route's path).
 bool value(const std::string& key, long& out) {
     const int p = !key.empty() && key.back() == '2' ? 1 : 0;
     const uint32_t rec = kPlayers + uint32_t(p) * kPlayerStride;
@@ -33,6 +34,10 @@ bool value(const std::string& key, long& out) {
     else if (key == "life1" || key == "life2") out = player_object(p) ? rd<int32_t>(player_object(p) + 0xB8) : 0;
     else if (key == "score1" || key == "score2") out = rd<int32_t>(rec + 0x30);
     else if (key == "class1" || key == "class2") out = weapon_class_in_hand(p);  // (8: the sniper sections' rifle)
+    else if (key == "route1" || key == "route2") {  // (the player's route id: its record's first word)
+        const uint32_t o = player_object(p), r = o ? rd<uint32_t>(o + 0x100) : 0;
+        out = r >= 0x1000 && r < 0x08000000 ? long(rd<uint32_t>(r)) : -1;
+    } else if (key == "path1" || key == "path2") out = player_object(p) ? long(rd<float>(player_object(p) + 0x10C)) : 0;
     else return false;
     return true;
 }
