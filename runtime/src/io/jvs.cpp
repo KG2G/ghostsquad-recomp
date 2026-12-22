@@ -174,7 +174,14 @@ void force_start(unsigned mask) { g_forced_start = mask; }
 bool held() { return g_held; }
 CabinetState raw_state() {
     std::lock_guard lk(g_m);
-    return det::g_on ? g_det_state : live_state();
+    const CabinetState st = det::g_on ? g_det_state : live_state();
+    // While our screen has the controls, a tap (a click let go before a poll) is used up here, once read: the game
+    // doesn't see it anyway, and when it stands still behind the screen there are no polls to clear it -- the next
+    // click wouldn't show as a new press. (Coins stay for the game.)
+    if (g_held && !det::g_on)
+        for (int p = 0; p < 2; ++p)
+            for (LiveButton* b : {&g_q.trigger[p], &g_q.pedal[p], &g_q.change[p], &g_q.start[p]}) b->tap = false;
+    return st;
 }
 CabinetState state() {
     std::lock_guard lk(g_m);
