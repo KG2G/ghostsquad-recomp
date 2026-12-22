@@ -1580,7 +1580,7 @@ void draw_match(Draw& d) {
             d.centred(s, kTmTxtHit, 320, 261, 0.97f);
         }
         d.centred(s, player_sprite(g_m.cur), 320, 346, 0.87f, alpha(k));
-        if (st == MP::kInstr && t >= 8) help_bar(d, kTmPrompt, s, 162, 402, true);
+        if (st == MP::kInstr && t >= 8) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
     }
     if (st == MP::kCount) {
         const int n = int(t / 60);
@@ -1605,7 +1605,7 @@ void draw_match(Draw& d) {
             }
             if (g_m.rows >= 3) digits_right(d, s, std::to_string(g_m.shown_total), 165, 284, 1, score_digit, 20);
         }
-        if (st == MP::kResultWait) help_bar(d, kTmPrompt, s, 162, 402, true);
+        if (st == MP::kResultWait) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
     }
     if (st == MP::kRankIn || st == MP::kRank || st == MP::kChoose || st == MP::kChosen) {
         const float bk = st == MP::kRankIn ? fade_k(t, 16) : 1;
@@ -1634,7 +1634,7 @@ void draw_match(Draw& d) {
                 }
             }
         }
-        if (st == MP::kRank) help_bar(d, kTmPrompt, s, 162, 402, true);
+        if (st == MP::kRank) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
         if (st == MP::kChoose || st == MP::kChosen) {
             for (int i = 0; i < 2; ++i) {
                 const float cx = i == 0 ? 208 : 433, cy = 390;

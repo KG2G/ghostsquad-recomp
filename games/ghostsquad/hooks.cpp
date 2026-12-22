@@ -1238,7 +1238,7 @@ void gun_follow(int p, uint32_t model, bool reloading) {
     for (uint32_t base : {0x2C8u, 0x304u})
         for (uint32_t i = 0; i < 3; ++i) wr<float>(model + base + i * 4, rd<float>(model + base + i * 4) + d_rot[i] + tr[i]);
 }
-struct GunView { int step = 0; uint32_t weapon = 0, model = 0; float held_y = 0; bool held = false; };
+struct GunView { int step = 0; uint32_t weapon = 0, model = 0; float held_y = 0; bool held = false; uint32_t kind = 0; };  // (kind: the slot's weapon parameters)
 // The gun model's motion put back to its first frame and stopped (clock +0x14/+0x18 of both tracks, its "ended" bit
 // 0x80 of +4 cleared -- fn_000c1cc0 reads it), as the held gun has it.
 void gun_motion_rewind(Cpu& c, uint32_t model) {
@@ -1311,7 +1311,7 @@ bool gun_update(Cpu& c) {
             if (st == 4 || st == 5) {
                 wr<uint32_t>(obj + 0x1B0, 0);
                 gun_motion_rewind(c, model);
-                g = {3, player_weapon(p), model, g.held_y, true};
+                g = {3, player_weapon(p), model, g.held_y, true, player_weapon(p) ? rd<uint32_t>(player_weapon(p)) : 0};
                 st = 3;
             }
             if (st == 2 || st == 3) gun_set_y(model, g.held_y);
@@ -1333,8 +1333,10 @@ bool gun_update(Cpu& c) {
     }
     const uint32_t w = player_weapon(p);
     // Another gun, or hidden meanwhile (the mission's start hides it): brought up again.
-    if (g.step && (w != g.weapon || model != g.model || (rd<uint32_t>(model) & 0x4000))) g.step = 0, g.held = false;
-    if (!g.step) g = {1, w, model, g.held_y, false};
+    // (a gun swapped within the slot too: Training's Shooting Match hands everyone the M209)
+    const uint32_t kind = w ? rd<uint32_t>(w) : 0;
+    if (g.step && (w != g.weapon || kind != g.kind || model != g.model || (rd<uint32_t>(model) & 0x4000))) g.step = 0, g.held = false;
+    if (!g.step) g = {1, w, model, g.held_y, false, kind};
     const int step = g.step;
     wr<uint32_t>(obj + 0x1B0, uint32_t(step));
     g_gun_in_call = true;
