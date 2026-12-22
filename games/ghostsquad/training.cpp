@@ -964,12 +964,28 @@ void publish() {
         case Screen::kLevel: draw_level(d); break;
         case Screen::kRetry: draw_retry(d); break;
         case Screen::kLoading: {
+            // One layer, so that it all fades out evenly (a picture over a black fill, both fading, kept the
+            // picture's 4:3 edge darker than the sides): the black sides, then the picture with its left and right
+            // edges darkened into them by the vertex colours.
             const int a = int(255.0f * g_loading_alpha + 0.5f);
-            d.wide_fill(rgba(0, 0, 0, a));
-            d.sprite(g_tr_sheet, kTrLoadImg, 0, 0, 1, rgba(255, 255, 255, a), 640, 480);
-            // (its left and right edges fade into the black sides)
-            d.fill_h(0, 0, 40, 480, rgba(0, 0, 0, a), rgba(0, 0, 0, 0));
-            d.fill_h(600, 0, 640, 480, rgba(0, 0, 0, 0), rgba(0, 0, 0, a));
+            d.clip_ext = 4000;
+            d.fill(-4000, -4000, 0, 4480, rgba(0, 0, 0, a));
+            d.fill(640, -4000, 4640, 4480, rgba(0, 0, 0, a));
+            d.clip_ext = 0;
+            if (size_t(kTrLoadImg) < g_tr_sheet.spr.size() && g_tr_sheet.spr[kTrLoadImg].tex >= 0) {
+                const Sprite& p = g_tr_sheet.spr[kTrLoadImg];
+                const auto& t = g_tr_sheet.tex[size_t(p.tex)];
+                const float u0 = float(p.x0) / float(t->w), u1 = float(p.x1) / float(t->w);
+                const float v0 = float(p.y0) / float(t->h), v1 = float(p.y1) / float(t->h);
+                const auto u = [&](float x) { return u0 + (u1 - u0) * x / 640.0f; };
+                const uint32_t dark = rgba(0, 0, 0, a), lit = rgba(255, 255, 255, a);
+                constexpr float kEdge = 40;
+                d.quad(t, 0, 0, kEdge, 480, u0, v0, u(kEdge), v1, dark);
+                { auto& v = d.d->vtx; v[v.size() - 3].col = lit, v[v.size() - 2].col = lit; }
+                d.quad(t, kEdge, 0, 640 - kEdge, 480, u(kEdge), v0, u(640 - kEdge), v1, lit);
+                d.quad(t, 640 - kEdge, 0, 640, 480, u(640 - kEdge), v0, u1, v1, lit);
+                { auto& v = d.d->vtx; v[v.size() - 3].col = dark, v[v.size() - 2].col = dark; }
+            }
             break;
         }
         case Screen::kBlack:  // (a quick fade to black, as the Wii's cut)
@@ -988,7 +1004,7 @@ Phase g_phase = Phase::kIdle;
 bool g_result_started = false;  // (the arcade's mission result has begun: set by result_bonus)
 // As the Wii (the user's video, 5:18.28-5:18.49): the door at the top of the stairs starts to swing open (path frame
 // ~1606); once the room behind shows (the table) a 1/6 s fade to black; the stage clear behind the black.
-constexpr float kFadeFrame = 1613.0f, kClearFrame = 1632.0f;
+constexpr float kFadeFrame = 1613.0f, kClearFrame = 1640.0f;  // (cleared once black; 1640 at the latest)
 constexpr double kFadeVblanks = 10;
 bool g_retry_after_exit = false;
 
@@ -1085,7 +1101,7 @@ void run_retry() {
 // (ene_reset_attack_interval fn_0006c680); the clear clock (the observer, task 0x29 +0 bit 1; +0x2C the frames)
 // runs from the second route's start to the Time Attack's success; the Time Attack's time up = the run failed
 // (Retry / End); dying by enemies never ends in game over (the continue countdown, record +0x19C, kept up).
-// Success: the door opening, then our fade to black (from path frame 1613, 1/6 s); past 1632 the stage is cleared (player object +0x168 bit 0) -> the arcade's mission result ->
+// Success: the door opening, then our fade to black (from path frame 1613, 1/6 s); once black the stage is cleared (its slam ~0.85 s later, in the black) (player object +0x168 bit 0) -> the arcade's mission result ->
 // back at the mission select the game is sent out (GameExit, state 34) and our level select comes back.
 constexpr uint32_t kGw = 0x458460, kPlayers = 0x465A20, kPlayerStride = 0x1AC;
 constexpr uint32_t kRoute9List = 0x2b07f8, kRoute10List = 0x2b0980;
@@ -1247,7 +1263,7 @@ void run_exercise() {
                 static unsigned long fade_vb = 0;
                 if (frame > kFadeFrame && g_screen == Screen::kNone && !g_result_started) open(Screen::kBlack), fade_vb = g_vb;
                 if (g_screen == Screen::kBlack) g_black_alpha = clamp01(double(g_vb - fade_vb + 1) / kFadeVblanks);
-                if (frame > clear_at && g_phase == Phase::kRun) {
+                if ((frame > clear_at || (g_screen == Screen::kBlack && g_black_alpha >= 1.0f)) && g_phase == Phase::kRun) {
                     for (uint32_t p = 0; p < 2; ++p)  // stage cleared (both objects, as the frame above)
                         if (const uint32_t po = rd<uint32_t>(kPlayers + p * kPlayerStride + 0xF4); ram(po) && rd<uint32_t>(po + 0x100) == g_route_b)
                             wr<uint32_t>(po + 0x168, rd<uint32_t>(po + 0x168) | 1);
@@ -1525,7 +1541,8 @@ void per_vblank(unsigned long vblank) {
     static bool muted = false;
     // (The arcade's mission-start sound bite starts with state 14, under our loading picture: silent to its end.
     // The voices come back with state 14 though: the commander's first line starts while our picture fades out.)
-    const bool m = g_screen != Screen::kNone && !want_hold();
+    // (not under the Combat Exercise's end black: the stage clear's slam plays there, as on the Wii)
+    const bool m = g_screen != Screen::kNone && g_screen != Screen::kBlack && !want_hold();
     g_voices_silenced = m && g_phase != Phase::kRun;
     if (m != muted) {
         muted = m;
