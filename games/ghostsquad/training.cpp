@@ -739,13 +739,14 @@ const MenuButton kMenu[3] = {{kIconShoot, kNameShoot, kHelpShoot, true}, {kIconQ
 constexpr float kMenuY = 217, kMenuSize = 182;
 float menu_x(int i) { return 108.0f + 212.0f * float(i); }
 // The Wii's bottom bar: the help line between two red lines (the Wii Remote's icons before it left out).
-void help_bar(Draw& d, int help, const Sheet& hs = g_mode_sheet, float x = 40, float y0 = 396) {
+void help_bar(Draw& d, int help, const Sheet& hs = g_mode_sheet, float x = 40, float y0 = 396, bool full = false) {
     const Sheet& s = g_mode_sheet;
-    // (in widescreen the bar reaches halfway out over the sides, fading into their black)
-    const float e = std::floor(game_overlay::screen_side() / 2);
+    // (in widescreen the bar reaches halfway out over the sides, fading into their black; over the game -- full: --
+    // right across)
+    const float e = full ? std::ceil(game_overlay::screen_side()) : std::floor(game_overlay::screen_side() / 2);
     d.clip_ext = e;
     d.sprite(s, kBarBase, -e, y0, 1, kWhite, 640 + 2 * e, 50);
-    if (e > 0) d.fill_h(-e, y0, 0, y0 + 50, rgba(0, 0, 0), rgba(0, 0, 0, 0)), d.fill_h(640, y0, 640 + e, y0 + 50, rgba(0, 0, 0, 0), rgba(0, 0, 0));
+    if (e > 0 && !full) d.fill_h(-e, y0, 0, y0 + 50, rgba(0, 0, 0), rgba(0, 0, 0, 0)), d.fill_h(640, y0, 640 + e, y0 + 50, rgba(0, 0, 0, 0), rgba(0, 0, 0));
     d.clip_ext = 0;
     if (help < 0) d.sprite(s, kTxtPoint, x, y0, 1.0f);
     else d.sprite(hs, help, x, y0 + 25 - float(hs.spr[size_t(help)].y1 - hs.spr[size_t(help)].y0) / 2);
@@ -1330,8 +1331,7 @@ struct Board { std::vector<BoardTri> tris; float face = 0; };
 std::array<Board, 2> g_boards;
 std::vector<std::shared_ptr<gpu::dev::UiTexture>> g_board_tex;  // mato, mato_parts, mato_long; the hole
 Sheet g_ag_sheet;  // ANIME_GAME.gvx (set 0x114): the clock's frame
-std::atomic<bool> g_match_ready{false};
-bool g_match_failed = false;
+std::atomic<bool> g_match_ready{false}, g_match_failed{false}, g_match_loading{false};
 struct PV { float p[3], uv[2], c[4]; };
 std::vector<PV> clip_axis(const std::vector<PV>& in, int axis, float lo, float hi) {
     auto clip = [&](const std::vector<PV>& poly, float lim, bool keep_above) {
@@ -1514,10 +1514,21 @@ void digits_right(Draw& d, const Sheet& s, const std::string& t, float right, fl
 void panel(Draw& d, float cx, float cy, float w, float h, float k) {
     if (k <= 0) return;
     const Sheet& s = g_tr_sheet;
-    const float e = 29, hh = h * k, y0 = cy - hh / 2;
-    d.sprite(s, kTmPanelEdge, cx - w / 2, y0, 1, kWhite, e, hh, true);
-    d.sprite(s, kTmPanelGrid, cx - w / 2 + e, y0, 1, kWhite, w - 2 * e, hh);
-    d.sprite(s, kTmPanelEdge, cx + w / 2 - e, y0, 1, kWhite, e, hh);
+    // (the edge piece is the left side with its cut corners, mirrored for the right; the grid piece between them
+    // repeated at its own size, not stretched)
+    const Sprite& ep = s.spr[kTmPanelEdge];
+    const Sprite& gp = s.spr[kTmPanelGrid];
+    const float sc = h / float(ep.y1 - ep.y0), e = float(ep.x1 - ep.x0) * sc, hh = h * k, y0 = cy - hh / 2;
+    d.sprite(s, kTmPanelEdge, cx - w / 2, y0, 1, kWhite, e, hh);
+    d.sprite(s, kTmPanelEdge, cx + w / 2 - e, y0, 1, kWhite, e, hh, true);
+    if (gp.tex < 0) return;
+    const auto& gt = s.tex[size_t(gp.tex)];
+    const float gw = float(gp.x1 - gp.x0) * sc, x1 = cx + w / 2 - e;
+    for (float x = cx - w / 2 + e; x < x1 - 0.01f; x += gw) {
+        const float wpart = std::min(gw, x1 - x);
+        const float u0 = float(gp.x0) / float(gt->w), u1 = (float(gp.x0) + float(gp.x1 - gp.x0) * wpart / gw) / float(gt->w);
+        d.quad(gt, x, y0, x + wpart, y0 + hh, u0, float(gp.y0) / float(gt->h), u1, float(gp.y1) / float(gt->h), kWhite);
+    }
 }
 // The clock (top middle, as the Wii's event clock): seconds and hundredths in its green frame.
 void draw_clock(Draw& d) {
@@ -1569,7 +1580,7 @@ void draw_match(Draw& d) {
             d.centred(s, kTmTxtHit, 320, 261, 0.97f);
         }
         d.centred(s, player_sprite(g_m.cur), 320, 346, 0.87f, alpha(k));
-        if (st == MP::kInstr && t >= 8) help_bar(d, kTmPrompt, s, 162, 402);
+        if (st == MP::kInstr && t >= 8) help_bar(d, kTmPrompt, s, 162, 402, true);
     }
     if (st == MP::kCount) {
         const int n = int(t / 60);
@@ -1594,7 +1605,7 @@ void draw_match(Draw& d) {
             }
             if (g_m.rows >= 3) digits_right(d, s, std::to_string(g_m.shown_total), 165, 284, 1, score_digit, 20);
         }
-        if (st == MP::kResultWait) help_bar(d, kTmPrompt, s, 162, 402);
+        if (st == MP::kResultWait) help_bar(d, kTmPrompt, s, 162, 402, true);
     }
     if (st == MP::kRankIn || st == MP::kRank || st == MP::kChoose || st == MP::kChosen) {
         const float bk = st == MP::kRankIn ? fade_k(t, 16) : 1;
@@ -1623,7 +1634,7 @@ void draw_match(Draw& d) {
                 }
             }
         }
-        if (st == MP::kRank) help_bar(d, kTmPrompt, s, 162, 402);
+        if (st == MP::kRank) help_bar(d, kTmPrompt, s, 162, 402, true);
         if (st == MP::kChoose || st == MP::kChosen) {
             for (int i = 0; i < 2; ++i) {
                 const float cx = i == 0 ? 208 : 433, cy = 390;
@@ -1723,9 +1734,16 @@ void run_match() {
         std::snprintf(f, sizeof f, "work/sm/%06lu.ppm", g_vb);
         gpu::request_window_shot(f);
     }
-    // the players' guns: one shot a pull, the magazine full
+    // the players' guns: the M209 handgun (the Wii's weapon 37 shows as it), one shot a pull, the magazine full.
+    // (A slot: +0 parameters (0x244000 + id * 0x64), +4 type entry (0x244E78 + id * 0x24: name, HUD pictures),
+    // +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.)
+    constexpr uint32_t kM209 = 11, kM209Param = 0x244000 + kM209 * 0x64, kM209Type = 0x244E78 + kM209 * 0x24;
     for (int p = 0; p < 2; ++p)
         if (const uint32_t w = weapon_in_hand(p)) {
+            if (rd<uint32_t>(w) != kM209Param) {
+                wr<uint32_t>(w, kM209Param), wr<uint32_t>(w + 4, kM209Type), wr<uint32_t>(w + 8, kM209);
+                std::fprintf(stderr, "[training] Shooting Match: P%d's gun -> M209\n", p + 1);
+            }
             wr<int32_t>(w + 0x20, 1);
             const int size = rd<int32_t>(rd<uint32_t>(w) + 4);
             if (size > 0 && size < 1000) wr<int32_t>(w + 0x0C, size);
@@ -1850,18 +1868,22 @@ void run_match() {
             break;
     }
 }
+// The boards and pictures, read in the background at the start (a second's work: not on the menu's pick).
+void preload_match() {
+    if (g_match_loading.exchange(true)) return;
+    try {
+        load_match();
+        g_match_ready = true;
+    } catch (const std::exception& e) {
+        g_match_failed = true;
+        std::fprintf(stderr, "[training] Shooting Match can't start: %s (import the Wii files again: Game files page)\n", e.what());
+    }
+}
 void start_match() {
     g_game = Game::kShooting;
     g_m = Match{};
-    if (!g_match_ready && !g_match_failed) {
-        try {
-            load_match();
-            g_match_ready = true;
-        } catch (const std::exception& e) {
-            g_match_failed = true;
-            std::fprintf(stderr, "[training] Shooting Match: %s\n", e.what());
-        }
-    }
+    if (!g_match_loading) preload_match();
+    for (int i = 0; i < 3000 && !g_match_ready && !g_match_failed; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
     if (!g_match_ready) {
         open(Screen::kMenu);
         return;
@@ -2226,6 +2248,7 @@ void per_vblank(unsigned long vblank) {
         std::thread([] {
             try {
                 load_music(), load_sounds();
+                preload_match();
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[training] menu music / sounds: %s\n", e.what());
             }
