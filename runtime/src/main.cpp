@@ -35,6 +35,7 @@
 #include "io/mediaboard.h"
 #include "io/ohci.h"
 #include "io/outputs.h"
+#include "io/reaper.h"
 #include "kernel/ke.h"
 #include "kernel/kernel.h"
 #include "kernel/ps.h"
@@ -280,6 +281,7 @@ int main(int argc, char** argv) {
     ninja::patch_program();  // (Ninja mode: the converted enemies' part bone lists, before the game reads them)
 
     io::outputs::start();
+    io::reaper::start();
     std::printf("[main] starting guest at %08x\n", xbe->entry);
     kernel::ke::start_worker();
     kernel::ps::start_boot_thread(xbe->entry, xbe->stack_size);
@@ -526,6 +528,7 @@ int main(int argc, char** argv) {
     SDL_SetWindowFullscreen(win, false);
     SDL_SyncWindow(win);
     io::outputs::stop();
+    io::reaper::stop();
     if (netplay::in_game()) {
         // Netplay: back to the lobby -- this player chose it (the other one is told and follows), the other one
         // did, or the other player left (the Netplay page says so). Closing the window ends it for both.

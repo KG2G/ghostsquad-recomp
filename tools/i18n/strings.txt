@@ -1425,19 +1425,29 @@ es: Sí
 it: Sì
 ja: はい
 
-= Recoil / lamp outputs
-de: Rückstoß-/Lampenausgänge
-fr: Sorties recul / lampes
-es: Salidas de retroceso / luces
-it: Uscite rinculo / luci
-ja: リコイル / ランプ出力
+= Recoil / force feedback
+de: Rückstoß / Force Feedback
+fr: Recul / retour de force
+es: Retroceso / respuesta de fuerza
+it: Rinculo / force feedback
+ja: 反動 / フォースフィードバック
 
-= Sends the game's outputs the way MAME does, for MAMEHooker, QMamehook and similar tools (gun recoil, rumble, lamps): P1/P2_CtmRecoil at each shot, _Ammo, _Clip, _Life, _Damaged when hit, _LmpStart, under the game name \"ghostsqu\". Windows: MAME's window messages; all systems: TCP port 8000, reachable from this PC only.
-de: Sendet die Ausgänge des Spiels wie MAME, für MAMEHooker, QMamehook und ähnliche Tools (Rückstoß, Vibration, Lampen): P1/P2_CtmRecoil bei jedem Schuss, _Ammo, _Clip, _Life, _Damaged bei Treffern, _LmpStart, unter dem Spielnamen \"ghostsqu\". Windows: die Fensternachrichten von MAME; alle Systeme: TCP-Port 8000, nur von diesem PC erreichbar.
-fr: Envoie les sorties du jeu comme MAME, pour MAMEHooker, QMamehook et outils similaires (recul, vibration, lampes) : P1/P2_CtmRecoil à chaque tir, _Ammo, _Clip, _Life, _Damaged quand touché, _LmpStart, sous le nom de jeu \"ghostsqu\". Windows : messages de fenêtre de MAME ; tous systèmes : port TCP 8000, accessible depuis ce PC uniquement.
-es: Envía las salidas del juego como lo hace MAME, para MAMEHooker, QMamehook y herramientas similares (retroceso de la pistola, vibración, luces): P1/P2_CtmRecoil en cada disparo, _Ammo, _Clip, _Life, _Damaged al recibir un impacto, _LmpStart, con el nombre de juego \"ghostsqu\". Windows: mensajes de ventana de MAME; todos los sistemas: puerto TCP 8000, accesible solo desde este PC.
-it: Invia le uscite del gioco come fa MAME, per MAMEHooker, QMamehook e strumenti simili (rinculo della pistola, vibrazione, luci): P1/P2_CtmRecoil a ogni colpo, _Ammo, _Clip, _Life, _Damaged quando colpito, _LmpStart, con il nome di gioco \"ghostsqu\". Windows: i messaggi di finestra di MAME; tutti i sistemi: porta TCP 8000, raggiungibile solo da questo PC.
-ja: MAMEと同じ方法でゲームの出力を送信します。MAMEHooker、QMamehookなどのツール用です (ガンのリコイル、振動、ランプ): 撃つたびにP1/P2_CtmRecoil、_Ammo、_Clip、_Life、被弾時に_Damaged、_LmpStart。ゲーム名は\"ghostsqu\"です。Windows: MAMEのウィンドウメッセージ。全システム: TCPポート8000 (このPCからのみ接続可能)。
+= MAME outputs (MAMEHooker, ...)
+de: MAME-Ausgänge (MAMEHooker, ...)
+fr: Sorties MAME (MAMEHooker, ...)
+es: Salidas MAME (MAMEHooker, ...)
+it: Uscite MAME (MAMEHooker, ...)
+ja: MAME 出力 (MAMEHooker など)
+
+= Gun recoil, rumble and lamps from the game.\nAuto: both below. MAMEHooker, QMamehook and similar tools get the outputs; RS3 Reaper guns picked as a player's aiming device are driven directly, except a gun such a tool already drives (it keeps it).\nMAME outputs: the game's outputs the way MAME sends them (game name \"ghostsqu\"): P1/P2_CtmRecoil at each shot, _Ammo, _Clip, _Life, _Damaged when hit, _LmpStart. Windows: MAME's window messages; all systems: TCP port 8000, reachable from this PC only.\nRS3 Reaper: Retro Shooter RS3 Reaper guns only, over their own port: recoil, the side LEDs (rounds left), the slide (locked back when empty, home at a reload) and rumble when hit; a gun picked as a player's aiming device, back to its own control when the game closes. Linux: be in the group of /dev/ttyACM* (uucp or dialout).
+de: Rückstoß, Rumpeln und Lampen aus dem Spiel.\nAuto: beides unten. MAMEHooker, QMamehook und ähnliche Tools erhalten die Ausgänge; RS3-Reaper-Lightguns, die als Zielgerät eines Spielers gewählt sind, werden direkt angesteuert, außer eine Lightgun, die ein solches Tool bereits steuert (es behält sie).\nMAME-Ausgänge: die Ausgänge des Spiels so, wie MAME sie sendet (Spielname \"ghostsqu\"): P1/P2_CtmRecoil bei jedem Schuss, _Ammo, _Clip, _Life, _Damaged bei einem Treffer, _LmpStart. Windows: MAMEs Fensternachrichten; alle Systeme: TCP-Port 8000, nur von diesem PC aus erreichbar.\nRS3 Reaper: nur Retro Shooter RS3 Reaper Lightguns, über ihren eigenen Port: Rückstoß, die seitlichen LEDs (verbleibende Munition), der Schlitten (bei leerem Magazin hinten arretiert, beim Nachladen wieder vorn) und Rumpeln bei Treffern; nur eine als Zielgerät eines Spielers gewählte Lightgun; sie kehrt beim Schließen des Spiels zu ihrer eigenen Steuerung zurück. Linux: Mitglied der Gruppe von /dev/ttyACM* sein (uucp oder dialout).
+fr: Recul, vibrations et lampes du jeu.\nAuto : les deux ci-dessous. MAMEHooker, QMamehook et les outils similaires reçoivent les sorties ; les pistolets RS3 Reaper choisis comme périphérique de visée d'un joueur sont commandés directement, sauf un pistolet qu'un tel outil commande déjà (il le garde).\nSorties MAME : les sorties du jeu telles que MAME les envoie (nom du jeu « ghostsqu ») : P1/P2_CtmRecoil à chaque tir, _Ammo, _Clip, _Life, _Damaged quand vous êtes touché, _LmpStart. Windows : les messages de fenêtre de MAME ; tous les systèmes : port TCP 8000, accessible depuis ce PC uniquement.\nRS3 Reaper : uniquement les pistolets Retro Shooter RS3 Reaper, par leur propre port : recul, LED latérales (balles restantes), culasse (bloquée en arrière quand le chargeur est vide, revenue à la recharge) et vibrations quand vous êtes touché ; seulement un pistolet choisi comme périphérique de visée d'un joueur ; il retrouve son propre contrôle à la fermeture du jeu. Linux : faites partie du groupe de /dev/ttyACM* (uucp ou dialout).
+es: Retroceso, vibración y luces del juego.\nAuto: las dos de abajo. MAMEHooker, QMamehook y herramientas similares reciben las salidas; las pistolas RS3 Reaper elegidas como dispositivo de puntería de un jugador se controlan directamente, salvo una pistola que ya controle una de esas herramientas (se la queda).\nSalidas MAME: las salidas del juego tal como las envía MAME (nombre del juego \"ghostsqu\"): P1/P2_CtmRecoil en cada disparo, _Ammo, _Clip, _Life, _Damaged cuando te alcanzan, _LmpStart. Windows: los mensajes de ventana de MAME; todos los sistemas: puerto TCP 8000, accesible solo desde este PC.\nRS3 Reaper: solo pistolas Retro Shooter RS3 Reaper, por su propio puerto: retroceso, LED laterales (balas que quedan), corredera (bloqueada atrás con el cargador vacío, de vuelta al recargar) y vibración cuando te alcanzan; solo una pistola elegida como dispositivo de puntería de un jugador; vuelve a su propio control al cerrar el juego. Linux: debes estar en el grupo de /dev/ttyACM* (uucp o dialout).
+it: Rinculo, vibrazione e luci dal gioco.\nAuto: entrambe le opzioni sotto. MAMEHooker, QMamehook e strumenti simili ricevono le uscite; le pistole RS3 Reaper scelte come dispositivo di mira di un giocatore vengono comandate direttamente, tranne una pistola che uno di questi strumenti comanda già (la tiene lui).\nUscite MAME: le uscite del gioco come le invia MAME (nome del gioco \"ghostsqu\"): P1/P2_CtmRecoil a ogni colpo, _Ammo, _Clip, _Life, _Damaged quando vieni colpito, _LmpStart. Windows: i messaggi di finestra di MAME; tutti i sistemi: porta TCP 8000, raggiungibile solo da questo PC.\nRS3 Reaper: solo pistole Retro Shooter RS3 Reaper, tramite la loro porta: rinculo, LED laterali (colpi rimasti), carrello (bloccato indietro a caricatore vuoto, di nuovo avanti alla ricarica) e vibrazione quando vieni colpito; solo una pistola scelta come dispositivo di mira di un giocatore; torna al suo controllo quando il gioco si chiude. Linux: devi essere nel gruppo di /dev/ttyACM* (uucp o dialout).
+ja: ゲームからの反動、振動、ランプです。\n自動: 下の両方です。MAMEHooker、QMamehook などのツールが出力を受け取ります。プレイヤーの照準デバイスとして選ばれた RS3 Reaper ガンはゲームが直接制御します。ただし、そのようなツールがすでに制御しているガンはツールに任せます。\nMAME 出力: MAME と同じ形式のゲーム出力です (ゲーム名 \"ghostsqu\"): 発砲ごとの P1/P2_CtmRecoil、_Ammo、_Clip、_Life、被弾時の _Damaged、_LmpStart。Windows: MAME のウィンドウメッセージ。全システム: TCP ポート 8000 (この PC からのみ接続可能)。\nRS3 Reaper: Retro Shooter RS3 Reaper ガンのみ、ガン自身のポート経由: 反動、側面の LED (残弾数)、スライド (弾切れで後退して固定、リロードで戻る)、被弾時の振動。プレイヤーの照準デバイスとして選ばれたガンのみが対象で、ゲームを閉じると本体の制御に戻ります。Linux: /dev/ttyACM* のグループ (uucp または dialout) に所属している必要があります。
+
+= RS3 Reaper
+all: =
 
 = Recoil pulse length
 de: Rückstoß-Impulsdauer

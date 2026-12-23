@@ -29,6 +29,7 @@
 #include "io/jvs.h"
 #include "det.h"
 #include "io/outputs.h"
+#include "io/reaper.h"
 #include "gpu/gl_backend.h"
 #include "settings.h"
 
@@ -185,6 +186,10 @@ void game_outputs() {
         if (shot) io::input::rumble(p, 0.25f, 0.55f, 80);
         if (shot) g_gun_kick_vb[p].store(g_vblanks.load(std::memory_order_relaxed), std::memory_order_relaxed);  // (the shown gun's kick)
         if (hit) io::input::rumble(p, 0.9f, 0.6f, 250);
+        {  // RS3 Reaper light guns (io/reaper.h): a new weapon (its parameters, or the slot in hand) = a fresh magazine
+            const uint32_t prm = w ? rd<uint32_t>(w) : 0;
+            io::reaper::update(p, playing && w, mag, int(prm ^ w), shot, hit);
+        }
         o::set(id(o::P1_CtmRecoil), s.recoil > 0);
         o::set(id(o::P1_Damaged), s.damaged > 0);
         o::set(id(o::P1_Ammo), mag);

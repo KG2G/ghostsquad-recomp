@@ -53,7 +53,7 @@ GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./ghostsquad
 | `GSQUAD_SFX_VOLUME` | Sound effects volume (effects and voices), times the master volume | `1` (100%) down to `0` (off) |
 | `GSQUAD_RUMBLE` | Rumble for both players (a pulse at each shot, a stronger one when hit; otherwise each player's own setting) | `0` off (default), `1` on |
 | `GSQUAD_ADAPTIVE_TRIGGERS` | Adaptive triggers for both players (DualSense: the fire and reload triggers resist like the weapon in hand; otherwise each player's own setting) | `0` off (default), `1` on |
-| `GSQUAD_OUTPUTS` | Recoil / lamp outputs (Controls tab) | `1` on (default), `0` off -- see below |
+| `GSQUAD_OUTPUTS` | Recoil / force feedback (Controls tab) | `auto` (default), `mame`, `reaper`, `0` off -- see below |
 | `GSQUAD_RECOIL_MS` | Recoil pulse length: how long `P1/P2_CtmRecoil` stays on per shot (Controls tab) | milliseconds, `50` default (in steps of a game frame, 1/60 s) |
 | `GSQUAD_DAMAGE_MS` | Damage pulse length: how long `P1/P2_Damaged` stays on when hit (Controls tab) | milliseconds, `250` default |
 | `GSQUAD_CHECK_UPDATES` | Check for updates | `1` (default), `0` |
@@ -76,9 +76,21 @@ GSQUAD_RENDERER=vulkan GSQUAD_RES_SCALE=3 GSQUAD_WIDESCREEN=16:9 ./ghostsquad
 
 Controls are set in the launcher's Controls tab (stored in `settings.ini`).
 
-### Recoil / lamp outputs (MAMEHooker, QMamehook, ...)
+### Recoil / force feedback (MAMEHooker, QMamehook, RS3 Reaper)
 
-With `GSQUAD_OUTPUTS=1` the game sends its outputs the way MAME does, under the game name `ghostsqu`,
+Controls -> Recoil / force feedback (`GSQUAD_OUTPUTS`): `auto` (default) = both below, `mame` = MAME outputs only,
+`reaper` = RS3 Reaper only, `0` = off.
+
+**RS3 Reaper**: Retro Shooter RS3 Reaper guns picked as a player's aiming device (Controls -> Player 1 / 2) are
+driven (a Reaper not picked keeps its own recoil) over their own serial port (Retro Shooter's external control commands): recoil and the
+side LEDs (rounds left) at each shot, the slide locked back when empty and home at a reload or a new weapon, rumble when hit. They are
+found by their USB ids (any COM / ttyACM number) and handed back to their own control when the game closes. In
+`auto` the game waits a few seconds at start and leaves alone any gun whose port another program (MAMEHooker, Hook
+of the Reaper, QMamehook) already has open, so such a tool can keep driving it (e.g. player 1's Reaper by the game,
+player 2's gun by MAMEHooker). Linux: be in the group of `/dev/ttyACM*` (`uucp` or `dialout`).
+`GSQUAD_TRACE_REAPER=1` logs every command sent.
+
+**MAME outputs**: the game sends its outputs the way MAME does, under the game name `ghostsqu`,
 so recoil guns, rumble and lamp tools can react:
 
 - Windows: MAME's window-message protocol (the hidden `MAMEOutput` window) -- MAMEHooker and

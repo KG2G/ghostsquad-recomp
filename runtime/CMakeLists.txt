@@ -55,6 +55,7 @@ add_library(gsq_runtime STATIC
   src/io/baseboard.cpp
   src/io/cards.cpp
   src/io/outputs.cpp
+  src/io/reaper.cpp
   src/gpu/timed_device.cpp
   src/io/mediaboard.cpp
   src/audio/apu.cpp
@@ -156,7 +157,7 @@ if(WIN32)
   # in, so the .exe needs only SDL3.dll and the system's Vulkan loader.
   target_link_options(ghostsquad PRIVATE -mwindows -Wl,--stack,67108864 -static-libgcc -static-libstdc++
                       -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic)
-  target_link_libraries(ghostsquad PRIVATE winmm hid winhttp ws2_32)  # timeBeginPeriod; HidD_GetProductString (device names); outputs (TCP)
+  target_link_libraries(ghostsquad PRIVATE winmm hid winhttp ws2_32 setupapi)  # timeBeginPeriod; HidD_GetProductString (device names); outputs (TCP); Reaper COM ports
 else()
   target_link_options(ghostsquad PRIVATE -rdynamic)  # lets crash reports name the lifted function (dladdr)
 endif()
