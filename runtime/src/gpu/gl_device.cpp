@@ -248,7 +248,8 @@ std::string key_name(const SrcKey& k) {
     std::snprintf(name, sizeof name, "%016llx%016llx", (unsigned long long)k.a, (unsigned long long)k.b);
     return name;
 }
-std::string cache_path(const SrcKey& k) { return g_cache_dir + "/" + key_name(k) + ".bin"; }
+// This driver's program binaries: one pack (gl-<id>.pack; earlier builds: a gl-<id> folder of .bin files).
+std::unique_ptr<shader_store::Pack> g_bin_pack;
 
 GLuint compile(GLenum type, const std::string& src) {
     GLuint sh = glCreateShader(type);
@@ -266,29 +267,18 @@ GLuint compile(GLenum type, const std::string& src) {
     return sh;
 }
 
-GLuint load_binary(const std::string& path) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return 0;
+// A program from its stored binary (entry: the binary format, then the binary).
+GLuint load_binary(const std::string& name, const std::string& v) {
     GLenum format = 0;
-    std::vector<u8> data;
-    if (std::fread(&format, sizeof format, 1, f) == 1) {
-        std::fseek(f, 0, SEEK_END);
-        const long size = std::ftell(f) - long(sizeof format);
-        std::fseek(f, long(sizeof format), SEEK_SET);
-        if (size > 0) {
-            data.resize(size_t(size));
-            if (std::fread(data.data(), 1, data.size(), f) != data.size()) data.clear();
-        }
-    }
-    std::fclose(f);
-    if (data.empty()) return 0;
+    if (v.size() <= sizeof format) return 0;
+    std::memcpy(&format, v.data(), sizeof format);
     const GLuint prog = glCreateProgram();
-    glProgramBinary(prog, format, data.data(), GLsizei(data.size()));
+    glProgramBinary(prog, format, v.data() + sizeof format, GLsizei(v.size() - sizeof format));
     GLint ok = 0;
     glGetProgramiv(prog, GL_LINK_STATUS, &ok);
     if (!ok) {  // stale or rejected by the driver: rebuild from source
         glDeleteProgram(prog);
-        std::remove(path.c_str());
+        g_bin_pack->erase(name);
         return 0;
     }
     return prog;
@@ -301,7 +291,8 @@ void save_binary(GLuint prog, const SrcKey& k) {
     std::vector<u8> data(static_cast<size_t>(len));
     GLenum format = 0;
     glGetProgramBinary(prog, len, nullptr, &format, data.data());
-    shader_store::write_file(cache_path(k), &format, sizeof format, data.data(), data.size());
+    data.insert(data.begin(), reinterpret_cast<const u8*>(&format), reinterpret_cast<const u8*>(&format) + sizeof format);
+    g_bin_pack->put(key_name(k), data.data(), data.size());
 }
 
 // Background compilation (GSQUAD_ASYNC_SHADERS, default on where the driver compiles in
@@ -355,7 +346,7 @@ GLuint build_program(const std::string& vs_src, const std::string& fs_src) {
     GLuint& prog = g_src_programs[k];
     if (prog) return prog;
     shader_store::Timer timer;
-    if (!g_cache_dir.empty() && (prog = load_binary(cache_path(k)))) return prog;
+    // (every stored binary was loaded at startup: init_program_cache)
     if (g_async) {
         PendingProg p;
         p.vs = start_shader(GL_VERTEX_SHADER, vs_src);
@@ -484,23 +475,24 @@ void init_program_cache() {
         std::snprintf(dir, sizeof dir, "work/shadercache/v4/gl-%016llx",
                       (unsigned long long)hash_bytes(reinterpret_cast<const u8*>(id.data()), id.size()));
         std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
+        std::filesystem::create_directories("work/shadercache/v4", ec);
         if (!ec) {
             g_cache_dir = dir;
-            shader_store::mark_used(g_cache_dir);  // (housekeeping keeps caches used in the last 30 days)
             const auto t0 = std::chrono::steady_clock::now();
+            g_bin_pack = std::make_unique<shader_store::Pack>(g_cache_dir + ".pack", g_cache_dir, ".bin");
             size_t n = 0;
-            for (const auto& e : std::filesystem::directory_iterator(g_cache_dir, ec)) {
-                const std::string name = e.path().filename().string();
-                if (name.size() != 36 || e.path().extension() != ".bin") continue;
+            g_bin_pack->each([&](const std::string& name, const std::string& v) {
+                if (name.size() != 32) return;
                 const SrcKey k{std::strtoull(name.substr(0, 16).c_str(), nullptr, 16),
                                std::strtoull(name.substr(16, 16).c_str(), nullptr, 16)};
-                if (const GLuint prog = load_binary(e.path().string())) {
+                if (const GLuint prog = load_binary(name, v)) {
                     g_src_programs[k] = prog;
                     ++n;
                 }
-            }
-            std::fprintf(stderr, "[gl] shader cache %s: %zu programs loaded in %.0f ms\n", g_cache_dir.c_str(), n,
+            });
+            g_bin_pack->drop_data();  // (all loaded: only new ones are added from here on)
+            shader_store::mark_used(g_bin_pack->path());  // (housekeeping keeps caches used in the last 30 days)
+            std::fprintf(stderr, "[gl] shader cache %s: %zu programs loaded in %.0f ms\n", g_bin_pack->path().c_str(), n,
                          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         }
     }
@@ -1448,7 +1440,8 @@ void save(const std::string& vs, const std::string& fs) {
     const SrcKey k = src_key(vs, fs);
     if (g_saved.count(k)) return;
     const std::string all = vs + '\0' + fs;
-    if (write_file(std::string(kSourceDir) + "/" + key_name(k) + ".glsl", all.data(), all.size())) g_saved.insert(k);
+    sources().put(key_name(k), all.data(), all.size());
+    g_saved.insert(k);
 }
 
 constexpr const char* kRecipeFile = "work/shadercache/v4/vk-recipes.bin";
@@ -1481,7 +1474,7 @@ void housekeeping() {
             fs::remove(e.path(), ec2);
             continue;
         }
-        const bool gl = n.rfind("gl-", 0) == 0 && e.is_directory(ec2);
+        const bool gl = n.rfind("gl-", 0) == 0 && (e.is_directory(ec2) || e.path().extension() == ".pack");
         const bool vk = n.rfind("vk-", 0) == 0 && n != "vk-recipes.bin" && e.path().extension() == ".bin";
         if (!gl && !vk) continue;
         const auto t = fs::last_write_time(e.path(), ec2);
@@ -1532,8 +1525,8 @@ void apply_seed() {
         if (u32(end - p) < size) return;
         if (name.find_first_of("/\\") == std::string::npos && !name.empty()) {
             if (kind == 0) {
-                const std::string path = std::string(kSourceDir) + "/" + name;
-                if (!std::filesystem::exists(path, ec) && write_file(path, p, size)) ++sources;
+                const std::string key = name.size() > 5 && name.compare(name.size() - 5, 5, ".glsl") == 0 ? name.substr(0, name.size() - 5) : name;
+                if (!shader_store::sources().has(key)) shader_store::sources().put(key, p, size), ++sources;
             } else if (kind == 1) {  // the recipes not in the file yet (each new build's seed has them all)
                 std::unordered_set<std::string> have;
                 if (std::FILE* f = std::fopen(kRecipeFile, "rb")) {
@@ -1578,29 +1571,21 @@ bool migrate_zclamp(std::string& vs) {
 void for_each(const std::function<void(const std::string&, const std::string&)>& fn) {
     if (!disk()) return;  // shader cache off: nothing stored, nothing saved
     std::error_code ec;
-    std::filesystem::create_directories(kSourceDir, ec);
+    std::filesystem::create_directories("work/shadercache/v4", ec);
     if (ec) return;
     housekeeping();
     apply_seed();
     g_enabled = true;
-    std::vector<std::filesystem::path> files;  // (listed first: migrated sources are renamed below)
     std::unordered_set<SrcKey, SrcKeyHash> seen;
-    for (const auto& e : std::filesystem::directory_iterator(kSourceDir, ec))
-        if (e.path().extension() == ".glsl") files.push_back(e.path());
-    std::sort(files.begin(), files.end());
-    for (const auto& path : files) {
-        std::FILE* f = std::fopen(path.string().c_str(), "rb");
-        if (!f) continue;
-        std::string all;
-        char buf[65536];
-        for (size_t r; (r = std::fread(buf, 1, sizeof buf, f)) > 0;) all.append(buf, r);
-        std::fclose(f);
-        const size_t z = all.find('\0');
+    std::vector<std::pair<std::string, std::string>> all;  // (copied first: migrated sources are renamed below)
+    sources().each([&](const std::string& name, const std::string& v) { all.emplace_back(name, v); });
+    for (const auto& [name, v] : all) {
+        const size_t z = v.find('\0');
         if (z == std::string::npos) continue;
-        std::string vs = all.substr(0, z);
-        const std::string fs = all.substr(z + 1);
+        std::string vs = v.substr(0, z);
+        const std::string fs = v.substr(z + 1);
         if (std::string old = vs; migrate_zclamp(vs)) {  // stored under its new name from now on
-            std::remove(path.string().c_str());
+            sources().erase(name);
             g_migrated.push_back({std::move(old), vs, fs});
             save(vs, fs);
         }
@@ -1608,6 +1593,168 @@ void for_each(const std::function<void(const std::string&, const std::string&)>&
         g_saved.insert(src_key(vs, fs));
         fn(vs, fs);
     }
+}
+
+// ---------------------------------------------------------------- Pack
+// File: "GSQPACK1", then records: u32 name length, u32 data size (kTomb: removed), name, data.
+namespace {
+constexpr char kPackMagic[8] = {'G', 'S', 'Q', 'P', 'A', 'C', 'K', '1'};
+constexpr u32 kTomb = 0xFFFFFFFFu;
+}  // namespace
+struct Pack::Impl {
+    std::mutex m;
+    bool loaded = false, dropped = false;
+    std::map<std::string, std::string> items;  // (sorted: each() in name order)
+    size_t file_bytes = 0, live_bytes = 0;
+};
+Pack::Pack(std::string path, std::string old_dir, std::string old_ext)
+    : path_(std::move(path)), old_dir_(std::move(old_dir)), old_ext_(std::move(old_ext)), d_(new Impl) {}
+
+void Pack::load() {
+    if (d_->loaded) return;
+    d_->loaded = true;
+    if (!disk()) return;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::create_directories(fs::path(path_).parent_path(), ec);
+    std::string all;
+    if (std::FILE* f = std::fopen(path_.c_str(), "rb")) {
+        char buf[1 << 16];
+        for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) all.append(buf, n);
+        std::fclose(f);
+    }
+    size_t pos = 0;
+    bool torn = false;
+    if (all.size() >= 8 && !std::memcmp(all.data(), kPackMagic, 8)) {
+        pos = 8;
+        while (pos + 8 <= all.size()) {
+            u32 nl, sz;
+            std::memcpy(&nl, all.data() + pos, 4);
+            std::memcpy(&sz, all.data() + pos + 4, 4);
+            const size_t body = sz == kTomb ? 0 : sz;
+            if (nl == 0 || nl > 256 || all.size() - pos - 8 < size_t(nl) + body) break;
+            std::string name(all.data() + pos + 8, nl);
+            if (sz == kTomb) d_->items.erase(name);
+            else d_->items[std::move(name)].assign(all.data() + pos + 8 + nl, sz);
+            pos += 8 + nl + body;
+        }
+        torn = pos != all.size();
+    } else {
+        torn = !all.empty();  // (not a pack: started over)
+    }
+    d_->file_bytes = pos;
+    d_->live_bytes = 8;
+    for (const auto& [n, v] : d_->items) d_->live_bytes += 8 + n.size() + v.size();
+    // the folder an older build kept these in: taken in, then removed
+    size_t taken = 0;
+    bool had_dir = false;
+    if (!old_dir_.empty() && fs::is_directory(old_dir_, ec)) {
+        had_dir = true;
+        for (const auto& e : fs::directory_iterator(old_dir_, ec)) {
+            if (e.path().extension() != old_ext_) continue;
+            const std::string name = e.path().stem().string();
+            if (name.empty() || name.size() > 256 || d_->items.count(name)) continue;
+            std::FILE* f = std::fopen(e.path().string().c_str(), "rb");
+            if (!f) continue;
+            std::string v;
+            char buf[1 << 16];
+            for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) v.append(buf, n);
+            std::fclose(f);
+            if (v.empty()) continue;
+            d_->live_bytes += 8 + name.size() + v.size();
+            d_->items.emplace(name, std::move(v));
+            ++taken;
+        }
+    }
+    if (torn || had_dir || d_->file_bytes < 8 || (d_->file_bytes > (1u << 20) && d_->live_bytes * 2 < d_->file_bytes)) rewrite();
+    if (had_dir && d_->file_bytes >= 8) {  // (only once the pack holds them)
+        fs::remove_all(old_dir_, ec);
+        std::fprintf(stderr, "[shaders] %s: %zu cache files moved into %s\n", old_dir_.c_str(), taken, path_.c_str());
+    }
+}
+
+void Pack::rewrite() {
+    std::string out(kPackMagic, 8);
+    for (const auto& [n, v] : d_->items) {
+        const u32 nl = u32(n.size()), sz = u32(v.size());
+        out.append(reinterpret_cast<const char*>(&nl), 4);
+        out.append(reinterpret_cast<const char*>(&sz), 4);
+        out += n;
+        out += v;
+    }
+    if (write_file(path_, out.data(), out.size())) d_->file_bytes = d_->live_bytes = out.size();
+    else d_->file_bytes = 0;
+}
+
+bool Pack::get(const std::string& name, std::string& out) {
+    std::lock_guard lk(d_->m);
+    load();
+    if (d_->dropped) return false;
+    const auto it = d_->items.find(name);
+    if (it == d_->items.end()) return false;
+    out = it->second;
+    return true;
+}
+bool Pack::has(const std::string& name) {
+    std::lock_guard lk(d_->m);
+    load();
+    return d_->items.count(name) != 0;
+}
+void Pack::put(const std::string& name, const void* data, size_t n) {
+    if (!disk() || name.empty() || name.size() > 256 || n >= kTomb) return;
+    std::lock_guard lk(d_->m);
+    load();
+    d_->items[name] = d_->dropped ? std::string() : std::string(static_cast<const char*>(data), n);
+    std::string rec;
+    const u32 nl = u32(name.size()), sz = u32(n);
+    rec.append(reinterpret_cast<const char*>(&nl), 4);
+    rec.append(reinterpret_cast<const char*>(&sz), 4);
+    rec += name;
+    rec.append(static_cast<const char*>(data), n);
+    if (d_->file_bytes < 8) return;  // (the pack couldn't be written: nothing appended to a broken file)
+    if (std::FILE* f = std::fopen(path_.c_str(), "ab")) {
+        if (std::fwrite(rec.data(), 1, rec.size(), f) == rec.size()) d_->file_bytes += rec.size();
+        std::fclose(f);
+    }
+}
+void Pack::erase(const std::string& name) {
+    if (!disk()) return;
+    std::lock_guard lk(d_->m);
+    load();
+    if (!d_->items.erase(name) || d_->file_bytes < 8) return;
+    std::string rec;
+    const u32 nl = u32(name.size()), sz = kTomb;
+    rec.append(reinterpret_cast<const char*>(&nl), 4);
+    rec.append(reinterpret_cast<const char*>(&sz), 4);
+    rec += name;
+    if (std::FILE* f = std::fopen(path_.c_str(), "ab")) {
+        if (std::fwrite(rec.data(), 1, rec.size(), f) == rec.size()) d_->file_bytes += rec.size();
+        std::fclose(f);
+    }
+}
+void Pack::each(const std::function<void(const std::string&, const std::string&)>& fn) {
+    std::map<std::string, std::string> copy;
+    {
+        std::lock_guard lk(d_->m);
+        load();
+        if (d_->dropped) return;
+        copy = d_->items;
+    }
+    for (const auto& [n, v] : copy) fn(n, v);
+}
+void Pack::drop_data() {
+    std::lock_guard lk(d_->m);
+    load();
+    d_->dropped = true;
+    for (auto& [n, v] : d_->items) std::string().swap(v);
+}
+Pack& sources() {
+    static Pack p("work/shadercache/v4/sources.pack", kSourceDir, ".glsl");
+    return p;
+}
+Pack& spirv() {
+    static Pack p("work/shadercache/v4/spirv.pack", "work/shadercache/v4/spirv", ".spv");
+    return p;
 }
 
 void record_recipe(const void* recipe, size_t size) {
@@ -1631,7 +1778,7 @@ void record_recipe(const void* recipe, size_t size) {
 }
 
 void forget(const std::string& vs, const std::string& fs) {
-    std::remove((std::string(kSourceDir) + "/" + key_name(src_key(vs, fs)) + ".glsl").c_str());
+    sources().erase(key_name(src_key(vs, fs)));
 }
 }  // namespace shader_store
 

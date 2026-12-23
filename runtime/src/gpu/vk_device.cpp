@@ -1530,18 +1530,12 @@ private:
             src.insert(nl == std::string::npos ? 0 : nl + 1, "#define VERTEX_ID gl_VertexIndex\n");
         }
         const u64 h = fnv(src.data(), src.size());
-        char path[160];
-        std::snprintf(path, sizeof path, "work/shadercache/v4/spirv/%016llx.spv", (unsigned long long)h);
+        char name[24];
+        std::snprintf(name, sizeof name, "%016llx", (unsigned long long)h);
         std::vector<u32> code;
-        if (std::FILE* f = shader_store::disk() ? std::fopen(path, "rb") : nullptr) {
-            std::fseek(f, 0, SEEK_END);
-            const long n = std::ftell(f);
-            std::fseek(f, 0, SEEK_SET);
-            if (n > 0 && n % 4 == 0) {
-                code.resize(size_t(n) / 4);
-                if (std::fread(code.data(), 1, size_t(n), f) != size_t(n)) code.clear();
-            }
-            std::fclose(f);
+        if (std::string v; shader_store::spirv().get(name, v) && !v.empty() && v.size() % 4 == 0) {
+            code.resize(v.size() / 4);
+            std::memcpy(code.data(), v.data(), v.size());
         }
         if (code.empty()) {
             shader_store::Timer timer;
@@ -1562,11 +1556,7 @@ private:
             code.resize(n / 4);
             std::memcpy(code.data(), shaderc_result_get_bytes(r), n);
             shaderc_result_release(r);
-            if (shader_store::disk()) {
-                std::error_code ec;
-                std::filesystem::create_directories("work/shadercache/v4/spirv", ec);
-                shader_store::write_file(path, code.data(), code.size() * 4);
-            }
+            shader_store::spirv().put(name, code.data(), code.size() * 4);
         }
         VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         ci.codeSize = code.size() * 4;
