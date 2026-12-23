@@ -170,11 +170,13 @@ struct Slot {
     dev::Tex tex;
     int w = 0, h = 0;
     dev::Sync read_fence = 0;  // the window's copy of this slot (wait before overwriting)
+    bool taking = false;       // the window is between display_frame and display_done for it (its read fence comes)
 };
 constexpr int kSlots = 4;
 Slot g_slots[kSlots];
 int g_slot_next = 0;
 std::mutex g_display_m;  // guards g_published, read fences
+std::condition_variable g_take_cv;  // (display_done: a slot's taking ended)
 std::condition_variable g_publish_cv;  // a frame was published (wait_published)
 std::map<u32, DisplayFrame> g_published;
 
@@ -4391,7 +4393,11 @@ void publish(const ColorSurface& cs) {
     g_slot_next = (g_slot_next + 1) % kSlots;
     const int w = cs.gw, h = cs.gh;
     {
-        std::lock_guard lk(g_display_m);
+        std::unique_lock lk(g_display_m);
+        // The window took this slot's frame and is about to copy it (its read fence not handed back yet): overwriting
+        // or resizing it now raced that copy (a freed image copied). Wait for display_done (bounded, never stuck).
+        if (sl.taking) g_take_cv.wait_for(lk, std::chrono::milliseconds(200), [&] { return !sl.taking; });
+        sl.taking = false;
         if (sl.read_fence) {  // the window may still be copying the previous frame in it
             g_dev->gpu_wait(sl.read_fence);
             sl.read_fence = 0;
@@ -4546,8 +4552,9 @@ void flush() {
                 ++it;
         static const bool log_tex = std::getenv("GSQUAD_LOG_TEXTURES") != nullptr;
         if (log_tex || (mem_low && n))
-            std::fprintf(stderr, "[tex] frame %llu: %zu cached, %zu dropped%s\n", (unsigned long long)g_epoch, g_textures.size(), n,
-                         mem_low ? " (video memory short)" : "");
+            std::fprintf(stderr, "[tex] frame %llu: %zu cached, %zu dropped%s; targets %zu colour, %zu depth, %zu staging\n",
+                         (unsigned long long)g_epoch, g_textures.size(), n, mem_low ? " (video memory short)" : "", g_color.size(),
+                         g_zeta.size(), g_staging.size());
     }
     for (int p = 0; p < 2; ++p) {  // (the aims of the last frames: a moving cursor is drawn where the gun was)
         float ax, ay;
@@ -4667,6 +4674,7 @@ bool display_frame(u32 base, DisplayFrame& out) {
     if (it == g_published.end()) return false;
     out = it->second;
     it->second.fence = 0;  // the caller owns (waits on and releases) it now
+    if (out.slot >= 0 && out.slot < kSlots) g_slots[out.slot].taking = true;  // (until display_done)
     return true;
 }
 
@@ -4675,6 +4683,8 @@ void display_done(int slot, dev::Sync fence) {
     if (slot < 0 || slot >= kSlots) { g_dev->release(fence); return; }
     g_dev->release(g_slots[slot].read_fence);
     g_slots[slot].read_fence = fence;
+    g_slots[slot].taking = false;
+    g_take_cv.notify_all();
 }
 
 void hide_status(unsigned players) { g_hide_status = players; }

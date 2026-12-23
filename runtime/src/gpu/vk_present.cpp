@@ -227,7 +227,14 @@ void wait_presenter(u64 v) {
     wi.semaphoreCount = 1;
     wi.pSemaphores = &s;
     wi.pValues = &v;
-    vkWaitSemaphores(g_dev, &wi, 5000000000ull);
+    // (until it's reached: the callers reuse or free what that submission reads. A long wait is logged, a lost
+    // device is fatal -- going on after a timeout freed buffers the GPU was still reading.)
+    for (int tries = 0;; ++tries) {
+        const VkResult r = vkWaitSemaphores(g_dev, &wi, 2000000000ull);
+        if (r == VK_SUCCESS) return;
+        if (r != VK_TIMEOUT) VKCHECK(r);
+        std::fprintf(stderr, "[vkp] still waiting for the presenter (%d s)\n", 2 * (tries + 1));
+    }
 }
 
 void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImageLayout to) {
@@ -463,10 +470,12 @@ bool ui_ready() {
         pl.pushConstantRangeCount = 1;
         pl.pPushConstantRanges = &pc;
         VKCHECK(vkCreatePipelineLayout(g_dev, &pl, nullptr, &g_ui.layout));
-        VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64};  // (pause menu + the game module's screen, game_overlay)
+        // (pause menu + the game module's screens, game_overlay: one set per texture a frame uses; room to spare --
+        // running out aborted)
+        VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1024};
         VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         dp.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-        dp.maxSets = 64;
+        dp.maxSets = 1024;
         dp.poolSizeCount = 1;
         dp.pPoolSizes = &ps;
         VKCHECK(vkCreateDescriptorPool(g_dev, &dp, nullptr, &g_ui.pool));
