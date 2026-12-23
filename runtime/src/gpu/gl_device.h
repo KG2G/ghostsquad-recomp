@@ -53,6 +53,34 @@ void mark_used(const std::string& path);  // a driver cache in use now (kept by 
 bool write_file(const std::string& path, const void* a, size_t na, const void* b = nullptr, size_t nb = 0);
 // Append a Vulkan pipeline recipe (pipe_recipe.h) to vk-recipes.bin unless it is there already.
 void record_recipe(const void* recipe, size_t size);
+
+// A folder of small cache files kept as ONE file: startup reads it in one go instead of opening a thousand or more
+// files (that took 3-12 s on an NTFS drive under Linux, and is slow on USB sticks and under virus scanners). Records
+// are appended (name, size, data; a newer record of a name wins, a tombstone removes it); a torn last record (the
+// program stopped mid-write) is dropped, and the file is rewritten compact when half of it is dead. The folder of an
+// older build (old_dir, files ending old_ext) is taken in once and removed. Nothing is read or written with the
+// shader cache off (disk() false). Thread-safe.
+class Pack {
+public:
+    Pack(std::string path, std::string old_dir, std::string old_ext);
+    bool get(const std::string& name, std::string& out);
+    bool has(const std::string& name);
+    void put(const std::string& name, const void* data, size_t n);
+    void erase(const std::string& name);
+    // Calls fn(name, data) for every entry, in name order.
+    void each(const std::function<void(const std::string& name, const std::string& data)>& fn);
+    void drop_data();  // only puts / has from here on: the contents' memory is given back
+    const std::string& path() const { return path_; }
+
+private:
+    void load();  // (under m_)
+    void rewrite();
+    std::string path_, old_dir_, old_ext_;
+    struct Impl;
+    Impl* d_ = nullptr;
+};
+Pack& sources();  // the programs' GLSL (work/shadercache/v4/sources.pack)
+Pack& spirv();    // Vulkan's compiled modules (work/shadercache/v4/spirv.pack)
 }  // namespace shader_store
 
 }  // namespace gsq::gpu::dev

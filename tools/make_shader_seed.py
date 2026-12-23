@@ -3,8 +3,8 @@
 
 The release builds embed it, so a fresh install builds every shader the game is known to
 use at startup instead of meeting them mid-game (first-time shaders are skipped for a frame
-or two while they compile: a visible glitch). Input: work/shadercache/v4/sources/*.glsl
-(translated game shaders) and vk-recipes.bin (Vulkan pipeline states). Output goes to
+or two while they compile: a visible glitch). Input: work/shadercache/v4/sources.pack (translated
+game shaders; older builds: a sources/ folder of .glsl files) and vk-recipes.bin (Vulkan pipeline states). Output goes to
 generated/ (never committed: it is derived from the game).
 
 More caches (e.g. installs that were really played) can be merged in: list their
@@ -28,11 +28,40 @@ if os.path.exists(extra):
     with open(extra) as f:
         caches += [l.strip() for l in f if l.strip() and not l.startswith("#")]
 
+def read_pack(path):
+    """A shader_store::Pack file (gl_device.h): b"GSQPACK1", then u32 name length, u32 size (0xFFFFFFFF: removed),
+    name, data; a later record of a name wins; a torn last record is ignored."""
+    with open(path, "rb") as f:
+        data = f.read()
+    items = {}
+    if data[:8] != b"GSQPACK1":
+        return items
+    pos = 8
+    while pos + 8 <= len(data):
+        nl, sz = struct.unpack_from("<II", data, pos)
+        body = 0 if sz == 0xFFFFFFFF else sz
+        if nl == 0 or nl > 256 or pos + 8 + nl + body > len(data):
+            break
+        name = data[pos + 8:pos + 8 + nl].decode()
+        if sz == 0xFFFFFFFF:
+            items.pop(name, None)
+        else:
+            items[name] = data[pos + 8 + nl:pos + 8 + nl + sz]
+        pos += 8 + nl + body
+    return items
+
+
 sources, recipes, seen = {}, [], set()
 for c in caches:
     if not os.path.isdir(c):
         print(f"skipping missing cache: {c}")
         continue
+    pack = os.path.join(c, "sources.pack")
+    if os.path.exists(pack):
+        for n, data in read_pack(pack).items():
+            n += ".glsl"
+            if n not in sources and b"\0" in data:
+                sources[n] = data
     src = os.path.join(c, "sources")
     if os.path.isdir(src):
         for n in sorted(os.listdir(src)):
