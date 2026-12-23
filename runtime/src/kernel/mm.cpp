@@ -254,7 +254,13 @@ KEXPORT(MmFreeContiguousMemory) {
     std::lock_guard lk(g_lock);
     const u32 p = to_phys(a[0]);
     auto it = g_regions.find(p);
-    if (it == g_regions.end()) return 0;
+    static const bool log_mem = std::getenv("GSQUAD_LOG_MEM") != nullptr;  // (memory use over a long run)
+    if (it == g_regions.end()) {
+        if (log_mem) std::fprintf(stderr, "[mm] contiguous free of %08x: not an allocation (called from %08x)\n", a[0], rd<u32>(c.esp));
+        return 0;
+    }
+    if (log_mem && it->second.size >= 0x40000)
+        std::fprintf(stderr, "[mm] contiguous free %u KB at %08x (called from %08x)\n", it->second.size / 1024, p, rd<u32>(c.esp));
     mark(p, it->second.size, false);
     g_regions.erase(it);
     return 0;

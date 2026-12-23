@@ -19,6 +19,7 @@
 #include <shaderc/shaderc.h>
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -247,6 +248,11 @@ bool init(SDL_Window* window) {
         on13.pNext = &cb_on;
         dext.push_back(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
         c.custom_border = true;
+        VkPhysicalDeviceCustomBorderColorPropertiesEXT cbp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_PROPERTIES_EXT};
+        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        p2.pNext = &cbp;
+        vkGetPhysicalDeviceProperties2(c.phys, &p2);
+        c.max_custom_border = cbp.maxCustomBorderColorSamplers;
     }
     // When each presented picture reaches the screen (for the log: pictures shown late / twice).
     VkPhysicalDevicePresentIdFeaturesKHR pid{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
@@ -273,6 +279,10 @@ bool init(SDL_Window* window) {
     VkPhysicalDeviceFeatures2 on{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
     on.pNext = &on12;
     on.features.textureCompressionBC = f2.features.textureCompressionBC;
+    // Robust buffer access: a read past a buffer's end (a bad index from the game, or one of ours) gives zeros, as on
+    // AMD anyway -- other drivers (NVIDIA, Intel) can lose the device instead, which ended the game ("crashed after a
+    // while"). Small cost on current GPUs. GSQUAD_VK_NO_ROBUST=1 turns it off (testing).
+    on.features.robustBufferAccess = f2.features.robustBufferAccess && !std::getenv("GSQUAD_VK_NO_ROBUST");
     on.features.largePoints = f2.features.largePoints;
     on.features.samplerAnisotropy = f2.features.samplerAnisotropy;  // GSQUAD_ANISOTROPIC
     on.features.occlusionQueryPrecise = c.occ_precise = f2.features.occlusionQueryPrecise;  // the z-pass pixel count
@@ -748,10 +758,18 @@ public:
         if (pos + bytes > (chunk + 1) * kChunk) {
             // Leaving this chunk: it is in use until the submission now being recorded
             // completes; the next chunk must be free (the GPU past its last user).
-            chunk_value_[chunk] = submitted_ + 1;
+            const size_t old = chunk;
+            chunk_value_[old] = submitted_ + 1;
             chunk = (chunk + 1) % kChunks;
             pos = chunk * kChunk;
-            if (chunk_value_[chunk]) wait_value(g_gpu_tl(), chunk_value_[chunk]);
+            if (chunk_value_[chunk]) {
+                // (the wait may submit the recording now open -- mid-draw: what this draw streamed before (in the
+                // old chunk, or big buffers) is recorded into the NEXT submission, so it stays in use until then)
+                mid_stream_ = true;
+                wait_value(g_gpu_tl(), chunk_value_[chunk]);
+                mid_stream_ = false;
+                chunk_value_[old] = std::max<u64>(chunk_value_[old], submitted_ + 1);
+            }
             chunk_ = chunk;
         }
         pos_ = pos + bytes;
@@ -822,15 +840,25 @@ public:
         Slice hud = dc.hud;
         if (!hud) std::memset(stream(16, 256, hud), 0, 16);
         // Line loops: drawn as a strip closed by the first vertex again.
+        // (the new list is 32-bit; the game's may be 16-bit: read it as it is)
         Slice idx = dc.index;
         u32 count = dc.count;
+        bool idx16 = dc.index16;
         if (r.topology == kLineLoop && count > 1) {
-            const u32* src = dc.index ? reinterpret_cast<const u32*>(static_cast<const u8*>(map_of(dc.index)) + dc.index.off)
-                                      : nullptr;
+            if (static bool told = false; !told)
+                told = true, std::fprintf(stderr, "[vk] first line loop drawn (%u vertices, %s indices)\n", count,
+                                          !dc.index ? "no" : idx16 ? "16-bit" : "32-bit");
+            const u8* src = dc.index ? static_cast<const u8*>(map_of(dc.index)) + dc.index.off : nullptr;
+            auto at = [&](u32 i) -> u32 {
+                if (!src) return dc.first + i;
+                if (idx16) return reinterpret_cast<const uint16_t*>(src)[i];
+                return reinterpret_cast<const u32*>(src)[i];
+            };
             u32* p = reinterpret_cast<u32*>(stream(size_t(count + 1) * 4, 4, idx));
-            for (u32 i = 0; i < count; ++i) p[i] = src ? src[i] : dc.first + i;
-            p[count] = src ? src[0] : dc.first;
+            for (u32 i = 0; i < count; ++i) p[i] = at(i);
+            p[count] = at(0);
             ++count;
+            idx16 = false;
         }
         if (!nb) {  // a binding for the vertex binding stride (dynamic state; see the bind below)
             Slice s0;
@@ -927,7 +955,7 @@ public:
             }
         }
         if (idx) {
-            vkCmdBindIndexBuffer(c, buffer_of(idx), idx.off, dc.index16 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32);
+            vkCmdBindIndexBuffer(c, buffer_of(idx), idx.off, idx16 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32);
             vkCmdDrawIndexed(c, count, 1, 0, 0, 0);
         } else {
             vkCmdDraw(c, count, 1, dc.first, 0);
@@ -1293,10 +1321,43 @@ private:
         VKCHECK(vkCreateImageView(dev_, &ci, nullptr, &v));
         return v;
     }
-    VkSampler sampler(const SamplerDesc& s) {
+    // Samplers are created once per distinct description and kept (descriptors in flight use them). Drivers cap how
+    // many may exist (maxSamplerAllocationCount: 4000 on many Windows drivers; custom border colours often 4000 or
+    // fewer), and the game's registers give many descriptions over a long session (LOD bias / range, border colour per
+    // effect): reaching the cap made vkCreateSampler fail -> abort, after a few missions. So the description is reduced
+    // to what the sampler uses (border only when a wrap mode samples it, LOD range only with mipmaps, no alpha_one --
+    // that's the image view's), then quantised (1/16 mip level), and near the caps samplers are shared: a custom border
+    // colour falls back to the nearest built-in one, then the closest existing sampler (same filters and wraps) is used.
+    VkSampler sampler(const SamplerDesc& in) {
+        SamplerDesc s = in;
+        s.alpha_one = false;
+        const bool border = s.wrap_u == kClampBorder || s.wrap_v == kClampBorder;
+        if (!border) std::memset(s.border, 0, sizeof s.border);
+        if (s.mip == kMipNone) s.min_lod = 0, s.max_lod = 0, s.lod_bias = 0;
+        const float max_bias = c_.props.limits.maxSamplerLodBias;
+        auto q16 = [](float v) { return std::round(v * 16.0f) / 16.0f; };
+        s.lod_bias = q16(std::clamp(s.lod_bias, -max_bias, max_bias));
+        s.min_lod = q16(s.min_lod), s.max_lod = q16(s.max_lod);
+        const size_t cap = std::min<size_t>(c_.props.limits.maxSamplerAllocationCount, 4000) - 64;  // (UI samplers: vk_present)
+        bool custom = c_.custom_border && border;
+        if (custom && custom_samplers_ + 32 >= std::min<u32>(c_.max_custom_border ? c_.max_custom_border : 4000, 4000)) {
+            custom = false;  // (full: the nearest built-in border colour)
+            const bool white = s.border[0] > 0.5f, opaque = s.border[3] > 0.5f;
+            for (int k = 0; k < 3; ++k) s.border[k] = white ? 1.0f : 0.0f;
+            s.border[3] = (white || opaque) ? 1.0f : 0.0f;
+            s.pad_[0] = 1;  // (keyed apart from custom-border samplers of the same colour)
+        }
         const u64 key = fnv(&s, sizeof s);
         auto it = samplers_.find(key);
         if (it != samplers_.end()) return it->second;
+        const u64 coarse = u64(s.min) | u64(s.mag) << 8 | u64(s.mip) << 16 | u64(s.wrap_u) << 24 | u64(s.wrap_v) << 32;
+        if (samplers_.size() >= cap) {
+            static bool told = false;
+            if (!told) told = true, std::fprintf(stderr, "[vk] %zu samplers: the driver's limit is near, samplers are shared from now on\n", samplers_.size());
+            auto c = coarse_samplers_.find(coarse);
+            if (c != coarse_samplers_.end()) return c->second;
+            return samplers_.begin()->second;
+        }
         VkSamplerCreateInfo ci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
         ci.magFilter = s.mag == kNearest ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
         ci.minFilter = s.min == kNearest ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
@@ -1304,8 +1365,7 @@ private:
         ci.addressModeU = vk_wrap(s.wrap_u);
         ci.addressModeV = vk_wrap(s.wrap_v);
         ci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        const float max_bias = c_.props.limits.maxSamplerLodBias;
-        ci.mipLodBias = std::clamp(s.lod_bias, -max_bias, max_bias);
+        ci.mipLodBias = s.lod_bias;
         ci.minLod = s.min_lod;
         ci.maxLod = s.mip == kMipNone ? 0.25f : s.max_lod;  // no mipmapping: level 0 only (GL's rule)
         // Anisotropic filtering (GSQUAD_ANISOTROPIC) for linearly filtered textures (as the GL device).
@@ -1314,7 +1374,7 @@ private:
             ci.maxAnisotropy = std::min(max_aniso_, c_.props.limits.maxSamplerAnisotropy);
         }
         VkSamplerCustomBorderColorCreateInfoEXT cbc{VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT};
-        if (c_.custom_border) {
+        if (custom) {
             std::memcpy(cbc.customBorderColor.float32, s.border, 16);
             cbc.format = VK_FORMAT_UNDEFINED;
             ci.borderColor = VK_BORDER_COLOR_FLOAT_CUSTOM_EXT;
@@ -1327,6 +1387,8 @@ private:
         VkSampler smp;
         VKCHECK(vkCreateSampler(dev_, &ci, nullptr, &smp));
         samplers_[key] = smp;
+        coarse_samplers_.emplace(coarse, smp);
+        if (custom) ++custom_samplers_;
         if (std::getenv("GSQUAD_LOG_TEXTURES") && (samplers_.size() & 63) == 0)
             std::fprintf(stderr, "[vk] %zu samplers (bias %g lod %g..%g)\n", samplers_.size(), s.lod_bias, s.min_lod, s.max_lod);
         return smp;
@@ -1412,8 +1474,10 @@ private:
         cur_cmd_ = (cur_cmd_ + 1) % kCmdBufs;
         // Each submission starts with no barrier-tracked hazards pending: the queue's
         // next command buffer begins with a full barrier (see begin of cb()).
-        pending_.push_back({cm.value, std::move(later_)});
-        later_.clear();
+        if (!mid_stream_) {  // (mid-draw: the frees wait for the next submission, which records the draw)
+            pending_.push_back({cm.value, std::move(later_)});
+            later_.clear();
+        }
         collect();
         return cm.value;
     }
@@ -1992,6 +2056,9 @@ private:
     std::unordered_set<u64> known_recipes_;
     std::string recipes_path_;
     std::unordered_map<u64, VkSampler> samplers_;
+    std::unordered_map<u64, VkSampler> coarse_samplers_;  // (the first of each filter / wrap combination: shared near the cap)
+    u32 custom_samplers_ = 0;
+    bool mid_stream_ = false;  // (stream() waiting for a ring chunk, inside a draw being set up)
     VkPipeline clear_pipes_[16][2] = {};
     VkShaderModule clear_vs_ = VK_NULL_HANDLE, clear_fs_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout set_layout_ = VK_NULL_HANDLE;
