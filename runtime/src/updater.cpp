@@ -449,6 +449,14 @@ void check() {
     if (const Json* assets = newer.front()->get("assets"))
         for (const Json& a : assets->a) {
             const std::string name = a.str("name");
+            // (a release has both builds: GhostSquad-recomp-<...> and GhostSquad-recomp-wii-<...>, with the Wii extras;
+            // each updates to its own kind)
+#ifdef GSQUAD_WII
+            constexpr bool kWiiBuild = true;
+#else
+            constexpr bool kWiiBuild = false;
+#endif
+            if ((name.find("-wii-") != std::string::npos) != kWiiBuild) continue;
             if (name.size() >= std::strlen(asset_suffix()) &&
                 !name.compare(name.size() - std::strlen(asset_suffix()), std::string::npos, asset_suffix())) {
                 url_dl = a.str("browser_download_url");

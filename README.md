@@ -25,6 +25,10 @@ recompiled from.
 - **Two players**, each with their own aim device: mouse, a lightgun read on its own (Sinden, GUN4IR, ...), a
   gamepad stick or gyro, keyboard, a Wiimote with a sensor bar; Sinden border; crosshairs (standard, the game's own
   cursor, or your own image).
+- **Display weapon** (new, only in this port): each player's gun shown in their corner of the screen, following the
+  aim, kicking back at each shot and reloading in place.
+- **The Wii version's extras** (Wii builds, with your own Wii disc): its Training mode (Combat Exercise, Shooting
+  Match, Quick Hit), Ninja mode and Paradise mode -- see [Wii builds](#wii-builds).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
   weapons and costumes from game to game.
 - **Recoil / force feedback**: RS3 Reaper light guns driven directly (recoil, ammo LEDs, slide, rumble; no other
@@ -67,6 +71,24 @@ caches in `work`, plus `settings.ini` and `ghostsquad.log`): it's portable. Inst
 and that folder can be moved or copied as a whole; for a folder elsewhere, a one-line `location.txt` in the
 per-user folder points the program to it.
 Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.md).
+
+### Wii builds
+
+The files named `GhostSquad-recomp-wii-...` are the same game plus the Wii version's extra modes, made from your own
+copy of **Ghost Squad for Wii (USA, RGSE8P)**. **No Wii data is included** either.
+
+1. Extract your disc with Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc). Disc images
+   can't be read directly: they are encrypted.
+2. In the launcher's **Game files** page, pick that folder under *Extracted Wii disc* and press **Import** (the
+   game's `sys/main.dol` is checked, SHA-1 `3c68fc28ef606bd260c06267077202b4b468b17f`).
+3. **Game > Game mode** then offers:
+   - **Training**: the Wii's Training menu -- Combat Exercise (part of mission 1 at a level of your choice),
+     Shooting Match and Quick Hit on the firing range (players take turns). Played without a crosshair, as on the Wii.
+   - **Ninja**: the enemies, bosses, props and voice lines turned into the Wii's Ninja mode; shuriken and the ninja
+     costume for every player.
+   - **Paradise**: the Wii's Paradise mode, with the dolphin water gun.
+
+The Wii builds update to Wii builds, the others to the others.
 
 ### Launcher
 
