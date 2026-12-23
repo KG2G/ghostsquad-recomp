@@ -51,7 +51,7 @@ recompiled from.
 | **CPU** | x86-64 with SSE4.2 (Intel Core 2009+, AMD FX / Ryzen), 4 threads | 4 cores / 8 threads or better |
 | **GPU** | OpenGL 4.5 (e.g. NVIDIA GTX 600, AMD HD 7000, Intel HD 500 series or newer) | Vulkan 1.3 (e.g. NVIDIA GTX 900, AMD RX 400, Intel UHD 600 series or newer) |
 | **RAM** | 4 GB | 8 GB |
-| **Disk** | about 1 GB free, on any drive (exFAT / FAT32 USB drives and SD cards work too) | an SSD |
+| **Disk** | about 1 GB free (about 150 MB more for the Wii version's modes), on any drive (exFAT / FAT32 USB drives and SD cards work too) | an SSD |
 
 - Higher **Resolution** settings (up to 8x) and **SMAA** need a faster graphics card; on older cards keep
   *Match display* (or 1x-2x) and SMAA off. Cards whose drivers lack Vulkan 1.3 use OpenGL automatically.
@@ -91,6 +91,8 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
      costume for every player.
    - **Paradise**: the Wii's Paradise mode, with the dolphin water gun.
 
+   In Ninja and Paradise, Start goes straight to the mission select (no IC card, no profile), as on the Wii.
+
 ### Launcher
 
 - **Graphics**: renderer (OpenGL / Vulkan), 3D resolution (Match display or 1x-8x), aspect ratio (4:3, 16:9,
@@ -100,7 +102,7 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
   (both players, one of them, off with the game's own cursor in its menus, or none at all; style: standard, the
   game's own cursor or a custom image per player; size, colours), Sinden lightgun border.
 - **Sound**: sound on / off, master volume, music volume and sound effects volume.
-- **Game**: free play, a difficulty preset (Very easy to Very hard, or Custom: the test menu's enemy (Easy / Normal /
+- **Game**: game mode (Arcade; Training, Ninja and Paradise once the Wii files are imported), free play, a difficulty preset (Very easy to Very hard, or Custom: the test menu's enemy (Easy / Normal /
   Hard) and life (1-7 blocks, one per normal hit) settings), attract mode sound, language (English / Japanese); they apply while playing and leave the test menu's
   own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier). Menu language:
   the launcher's and the pause menu's (System: the computer's; English, Deutsch, Français, Español, Italiano, 日本語).
@@ -126,12 +128,13 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
   frames; Host Input Authority: no delay for the host, the other player's shots a round trip late), Synced pause (on:
   either player's pause menu freezes both games; off: it opens over the running game) and the game settings for both:
   difficulty, language, game mode (Arcade, or Ninja / Paradise when both PCs have imported the Wii files; Training
-  can't be played online), Display weapon and cheats. A netplay game is always free play, without IC cards, and
+  can't be played online), Display weapon and cheats. A netplay game is always free play, without IC cards or the
+  calibration screen, and
   saves to its own folder (your own saves are left alone). Both PCs run the whole game in step, so the slower one sets
   the pace: netplay needs more from a PC than playing alone. On-screen keyboards for the name, address and port work
   with a controller (Steam Deck).
 - **Game files**: install as above.
-- **Updates**: when the launcher starts it can check GitHub for a newer version (Updates > Check for updates; on by default). If there is one, its
+- **Updates**: when the launcher starts it can check GitHub for a newer version (Game > Updates > Check for updates; on by default). If there is one, its
   changes are shown and you choose whether to update: only the program file is downloaded (its SHA-256 checked
   against the release) and replaced, then it restarts -- the installed game, settings and saves stay.
 
@@ -139,6 +142,8 @@ Default controls (player 1): mouse aims, left button fires, right button reloads
 selector), middle button or `E` is Action, `1` starts, `5` inserts a coin (player 2: `2` and `6`); F2 / F3 test /
 service; F11 or Alt+Enter toggles fullscreen.
 Gamepads: right trigger fires, left trigger reloads, A Change, X Action, Start, Back coin.
+While playing, the mouse stays inside the game window (no click lands on another window or screen); it's free
+while the pause menu is open.
 **Esc** (or the gamepad's guide button) opens the pause menu: the game stands still; Resume, Options in pages like
 the launcher's tabs (Graphics, Display, Sound, Controls -- changed live and saved), Exit to launcher and Exit to
 desktop. Controls -> Cabinet -> Exit game sets a key / button that closes the game at once (none by default; handy
