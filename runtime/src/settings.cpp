@@ -468,6 +468,10 @@ void load() {
         }
         if (k == "difficulty_preset" || k == "life") raw[k] = v;  // (values older builds offered: below)
         const Option* o = find(k.c_str());
+        if (!o && !k.rfind("netplay_", 0)) {  // (the Netplay page's own: name, address, port, the host's lobby)
+            g_values[k] = v;
+            continue;
+        }
         if (!o) continue;
         seen.insert(k);
         if (o->choices.empty()) g_values[k] = v;  // free-form (control bindings)
@@ -581,6 +585,9 @@ bool save() {
     if (!f) return false;
     f << "# Ghost Squad (recomp) settings - edited by the launcher\n";
     for (const auto& o : kOptions) f << o.key << " = " << g_values[o.key] << "\n";
+    // The Netplay page's own (no options of their own).
+    for (const auto& [k, v] : g_values)
+        if (!k.rfind("netplay_", 0) && !find(k.c_str())) f << k << " = " << v << "\n";
     return bool(f);
 }
 
@@ -660,6 +667,12 @@ void unexport() {
         if (o.env && !overridden(o.key)) platform::unset_env(o.env);
 }
 
+// A value set from outside after apply() (netplay's lobby): counts as the environment's from now on (shown locked, get()
+// returns it, the pause menu can't change it).
+void lock_env(const char* env) {
+    for (const auto& o : kOptions)
+        if (o.env && !std::strcmp(o.env, env)) g_external.insert(o.key);
+}
 void apply() {
     if (!g_applied)
         for (const auto& o : kOptions)

@@ -2981,3 +2981,59 @@ fr:  (pointeur IR, sensor bar; expérimental)
 es:  (puntero IR, barra sensora; experimental)
 it:  (puntatore IR, sensor bar; sperimentale)
 ja:  (IRポインター、センサーバー、実験的)
+
+= Input mode
+de: Eingabemodus
+fr: Mode d'entrée
+es: Modo de entrada
+it: Modalità di input
+ja: 入力モード
+
+= Fair Input Delay
+de: Faire Eingabeverzögerung
+fr: Délai d'entrée équitable
+es: Retraso de entrada justo
+it: Ritardo di input equo
+ja: 公平な入力遅延
+
+= Host Input Authority
+de: Eingabevorrang des Hosts
+fr: Priorité d'entrée à l'hôte
+es: Prioridad de entrada del anfitrión
+it: Autorità di input dell'host
+ja: ホスト優先の入力
+
+= Synced pause
+de: Synchrone Pause
+fr: Pause synchronisée
+es: Pausa sincronizada
+it: Pausa sincronizzata
+ja: 同期ポーズ
+
+= Fair Input Delay: both players' shots take effect a few frames later, the same for both.\nHost Input Authority: the host plays with no delay; the other player's shots take effect after the whole round trip. For when one player should have no delay, or the input delay feels too long.
+de: Faire Eingabeverzögerung: Die Schüsse beider Spieler wirken ein paar Frames später, für beide gleich.\nEingabevorrang des Hosts: Der Host spielt ohne Verzögerung; die Schüsse des anderen Spielers wirken erst nach der ganzen Hin- und Rücklaufzeit. Für den Fall, dass ein Spieler keine Verzögerung haben soll oder sich die Eingabeverzögerung zu lang anfühlt.
+fr: Délai d'entrée équitable : les tirs des deux joueurs prennent effet quelques images plus tard, pareil pour les deux.\nPriorité d'entrée à l'hôte : l'hôte joue sans délai ; les tirs de l'autre joueur prennent effet après l'aller-retour complet. Pour qu'un joueur n'ait aucun délai, ou si le délai d'entrée semble trop long.
+es: Retraso de entrada justo: los disparos de ambos jugadores surten efecto unos fotogramas después, igual para los dos.\nPrioridad de entrada del anfitrión: el anfitrión juega sin retraso; los disparos del otro jugador surten efecto tras el viaje de ida y vuelta completo. Para cuando un jugador no deba tener retraso o el retraso de entrada se sienta demasiado largo.
+it: Ritardo di input equo: i colpi di entrambi i giocatori hanno effetto qualche fotogramma dopo, uguale per tutti e due.\nAutorità di input dell'host: l'host gioca senza ritardo; i colpi dell'altro giocatore hanno effetto dopo l'intero tempo di andata e ritorno. Per quando un giocatore non deve avere ritardo, o il ritardo di input sembra troppo lungo.
+ja: 公平な入力遅延：両プレイヤーの射撃が数フレーム後に反映されます（両者とも同じ）。\nホスト優先の入力：ホストは遅延なしでプレイし、相手プレイヤーの射撃は往復時間の分だけ遅れて反映されます。片方のプレイヤーを遅延なしにしたいときや、入力遅延が長すぎると感じるときに。
+
+= On: either player's pause menu freezes both games until both resume.\nOff: the pause menu opens over the game, which goes on for both players.
+de: An: Das Pausenmenü eines Spielers hält beide Spiele an, bis beide weitermachen.\nAus: Das Pausenmenü öffnet sich über dem Spiel, das für beide Spieler weiterläuft.
+fr: Activée : le menu de pause d'un joueur fige les deux parties jusqu'à ce que les deux reprennent.\nDésactivée : le menu de pause s'ouvre par-dessus la partie, qui continue pour les deux joueurs.
+es: Activada: el menú de pausa de cualquier jugador congela ambas partidas hasta que los dos continúen.\nDesactivada: el menú de pausa se abre sobre la partida, que sigue para ambos jugadores.
+it: Attiva: il menu di pausa di uno dei giocatori blocca entrambe le partite finché entrambi non riprendono.\nDisattiva: il menu di pausa si apre sopra la partita, che continua per entrambi i giocatori.
+ja: オン：どちらかのプレイヤーのポーズメニューで両方のゲームが止まり、両者が再開するまで続きます。\nオフ：ポーズメニューはゲームの上に開き、ゲームは両プレイヤーとも進み続けます。
+
+= Ninja and Paradise: the Wii version's modes (see the Game page). Training can't be played online.
+de: Ninja und Paradise: die Modi der Wii-Version (siehe Seite Spiel). Training kann nicht online gespielt werden.
+fr: Ninja et Paradise : les modes de la version Wii (voir la page Jeu). L'entraînement ne se joue pas en ligne.
+es: Ninja y Paradise: los modos de la versión de Wii (ver la página Juego). El entrenamiento no se puede jugar en línea.
+it: Ninja e Paradise: le modalità della versione Wii (vedi la pagina Gioco). L'allenamento non si può giocare online.
+ja: Ninja と Paradise：Wii版のモードです（ゲームのページを参照）。トレーニングはオンラインでは遊べません。
+
+= Ninja and Paradise need the Wii files imported on both PCs (Game files page). Training can't be played online.
+de: Ninja und Paradise brauchen die importierten Wii-Dateien auf beiden PCs (Seite Spieldateien). Training kann nicht online gespielt werden.
+fr: Ninja et Paradise nécessitent les fichiers Wii importés sur les deux PC (page Fichiers du jeu). L'entraînement ne se joue pas en ligne.
+es: Ninja y Paradise necesitan los archivos de Wii importados en ambos PC (página Archivos del juego). El entrenamiento no se puede jugar en línea.
+it: Ninja e Paradise richiedono i file Wii importati su entrambi i PC (pagina File di gioco). L'allenamento non si può giocare online.
+ja: Ninja と Paradise には、両方のPCでWiiファイルのインポートが必要です（ゲームファイルのページ）。トレーニングはオンラインでは遊べません。
