@@ -27,7 +27,8 @@ recompiled from.
   cursor, or your own image).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
   weapons and costumes from game to game.
-- **Recoil / lamp outputs** for MAMEHooker, QMamehook and similar tools (the standard output names), for recoil guns,
+- **Recoil / force feedback**: RS3 Reaper light guns driven directly (recoil, ammo LEDs, slide, rumble; no other
+  program needed), and outputs for MAMEHooker, QMamehook and similar tools (the standard output names) for recoil guns,
   rumble and lamps; also gamepad rumble and DualSense adaptive triggers tuned for each of the game's 25 weapons.
 - **Cheats**: infinite ammo (firing modes included) and life, all mission levels, all weapons, all costumes, turbo
   fire, fast-forward.
@@ -89,8 +90,10 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
   stick mode (relative or absolute), gyro aim (DualSense, DualShock 4, Switch Pro / Joy-Con, Steam Deck) with a
   Recenter button, aim speed, stick dead zone and response, mouse sensitivity; rumble; DualSense adaptive triggers
   (each weapon feels different, only while you can shoot); off-screen reload; press Start to join; aim calibration
-  screen at game start (off by default; the result is saved); recoil / lamp outputs for MAMEHooker, QMamehook and
-  similar tools (game name `ghostsqu`; see [docs/OPTIONS.md](docs/OPTIONS.md)). On Linux,
+  screen at game start (off by default; the result is saved); recoil /
+  force feedback (Auto by default: outputs for MAMEHooker, QMamehook and similar tools, game name `ghostsqu`, and RS3
+  Reaper light guns picked as an aiming device driven directly -- recoil, ammo LEDs, slide and rumble -- except a gun
+  such a tool already drives; or MAME outputs only, RS3 Reaper only, Off; see [docs/OPTIONS.md](docs/OPTIONS.md)). On Linux,
   separate mice, lightguns and Wiimotes are read from `/dev/input` (be in the `input` group); on Windows mice and
   lightguns through Raw Input and Wiimotes over HID.
 - **Game files**: install as above.
