@@ -990,6 +990,38 @@ bool np_option_row(const char* key, uint8_t& v, float label_w, bool enabled) {
     if (*opt->help && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) tooltip("%s", TR(opt->help));
     return changed;
 }
+// The same for a setting whose values are words: the lobby keeps the index into `values`; only those choices offered.
+bool np_word_row(const char* key, uint8_t& v, std::initializer_list<const char*> values, float label_w, bool enabled, const char* help) {
+    const settings::Option* opt = nullptr;
+    for (const auto& o : settings::options())
+        if (!std::strcmp(o.key, key)) opt = &o;
+    if (!opt) return false;
+    auto label = [&](const char* value) -> const char* {
+        for (const auto& c : opt->choices)
+            if (!std::strcmp(c.value, value)) return TR(c.label);
+        return value;
+    };
+    const std::vector<const char*> vals(values);
+    if (v >= vals.size()) v = 0;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(TR(opt->label));
+    ImGui::SameLine(label_w);
+    ImGui::SetNextItemWidth(-1.0f);
+    bool changed = false;
+    ImGui::BeginDisabled(!enabled);
+    if (ImGui::BeginCombo((std::string("##np_") + key).c_str(), label(vals[v]))) {
+        for (size_t i = 0; i < vals.size(); ++i) {
+            const bool sel = v == i;
+            if (ImGui::Selectable(label(vals[i]), sel) && !sel) v = uint8_t(i), changed = true;
+            if (sel) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) tooltip("%s", help ? help : TR(opt->help));
+    return changed;
+}
+
 
 Uint64 g_np_save_at = 0;  // (ms ticks) the Netplay page's typed values go to settings.ini then (0: nothing waiting)
 std::string g_np_note;    // why the last netplay session ended (GSQUAD_NETPLAY_MESSAGE), on the Netplay page
@@ -1027,7 +1059,25 @@ void np_lobby(float label_w) {
         }
         ImGui::EndDisabled();
     }
-    {
+    {  // Fair Input Delay / Host Input Authority (hotd3-recomp's two modes)
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(TR("Input mode"));
+        ImGui::SameLine(label_w);
+        const char* names[2] = {TR("Fair Input Delay"), TR("Host Input Authority")};
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::BeginDisabled(!can);
+        if (ImGui::BeginCombo("##np_mode", names[l.host_authority & 1])) {
+            for (int i = 0; i < 2; ++i)
+                if (ImGui::Selectable(names[i], l.host_authority == i)) l.host_authority = uint8_t(i), changed = true;
+            ImGui::EndCombo();
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
+            tooltip("%s", TR("Fair Input Delay: both players' shots take effect a few frames later, the same for both.\n"
+                    "Host Input Authority: the host plays with no delay; the other player's shots take effect after the whole "
+                    "round trip. For when one player should have no delay, or the input delay feels too long."));
+    }
+    if (!l.host_authority) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(TR("Input delay"));
         ImGui::SameLine(label_w);
@@ -1048,9 +1098,26 @@ void np_lobby(float label_w) {
             tooltip("%s", TR("Your shots and moves take effect this many frames later, on both screens alike (one frame is 1/60 s).\n"
                     "Automatic follows the connection: more for a slower one."));
     }
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(TR("Synced pause"));
+        ImGui::SameLine(label_w);
+        const char* names[2] = {TR("Off"), TR("On")};
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::BeginDisabled(!can);
+        if (ImGui::BeginCombo("##np_pause", names[l.synced_pause & 1])) {
+            for (int i = 1; i >= 0; --i)
+                if (ImGui::Selectable(names[i], l.synced_pause == i)) l.synced_pause = uint8_t(i), changed = true;
+            ImGui::EndCombo();
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
+            tooltip("%s", TR("On: either player's pause menu freezes both games until both resume.\n"
+                    "Off: the pause menu opens over the game, which goes on for both players."));
+    }
     ImGui::SeparatorText(TR("Game"));
     bool lobby_custom = false;
-    {  // Difficulty preset: whichever preset the four rows below match (else Custom); choosing one sets them.
+    {  // Difficulty preset: whichever preset the two rows below match (else Custom); choosing one sets them.
         const settings::Option* opt = nullptr;
         for (const auto& o : settings::options())
             if (!std::strcmp(o.key, "difficulty_preset")) opt = &o;
@@ -1088,17 +1155,19 @@ void np_lobby(float label_w) {
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) tooltip("%s", TR(opt->help));
         lobby_custom = !std::strcmp(cur, "custom");
     }
-    if (lobby_custom) {  // (the difficulty's four: only for Custom)
+    if (lobby_custom) {  // (the difficulty's two: only for Custom)
         changed |= np_option_row("difficulty", l.difficulty, label_w, can);
         changed |= np_option_row("life", l.life, label_w, can);
-        changed |= np_option_row("collision", l.collision, label_w, can);
-        changed |= np_option_row("gun_looseness", l.looseness, label_w, can);
     }
     changed |= np_option_row("region", l.region, label_w, can);
+    changed |= np_word_row("game_mode", l.mode, {"arcade", "ninja", "paradise"}, label_w, can && l.wii_both,
+                           l.wii_both ? TR("Ninja and Paradise: the Wii version's modes (see the Game page). Training can't be played online.")
+                                      : TR("Ninja and Paradise need the Wii files imported on both PCs (Game files page). Training can't be played online."));
+    changed |= np_word_row("show_gun", l.show_gun, {"0", "both", "p1", "p2"}, label_w, can, nullptr);
     ImGui::SeparatorText(TR("Cheats"));
     struct Bit { const char* key; uint8_t bit; };
-    for (const Bit& b : {Bit{"cheat_ammo", np::kCheatAmmo}, Bit{"cheat_lives", np::kCheatLives}, Bit{"cheat_slowmo", np::kCheatSlowmo},
-                         Bit{"cheat_final", np::kCheatFinal}}) {
+    for (const Bit& b : {Bit{"cheat_ammo", np::kCheatAmmo}, Bit{"cheat_lives", np::kCheatLives}, Bit{"cheat_levels", np::kCheatLevels},
+                         Bit{"cheat_weapons", np::kCheatWeapons}, Bit{"cheat_costumes", np::kCheatCostumes}}) {
         uint8_t v = (l.cheats & b.bit) ? 1 : 0;
         if (np_option_row(b.key, v, label_w, can)) l.cheats = uint8_t(v == 1 ? (l.cheats | b.bit) : (l.cheats & ~b.bit)), changed = true;
     }
@@ -1110,7 +1179,6 @@ void np_lobby(float label_w) {
             changed = true;
         }
     }
-    changed |= np_option_row("cheat_weapon", l.weapon, label_w, can);
     if (changed) np::change_settings(l);
     ImGui::Dummy(ImVec2(0, 6));
     ImGui::Separator();
@@ -1649,8 +1717,7 @@ bool run() {
         const float footer = ImGui::GetFrameHeightWithSpacing() * 2 + ImGui::GetTextLineHeightWithSpacing() * 2;
         // LB / RB: the tab before / after (going round); Start: focus on PLAY.
         constexpr int kTabCount = 7;  // the settings pages, Controls, Netplay, Game files
-        // Netplay (tab 5) is hidden for now: Ghost Squad's netplay isn't set up yet.
-        constexpr bool kNetplayTab = false;
+        constexpr bool kNetplayTab = true;
         auto step_tab = [&](int d) {
             int t = (g_tab_cur + d + kTabCount) % kTabCount;
             if (!kNetplayTab && t == 5) t = (t + d + kTabCount) % kTabCount;
@@ -1828,7 +1895,9 @@ bool run() {
                     static netplay::State last = netplay::State::Idle;
                     static int to_end = 0;
                     const netplay::State now = netplay::status().state;
-                    if (now != last && (now == netplay::State::Connected || now == netplay::State::Hosting)) {
+                    // (GSQUAD_LAUNCHER_SCROLL=top, testing: the lobby's top stays in view, for screenshots)
+                    static const bool top = std::getenv("GSQUAD_LAUNCHER_SCROLL") && !std::strcmp(std::getenv("GSQUAD_LAUNCHER_SCROLL"), "top");
+                    if (!top && now != last && (now == netplay::State::Connected || now == netplay::State::Hosting)) {
                         to_end = 3;  // (a few frames: the page's height settles)
                         if (now == netplay::State::Connected) g_np_focus_ready = true;
                     }
@@ -2006,7 +2075,8 @@ bool run() {
             shot && !shot_taken && ImGui::GetFrameCount() >= 20 && idle_frames >= 10 &&
             ImGui::GetFrameCount() >= 20 + 4 * (std::getenv("GSQUAD_LAUNCHER_NAV") ? std::atoi(std::getenv("GSQUAD_LAUNCHER_NAV")) : 0) +
                                          4 * (std::getenv("GSQUAD_LAUNCHER_PAD") ? int(std::strlen(std::getenv("GSQUAD_LAUNCHER_PAD"))) / 2 : 0) &&
-            (!std::getenv("GSQUAD_LAUNCHER_MOUSE") || ImGui::GetTime() >= 1.0)) {  // (a tooltip needs a moment)
+            (!std::getenv("GSQUAD_LAUNCHER_MOUSE") || ImGui::GetTime() >= 1.0) &&  // (a tooltip needs a moment)
+            (!std::getenv("GSQUAD_NETPLAY_HOST") || netplay::status().ping_ms >= 0)) {  // (hosting: the lobby, once joined)
             shot_taken = true;
             if (SDL_Surface* s = SDL_RenderReadPixels(ren, nullptr)) {
                 SDL_Surface* rgb = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGB24);

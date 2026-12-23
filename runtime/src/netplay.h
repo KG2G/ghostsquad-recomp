@@ -19,7 +19,11 @@ constexpr uint16_t kDefaultPort = 27031;
 enum class State { Idle, Hosting, Joining, Connected };
 
 // Cheats both games use (the host's choice; the same on both PCs).
-enum Cheat : uint8_t { kCheatAmmo = 1, kCheatLives = 2, kCheatSlowmo = 4, kCheatFinal = 8, kCheatTurbo = 16, kCheatTurboButton = 32 };  // (button: with kCheatTurbo)
+enum Cheat : uint8_t { kCheatAmmo = 1, kCheatLives = 2, kCheatLevels = 4, kCheatWeapons = 8, kCheatCostumes = 16, kCheatTurbo = 32,
+                      kCheatTurboButton = 64 };  // (button: with kCheatTurbo)
+constexpr uint8_t kCheatMask = 127;
+// Game modes a netplay game can be (Training's menus run outside the game's frames: not in netplay).
+enum Mode : uint8_t { kModeArcade = 0, kModeNinja = 1, kModeParadise = 2 };
 constexpr uint8_t kMenu = 255;  // a game setting left at the test menu's (a fresh netplay save: the factory one)
 
 struct Lobby {
@@ -28,10 +32,16 @@ struct Lobby {
     uint8_t host_slot = 0;      // 0: the host plays Player 1 (the guest Player 2); 1: the other way round
     uint8_t delay_auto = 1;     // input delay from the measured round trip
     uint8_t delay_frames = 2;   // the delay when not automatic (1..10 frames)
+    uint8_t host_authority = 0;  // 0: Fair Input Delay (both players' controls delayed alike); 1: Host Input Authority
+                                 // (the host's at once, the other player's as they arrive -- a round trip late)
+    uint8_t synced_pause = 1;   // 1: a pause menu freezes both games; 0: it opens over the game, which goes on
     // Game settings (the launcher's Game page; kMenu: the test menu's):
-    uint8_t difficulty = kMenu, life = kMenu, collision = kMenu, looseness = kMenu, region = 1;
+    uint8_t difficulty = kMenu, life = kMenu, region = 1;
+    uint8_t mode = kModeArcade; // Mode (Ninja / Paradise only when both PCs have the Wii files: wii_both)
     uint8_t cheats = 0;         // Cheat bits
-    uint8_t weapon = 0;         // the Weapon cheat's value (0 off)
+    uint8_t show_gun = 0;       // Display weapon (it moves the weapon models in the game's memory: the same on both PCs):
+                                // 0 off, 1 both players, 2 Player 1 only, 3 Player 2 only
+    uint8_t wii_both = 0;       // (the host's finding) both PCs have imported the Wii files
     uint8_t host_ready = 0, guest_ready = 0;
     uint8_t starting = 0;       // the host pressed Start with both ready
     // Fixed by the host at START:
@@ -82,9 +92,15 @@ void sync_frame(uint64_t frame, io::PadFrame* pads);
 // Synced pause: this player has the pause menu open (both games freeze at the frame the flag arrives).
 void set_pause_wanted(bool want);
 bool pause_wanted();
+// The pause menu here was opened because the other player paused (synced pause): this side's controls don't
+// carry a pause of their own, so the pause is the other player's (both PCs name the same player).
+void set_pause_from_peer(bool from_peer);
+bool pause_from_peer();
 // While both games are frozen by a pause: who paused (0 = Player 1, 1 = Player 2), else -1.
 int sync_paused_by();
 bool peer_pause_wanted();  // the other player has the pause menu open
+bool synced_pause();       // this game's lobby: pause menus freeze both games (else each opens over the running game)
+bool host_authority();     // this game's lobby: Host Input Authority
 // A player's name for the screen (0: Player 1, 1: Player 2): what they typed, else "Player 1" / "Player 2".
 std::string player_label(int player);
 // The session ended (the other player left, timed out): the message to show, empty while it goes on.

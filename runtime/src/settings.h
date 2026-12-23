@@ -50,6 +50,7 @@ bool preset_row_hidden(const char* key);
 bool players_share_pad();
 // Exports every option that isn't overridden as its environment variable.
 void apply();
+void lock_env(const char* env);  // (netplay: a value forced after apply() stays forced)
 // Undo apply()'s variables (not the ones set before starting): before starting the program again, so its
 // launcher reads settings.ini instead of seeing every option as set from outside.
 void unexport();

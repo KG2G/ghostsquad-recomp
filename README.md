@@ -29,6 +29,8 @@ recompiled from.
   aim, kicking back at each shot and reloading in place.
 - **The Wii version's extras** (with your own Wii disc): its Training mode (Combat Exercise, Shooting Match, Quick
   Hit), Ninja mode and Paradise mode -- see [The Wii version's modes](#the-wii-versions-modes).
+- **Netplay** (experimental): two players over a home network or the internet, each on their own PC (Windows and
+  Linux play together).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
   weapons and costumes from game to game.
 - **Recoil / force feedback**: RS3 Reaper light guns driven directly (recoil, ammo LEDs, slide, rumble; no other
@@ -55,6 +57,7 @@ recompiled from.
   *Match display* (or 1x-2x) and SMAA off. Cards whose drivers lack Vulkan 1.3 use OpenGL automatically.
 - Input: mouse, keyboard and gamepads (also gyro aiming on pads with motion sensors); lightguns that act as a
   mouse (e.g. Sinden, GUN4IR) or a joystick, and Wiimotes (with a sensor bar), can aim for each player separately.
+- Netplay (experimental): both PCs need to run the game well on their own; the slower one sets the pace.
 
 ## Playing a release build
 
@@ -116,6 +119,17 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
   such a tool already drives; or MAME outputs only, RS3 Reaper only, Off; see [docs/OPTIONS.md](docs/OPTIONS.md)). On Linux,
   separate mice, lightguns and Wiimotes are read from `/dev/input` (be in the `input` group); on Windows mice and
   lightguns through Raw Input and Wiimotes over HID.
+- **Netplay** (experimental): two-player over a home network or the internet. One player hosts (over the internet, with
+  the UDP port forwarded to the host PC on its router), the other joins with the host's address; Windows and Linux
+  play together, with the same release on both PCs. In the lobby the host picks who is player 1, the input mode
+  (Fair Input Delay: both players' shots a few frames late alike, the input delay automatic from the connection or 1-10
+  frames; Host Input Authority: no delay for the host, the other player's shots a round trip late), Synced pause (on:
+  either player's pause menu freezes both games; off: it opens over the running game) and the game settings for both:
+  difficulty, language, game mode (Arcade, or Ninja / Paradise when both PCs have imported the Wii files; Training
+  can't be played online), Display weapon and cheats. A netplay game is always free play, without IC cards, and
+  saves to its own folder (your own saves are left alone). Both PCs run the whole game in step, so the slower one sets
+  the pace: netplay needs more from a PC than playing alone. On-screen keyboards for the name, address and port work
+  with a controller (Steam Deck).
 - **Game files**: install as above.
 - **Updates**: when the launcher starts it can check GitHub for a newer version (Updates > Check for updates; on by default). If there is one, its
   changes are shown and you choose whether to update: only the program file is downloaded (its SHA-256 checked
@@ -163,6 +177,7 @@ step 2 done).
 
 ## Credits
 
+* **[hotd3-recomp](https://github.com/Kerubu/hotd3-recomp)**: the inspiration behind many features; netplay and the deterministic mode it runs on are adapted from its code
 * **Claude (Anthropic)**: the recompiler, the runtime and most of the code
 * **Sega**: the original game. Please support official releases.
 * **Libraries**: SDL3, libepoxy, shaderc, Zydis, Dear ImGui, miniz, libchdr, volk, stb_image and SMAA
