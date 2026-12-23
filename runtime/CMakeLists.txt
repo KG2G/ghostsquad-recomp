@@ -66,8 +66,8 @@ add_library(gsq_runtime STATIC
   src/log.cpp)
 target_include_directories(gsq_runtime PUBLIC include PRIVATE src ${PROJECT_SOURCE_DIR}/games/ghostsquad)
 target_compile_definitions(gsq_runtime PRIVATE GSQUAD_VERSION="${PROJECT_VERSION}")
-# The Wii version's extras (import of the player's Wii files, Ninja mode): work in progress, left out by default.
-option(GSQUAD_WII "Build the Wii extras (Wii file import, Ninja mode)" OFF)
+# The Wii version's extras (import of the player's own Wii files; Training, Ninja and Paradise modes): in every build.
+option(GSQUAD_WII "Build the Wii extras (Wii file import; Training, Ninja, Paradise)" ON)
 if(GSQUAD_WII)
   target_compile_definitions(gsq_runtime PRIVATE GSQUAD_WII=1)
 endif()

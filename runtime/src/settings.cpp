@@ -141,7 +141,7 @@ const std::vector<Option> kOptions = {
      "saves stay as they are).",
      {{"1", "On"}, {"0", "Off"}}, "1"},
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
-#ifdef GSQUAD_WII  // (the Wii modes: work in progress, CMake option GSQUAD_WII)
+#ifdef GSQUAD_WII  // (the Wii modes; CMake option GSQUAD_WII, on by default)
     {"game_mode", "GSQUAD_GAME_MODE", "Game", "Game mode",
      "Arcade: the game as in the arcade.\nTraining: the Wii version's Training menu: Combat Exercise (a short part of "
      "mission 1 for one player at a level of your choice), Shooting Match and Quick Hit on the firing range, taking "
