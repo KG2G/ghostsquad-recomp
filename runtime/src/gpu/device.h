@@ -233,6 +233,9 @@ public:
     // True once after video memory ran short (a texture had to go to system memory, or use is near
     // the system's budget): the texture cache then drops what it hasn't used lately.
     virtual bool memory_low() { return false; }
+    // Called (on the GPU thread, inside create_texture) when an image finds no memory at all: the caller drops what
+    // it can spare at once (textures and scratch images not used in the last frames), then the device retries.
+    virtual void set_memory_handler(void (*fn)()) { (void)fn; }
 };
 
 // A solid rectangle drawn over the window's picture (crosshairs): window pixels, top-left origin.

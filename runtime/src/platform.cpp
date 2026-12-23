@@ -286,7 +286,9 @@ void set_args(int argc, char** argv) {
 std::vector<std::string> args() { return g_args; }
 int open_file_count() {
 #ifdef _WIN32
-    return -1;
+    // (the process's kernel handles: files, plus threads, events and the like -- a leak still shows as a climb)
+    DWORD n = 0;
+    return GetProcessHandleCount(GetCurrentProcess(), &n) ? int(n) : -1;
 #else
     return int(open_fds().size()) + 3;
 #endif

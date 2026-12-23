@@ -98,6 +98,9 @@ public:
     }
     void gpu_wait(Sync s) override { d_->gpu_wait(s); }
     void release(Sync s) override { d_->release(s); }
+    // (forwarded: without these the texture cache never heard that video memory ran short)
+    bool memory_low() override { return d_->memory_low(); }
+    void set_memory_handler(void (*fn)()) override { d_->set_memory_handler(fn); }
     void flush() override {
         Timer t(kFlush);
         d_->flush();
