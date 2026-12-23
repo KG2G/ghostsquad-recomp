@@ -1728,7 +1728,7 @@ constexpr u64 kGsHudTextures[] = {
 std::atomic<unsigned> g_hide_status{0};  // (hide_status)
 std::atomic<bool> g_flip_mirrored{false};  // (flip_mirrored)
 bool g_ff_flip = false;                     // the fixed-function draw being made mirrors (draw_ff -> draw_gpu)
-std::atomic<bool> g_hide_hud{false};       // (hide_hud)
+std::atomic<int> g_hide_hud{0};            // (hide_hud: 0 off, 1 keep P1's panel, 2 keep P2's)
 constexpr u64 kGsLifePanel = 0x1db1ceec07dc53b7ull, kGsPanelAtlas2 = 0xdf57be6d336d659cull;
 // Ghost Squad screens keeping their 4:3 picture with mirrored copies in the side bars (in draw()): the card entry
 // screen's metal background, the instruction screens' metal frame bands.
@@ -2294,9 +2294,10 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         (g_draw_tex0_hash == 0x72f260380d5c0badull || g_draw_tex0_hash == 0xcb69e3a8088bcee6ull))
         g_skip_draw = true;
     // Training's firing range has a HUD of its own: the game's 2D (screen-space pieces in the game picture, not the
-    // full-screen passes) is left out -- but the weapon panel in the bottom left corner (the Wii shows its own there).
-    if (g_hide_hud.load(std::memory_order_relaxed) && d.flat2d && !d.full_screen_2d && !screen_effect && d.surf.width == 640 &&
-        d.surf.height == 480 && !(d.bx1 <= 260.0f && d.by0 >= 380.0f))
+    // full-screen passes) is left out -- but the turn's player's weapon panel (bottom left P1, bottom right P2).
+    if (const int hh = g_hide_hud.load(std::memory_order_relaxed);
+        hh && d.flat2d && !d.full_screen_2d && !screen_effect && d.surf.width == 640 && d.surf.height == 480 &&
+        !(d.by0 >= 380.0f && ((hh == 1 && d.bx1 <= 260.0f) || (hh == 2 && d.bx0 >= 380.0f))))
         g_skip_draw = true;
     // GSQUAD_SKIP_TEX=hex[,hex] (testing): draws whose first texture has that hash (h0 in draws.txt) or guest address
     // are left out.
@@ -4677,7 +4678,7 @@ void display_done(int slot, dev::Sync fence) {
 }
 
 void hide_status(unsigned players) { g_hide_status = players; }
-void hide_hud(bool on) { g_hide_hud = on; }
+void hide_hud(int keep) { g_hide_hud = keep; }
 void flip_mirrored(bool on) { g_flip_mirrored = on; }
 void alias_texture(const u8* now, const u8* orig, size_t n) {
     static std::mutex m;
