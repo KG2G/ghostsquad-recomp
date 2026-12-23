@@ -1308,7 +1308,7 @@ void range_set(bool on) {
         for (uint32_t k = 0; k < 3; ++k) wr<float>(kAmbientLight + 0x2C + 4 * k, g_ambient_saved[k]);
     }
     g_range = on;
-    gpu::pgraph::glb::hide_hud(on);
+    gpu::pgraph::glb::hide_hud(on ? 1 : 0);
     std::fprintf(stderr, "[training] firing range %s\n", on ? "on" : "off");
 }
 void range_light() {
@@ -1599,6 +1599,20 @@ float pop(unsigned long t, float from = 1.35f, unsigned long len = 8) {  // a sp
 float fade_k(unsigned long t, unsigned long len = 8) { return clamp01(double(t) / double(len)); }
 uint32_t alpha(float a) { return rgba(255, 255, 255, int(255 * std::clamp(a, 0.0f, 1.0f))); }
 
+int range_cur();
+// The turn's score box (the Wii's HUD: TRAINING's SCORE plate, ANIME_GAME's small digits), out at the widescreen
+// picture's top left edge -- or the top right one in player 2's turn, as the game's weapon panel goes to their corner.
+void score_box(Draw& d, long score, bool right) {
+    const Sheet& s = g_tr_sheet;
+    const float side = std::floor(game_overlay::screen_side()), w = d.width(s, kTmScoreBox, 0.91f);
+    const float x = right ? 640 + side - 16 - w : -side + 16;
+    d.clip_ext = 4000;
+    d.sprite(s, kTmScoreBox, x, 15, 0.91f);
+    const std::string v = std::to_string(score);
+    for (size_t i = 0; i < v.size(); ++i)
+        if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), x + 6 + 17 * 0.34f * float(i), 37, 0.34f);
+    d.clip_ext = 0;
+}
 void draw_match(Draw& d) {
     if (!g_match_ready) return;
     const unsigned long t = since();
@@ -1611,15 +1625,7 @@ void draw_match(Draw& d) {
     // the turn's score, top left (the Wii's HUD score box: TRAINING's SCORE plate, ANIME_GAME's small digits 171-180 =
     // 9..0; the game's own HUD is left out on the range but for its weapon panel)
     // (widescreen: out at the picture's left edge, as the game's own HUD panels)
-    {
-        const float x = -std::floor(game_overlay::screen_side());
-        d.clip_ext = 4000;
-        d.sprite(s, kTmScoreBox, x + 16, 15, 0.91f);
-        const std::string v = std::to_string(g_m.score);
-        for (size_t i = 0; i < v.size(); ++i)
-            if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), x + 22 + 10.5f * float(i), 37, 0.34f);
-        d.clip_ext = 0;
-    }
+    score_box(d, g_m.score, range_cur() == 1);
     if (st == MP::kShoot || st == MP::kTail) {  // "N hit"
         char n[8];
         std::snprintf(n, sizeof n, "%d", g_m.hits);
@@ -2563,18 +2569,14 @@ void draw_quick(Draw& d) {
     draw_clock(d, g_q.clock);
     // the turn's stage score, top left (out at the widescreen picture's left edge), as the match's
     const float side = std::floor(game_overlay::screen_side());
+    const bool p2 = range_cur() == 1;  // (player 2's turn: the score box right, the stage table left)
+    score_box(d, g_q.sc[size_t(me)][size_t(g_q.stage)], p2);
     d.clip_ext = 4000;
-    d.sprite(s, kTmScoreBox, -side + 16, 15, 0.91f);
-    {
-        const std::string v = std::to_string(g_q.sc[size_t(me)][size_t(g_q.stage)]);
-        for (size_t i = 0; i < v.size(); ++i)
-            if (size_t(180) < g_ag_sheet.spr.size()) d.sprite(g_ag_sheet, 180 - (v[i] - '0'), -side + 22 + 10.5f * float(i), 37, 0.34f);
-    }
     // the stage table, top right (out at the right edge): the stage's score and the total of each player. Its rows are
     // the row sprite (110 x 20: lines at x 4, 48, 105) one under the other, their lines shared; the numbers right-aligned
     // in the cells (the Wii's x 549 / 606), "-" for who doesn't play.
     {
-        const float x0 = side + 503, y0 = 22, rh = 19;
+        const float x0 = p2 ? -side + 16 + 28 : side + 503, y0 = 22, rh = 19;
         d.centred(s, qh_head_digit(g_q.stage + 1), x0 + 26, y0 - 10, 0.5f);
         d.centred(s, kQhTotal, x0 + 76.5f, y0 - 10, 0.5f);
         for (int p = 0; p < 4; ++p) {
@@ -3081,6 +3083,7 @@ void per_vblank(unsigned long vblank) {
     if (!on()) return;
     g_vb = vblank;
     range_light();
+    if (g_range) gpu::pgraph::glb::hide_hud(1 + range_cur());  // (only the turn's player's weapon panel)
     static bool first = true;
     if (first) {
         first = false;

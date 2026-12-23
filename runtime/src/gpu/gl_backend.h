@@ -45,7 +45,7 @@ void alias_texture(const u8* now, const u8* orig, size_t n);
 // These players' status lines ("PRESS START BUTTON", their bottom corner) left out: bit 0 P1, bit 1 P2 (Training:
 // the Combat Exercise is one player's).
 void hide_status(unsigned players);
-void hide_hud(bool on);  // (Training's firing range: the game's 2D HUD left out)
+void hide_hud(int keep);  // (Training's firing range: the game's 2D HUD left out; keep 1/2: P1's / P2's weapon panel)
 // Fixed-function draws whose transform mirrors (negative determinant) get their triangles' winding reversed, so that
 // culling keeps their outside (the displayed weapon: player 2's is player 1's mirrored). The NV2A itself doesn't.
 void flip_mirrored(bool on);
