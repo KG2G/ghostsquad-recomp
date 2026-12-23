@@ -77,7 +77,7 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
 The files named `GhostSquad-recomp-wii-...` are the same game plus the Wii version's extra modes, made from your own
 copy of **Ghost Squad for Wii (USA, RGSE8P)**. **No Wii data is included** either.
 
-1. Extract your disc with Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc). Disc images
+1. Extract your disc with an Wii disc extraction tool or Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc). Disc images
    can't be read directly: they are encrypted.
 2. In the launcher's **Game files** page, pick that folder under *Extracted Wii disc* and press **Import** (the
    game's `sys/main.dol` is checked, SHA-1 `3c68fc28ef606bd260c06267077202b4b468b17f`).
