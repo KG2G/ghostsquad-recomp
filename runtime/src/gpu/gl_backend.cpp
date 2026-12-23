@@ -45,6 +45,7 @@ namespace {
 
 bool g_active = false;
 dev::Device* g_dev = nullptr;  // the GPU thread's graphics device
+void on_no_memory();
 // Rendered frames reach the window straight from GPU memory (display slots); otherwise
 // the window shows guest RAM.
 bool g_shared = false;
@@ -117,6 +118,7 @@ struct ColorSurface {
     u64 ram_sparse = 0;         // sparse_hash of RAM at the same moment as ram_hash
     u64 checked_epoch = ~0ull;  // RAM compared against ram_hash this frame
     bool sampled = false;       // used directly as a texture (render-to-texture)
+    u64 used_epoch = 0;         // the last frame it was drawn into or sampled (unused ones are freed: flush)
     // Asynchronous write-back in flight (device read id), not yet in RAM.
     u32 read_id = 0;
     bool pending = false;
@@ -128,6 +130,7 @@ struct ZetaSurface {
     u32 base;
     int w, h;    // GPU size
     dev::Tex tex;
+    u64 used_epoch = 0;
 };
 
 std::vector<ColorSurface> g_color;
@@ -207,11 +210,13 @@ u8* color_addr(const Surface& s, int x, int y) {
 }
 
 // Native-size scratch textures for scaling at the RAM boundary (by size).
-std::map<std::pair<int, int>, dev::Tex> g_staging;
+struct Staging { dev::Tex tex; u64 used_epoch = 0; };
+std::map<std::pair<int, int>, Staging> g_staging;
 dev::Tex staging(int w, int h) {
-    dev::Tex& t = g_staging[{w, h}];
-    if (!t) t = g_dev->create_texture(w, h, 1, dev::Fmt::BGRA8);
-    return t;
+    Staging& t = g_staging[{w, h}];
+    t.used_epoch = g_epoch;  // (before creating: a memory handler run inside keeps it)
+    if (!t.tex) t.tex = g_dev->create_texture(w, h, 1, dev::Fmt::BGRA8);
+    return t.tex;
 }
 
 // The card entry screen's side bars, drawn into the bound colour target (gw x gh) from a copy of it. The picture spans
@@ -589,8 +594,10 @@ ColorSurface& bind_color(const Surface& s, bool any_layout = false) {
     if (any_layout)
         for (auto& cs : g_color) {
             const Surface& d = cs.desc;
-            if (d.color_base == s.color_base && d.width == s.width && d.height == s.height && d.color_fmt == s.color_fmt)
+            if (d.color_base == s.color_base && d.width == s.width && d.height == s.height && d.color_fmt == s.color_fmt) {
+                cs.used_epoch = g_epoch;
                 return cs;
+            }
         }
     for (auto it = g_color.begin(); it != g_color.end(); ++it) {
         const Surface& d = it->desc;
@@ -613,6 +620,7 @@ ColorSurface& bind_color(const Surface& s, bool any_layout = false) {
                 { ProfScope prof(g_prof_rt_hash); changed = hash_bytes(ram(s.color_base), it->bytes()) != it->ram_hash; }
                 if (changed) { ++g_n_up_changed; upload_color(*it); }
             }
+            it->used_epoch = g_epoch;
             return *it;
         }
         finish_readback(*it, true);
@@ -623,6 +631,7 @@ ColorSurface& bind_color(const Surface& s, bool any_layout = false) {
     }
     ColorSurface cs;
     cs.desc = s;
+    cs.used_epoch = g_epoch;
     cs.wide = wide_surface(s);
     cs.gw = cs.wide ? int(std::lround(s.width * g_scale / g_wide_k / 2.0)) * 2 : s.width * g_scale;
     cs.gh = s.height * g_scale;
@@ -636,8 +645,11 @@ ColorSurface& bind_color(const Surface& s, bool any_layout = false) {
 dev::Tex bind_zeta(const Surface& s, int gw, int gh) {
     if (!s.zeta_fmt) return {};
     for (auto& z : g_zeta)
-        if (z.base == s.zeta_base && z.w == gw && z.h == gh) return z.tex;
-    ZetaSurface z{s.zeta_base, gw, gh, {}};
+        if (z.base == s.zeta_base && z.w == gw && z.h == gh) {
+            z.used_epoch = g_epoch;
+            return z.tex;
+        }
+    ZetaSurface z{s.zeta_base, gw, gh, {}, g_epoch};
     z.tex = g_dev->create_texture(gw, gh, 1, dev::Fmt::D24S8);
     g_zeta.push_back(z);
     return z.tex;
@@ -764,6 +776,7 @@ dev::Tex alias_render_target(const Texture& t, float* wide_k, bool* alpha_one) {
         if (rgb565 && d.color_fmt != 3) continue;
         if (reload_if_cpu_wrote(cs)) return {};  // RAM is current: sample it as a texture
         cs.sampled = true;
+        cs.used_epoch = g_epoch;
         // X8 surfaces/textures read with opaque alpha, as the RAM copy would have.
         if (alpha_one) *alpha_one = x8 || rgb565 || d.color_fmt != 8;
         if (wide_k) *wide_k = cs.wide ? float(g_wide_k) : 1.0f;
@@ -1281,6 +1294,7 @@ bool init() {
 #endif
     }
     g_dev = dev::timed(g_dev);  // (per-category timing for the log; forwards everything)
+    g_dev->set_memory_handler(on_no_memory);
     g_active = true;
     return true;
 }
@@ -4448,6 +4462,67 @@ void publish(const ColorSurface& cs) {
     g_publish_cv.notify_all();
 }
 
+// Video memory: what the renderer keeps besides textures -- the GPU copies of the game's render targets, depth
+// buffers, scratch images -- is freed too once unused for `keep` frames (each mission draws into targets at new
+// addresses; kept forever they filled a smaller card's video memory over a few missions). A colour target the game
+// may still read is written back to RAM first. Never the displayed ones, or one with a write-back in flight.
+namespace {  // (on_no_memory: declared with g_dev)
+size_t drop_unused_scratch(u64 keep);
+size_t drop_unused_targets(u64 keep) {
+    size_t n = 0;
+    for (auto it = g_color.begin(); it != g_color.end();) {
+        if (it->used_epoch + keep >= g_epoch || it->pending || displayed(it->desc.color_base & (mem::kRamSize - 1))) {
+            ++it;
+            continue;
+        }
+        finish_readback(*it, true);
+        if (it->gl_dirty) download_color(*it);
+        g_dev->destroy_texture(it->tex);
+        it = g_color.erase(it);
+        ++n;
+    }
+    n += drop_unused_scratch(keep);
+    return n;
+}
+// (depth buffers and scratch images: no RAM copy to keep)
+size_t drop_unused_scratch(u64 keep) {
+    size_t n = 0;
+    for (auto it = g_zeta.begin(); it != g_zeta.end();)
+        if (it->used_epoch + keep < g_epoch) {
+            g_dev->destroy_texture(it->tex);
+            it = g_zeta.erase(it);
+            ++n;
+        } else {
+            ++it;
+        }
+    for (auto it = g_staging.begin(); it != g_staging.end();)
+        if (it->second.used_epoch + keep < g_epoch) {
+            if (it->second.tex) g_dev->destroy_texture(it->second.tex);
+            it = g_staging.erase(it);
+            ++n;
+        } else {
+            ++it;
+        }
+    return n;
+}
+// The device found no memory at all for an image (inside create_texture, mid-frame): drop at once whatever wasn't
+// used in the last two frames -- cached textures, depth buffers, scratch images (not colour targets: draws in
+// progress hold references to them) -- and let the device retry.
+void on_no_memory() {
+    size_t n = 0;
+    for (auto it = g_textures.begin(); it != g_textures.end();)
+        if (it->second.tex && it->second.epoch != ~0ull && it->second.epoch + 2 < g_epoch) {
+            g_dev->destroy_texture(it->second.tex);
+            it = g_textures.erase(it);
+            ++n;
+        } else {
+            ++it;
+        }
+    n += drop_unused_scratch(2);
+    std::fprintf(stderr, "[tex] out of memory: %zu unused textures and images dropped\n", n);
+}
+}  // namespace
+
 void flush() {
     static const bool report = std::getenv("GSQUAD_FPS") != nullptr;
     static int frames = 0;
@@ -4550,6 +4625,8 @@ void flush() {
                 ++n;
             } else
                 ++it;
+        const size_t nt = drop_unused_targets(keep);
+        if (mem_low && nt) std::fprintf(stderr, "[tex] video memory short: %zu unused render targets / images freed\n", nt);
         static const bool log_tex = std::getenv("GSQUAD_LOG_TEXTURES") != nullptr;
         if (log_tex || (mem_low && n))
             std::fprintf(stderr, "[tex] frame %llu: %zu cached, %zu dropped%s; targets %zu colour, %zu depth, %zu staging\n",

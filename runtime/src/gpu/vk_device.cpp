@@ -1013,6 +1013,7 @@ public:
         // Our own timeline: the queue already runs our submissions in order.
     }
     void release(Sync) override {}
+    void set_memory_handler(void (*fn)()) override { mem_handler_ = fn; }
     bool memory_low() override {
         std::lock_guard lk(mem_m_);
         const bool r = mem_low_;
@@ -1078,6 +1079,13 @@ private:
             for (const auto& b : blocks_) n += b && (c_.mem.memoryTypes[b->type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
             if (n >= fail_after) return nullptr;
         }
+        // (testing: GSQUAD_VK_TEST_NO_MEM=N -- no memory at all once N blocks exist: the out-of-memory path)
+        static const long long no_mem = std::getenv("GSQUAD_VK_TEST_NO_MEM") ? std::atoll(std::getenv("GSQUAD_VK_TEST_NO_MEM")) : -1;
+        if (no_mem >= 0) {
+            long long n = 0;
+            for (const auto& b : blocks_) n += b != nullptr;
+            if (n >= no_mem) return nullptr;
+        }
         if (vkAllocateMemory(dev_, &ai, nullptr, &m) != VK_SUCCESS) return nullptr;
         auto b = std::make_unique<MemBlock>();
         b->mem = m;
@@ -1093,10 +1101,30 @@ private:
     }
     // Memory for an image: a free range in a block of a fitting type, else a new block; video memory
     // types first, then the others the image allows.
+    // No memory anywhere: the texture cache drops what it can spare now (mem_handler_), the GPU finishes what it was
+    // doing, those frees run at once, and the image tries again; only then is it fatal.
     MemAlloc image_mem(const VkMemoryRequirements& mr) {
+        MemAlloc out;
+        if (image_mem_try(mr, out)) return out;
+        std::fprintf(stderr, "[vk] no memory for a %llu KB image: dropping unused textures and trying again\n",
+                     (unsigned long long)(mr.size >> 10));
+        const size_t n0 = later_.size();
+        if (mem_handler_) mem_handler_();
+        if (submitted_) wait_value(g_gpu_tl(), submitted_);  // (everything submitted done: nothing reads what was dropped)
+        std::vector<std::function<void()>> now(later_.begin() + std::ptrdiff_t(n0), later_.end());
+        later_.resize(n0);
+        for (auto& fn : now) fn();  // (only the dropped ones: not used by the recording still open)
+        collect();
+        if (image_mem_try(mr, out)) {
+            std::fprintf(stderr, "[vk] the image fits now (%zu freed)\n", now.size());
+            return out;
+        }
+        std::fprintf(stderr, "[vk] out of memory for a %llu KB image (video and system memory)\n", (unsigned long long)(mr.size >> 10));
+        std::abort();
+    }
+    bool image_mem_try(const VkMemoryRequirements& mr, MemAlloc& out) {
         std::lock_guard lk(mem_m_);
         const VkDeviceSize align = std::max<VkDeviceSize>(mr.alignment, 256);
-        MemAlloc out;
         for (int pass = 0; pass < 2; ++pass) {  // 0: video memory, 1: the rest (system memory)
             for (u32 t = 0; t < c_.mem.memoryTypeCount; ++t) {
                 if (!(mr.memoryTypeBits >> t & 1)) continue;
@@ -1127,12 +1155,11 @@ private:
                         std::fprintf(stderr, "[vk] video memory full: textures go to system memory (slower), unused ones are dropped\n");
                     }
                 }
-                return out;
+                return true;
             }
             mem_low_ = true;
         }
-        std::fprintf(stderr, "[vk] out of memory for a %llu KB image (video and system memory)\n", (unsigned long long)(mr.size >> 10));
-        std::abort();
+        return false;
     }
     void free_mem(const MemAlloc& a) {
         if (!a.block) return;
@@ -2058,6 +2085,7 @@ private:
     std::unordered_map<u64, VkSampler> samplers_;
     std::unordered_map<u64, VkSampler> coarse_samplers_;  // (the first of each filter / wrap combination: shared near the cap)
     u32 custom_samplers_ = 0;
+    void (*mem_handler_)() = nullptr;  // (set_memory_handler)
     bool mid_stream_ = false;  // (stream() waiting for a ring chunk, inside a draw being set up)
     VkPipeline clear_pipes_[16][2] = {};
     VkShaderModule clear_vs_ = VK_NULL_HANDLE, clear_fs_ = VK_NULL_HANDLE;

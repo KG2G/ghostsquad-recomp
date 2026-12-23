@@ -221,6 +221,8 @@ void start(const std::string& dir) {
     if (_wfreopen(log.c_str(), L"a", stderr)) std::setvbuf(stderr, nullptr, _IONBF, 0);
     if (FILE* o = _wfreopen(log.c_str(), L"a", stdout)) std::setvbuf(o, nullptr, _IONBF, 0);
     SetUnhandledExceptionFilter(on_exception);
+    // (the C runtime's FILE limit: 512 by default; the game keeps many files open and we open our own on top)
+    _setmaxstdio(8192);
 #else
     const int file = open(log.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
     if (file >= 0) {
