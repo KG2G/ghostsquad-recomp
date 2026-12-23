@@ -2,8 +2,9 @@
 # Builds dist/GhostSquad-recomp-x86_64.AppImage inside the Ubuntu 22.04 container
 # (tools/appimage/Dockerfile). Needs docker and the generated code (generated/).
 set -e
-# GSQUAD_WII=1: with the Wii extras (Wii file import, Ninja mode), as dist/GhostSquad-recomp-wii-*.
-if [ "$GSQUAD_WII" = 1 ]; then wii=ON; tag=-wii; else wii=OFF; tag=; fi
+# The Wii extras (Wii file import; Training, Ninja, Paradise) are in every build; GSQUAD_WII=0 leaves them out
+# (dist/GhostSquad-recomp-nowii-*, for testing).
+if [ "$GSQUAD_WII" = 0 ]; then wii=OFF; tag=-nowii; else wii=ON; tag=; fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 # Known shaders from the local cache (work/shadercache), built at startup by fresh installs.
 python3 "$root/tools/make_shader_seed.py" || echo "warning: no shader seed (fresh installs compile shaders while playing)"

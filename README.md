@@ -27,8 +27,8 @@ recompiled from.
   cursor, or your own image).
 - **Display weapon** (new, only in this port): each player's gun shown in their corner of the screen, following the
   aim, kicking back at each shot and reloading in place.
-- **The Wii version's extras** (Wii builds, with your own Wii disc): its Training mode (Combat Exercise, Shooting
-  Match, Quick Hit), Ninja mode and Paradise mode -- see [Wii builds](#wii-builds).
+- **The Wii version's extras** (with your own Wii disc): its Training mode (Combat Exercise, Shooting Match, Quick
+  Hit), Ninja mode and Paradise mode -- see [The Wii version's modes](#the-wii-versions-modes).
 - **IC cards**: the cabinet's card readers, emulated. Each player's card keeps their name, rank, mission levels,
   weapons and costumes from game to game.
 - **Recoil / force feedback**: RS3 Reaper light guns driven directly (recoil, ammo LEDs, slide, rumble; no other
@@ -72,12 +72,12 @@ and that folder can be moved or copied as a whole; for a folder elsewhere, a one
 per-user folder points the program to it.
 Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.md).
 
-### Wii builds
+### The Wii version's modes
 
-The files named `GhostSquad-recomp-wii-...` are the same game plus the Wii version's extra modes, made from your own
-copy of **Ghost Squad for Wii (USA, RGSE8P)**. **No Wii data is included** either.
+Optional: the Wii version's extra modes, made from your own copy of **Ghost Squad for Wii (USA, RGSE8P)**.
+**No Wii data is included** either.
 
-1. Extract your disc with an Wii disc extraction tool or Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc). Disc images
+1. Extract your disc with a Wii disc extraction tool or Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc). Disc images
    can't be read directly: they are encrypted.
 2. In the launcher's **Game files** page, pick that folder under *Extracted Wii disc* and press **Import** (the
    game's `sys/main.dol` is checked, SHA-1 `3c68fc28ef606bd260c06267077202b4b468b17f`).
@@ -87,8 +87,6 @@ copy of **Ghost Squad for Wii (USA, RGSE8P)**. **No Wii data is included** eithe
    - **Ninja**: the enemies, bosses, props and voice lines turned into the Wii's Ninja mode; shuriken and the ninja
      costume for every player.
    - **Paradise**: the Wii's Paradise mode, with the dolphin water gun.
-
-The Wii builds update to Wii builds, the others to the others.
 
 ### Launcher
 
