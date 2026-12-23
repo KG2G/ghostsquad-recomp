@@ -143,8 +143,9 @@ const std::vector<Option> kOptions = {
     // Game options (games/ghostsquad/hooks.cpp apply_game_options): written over the game's settings while playing.
 #ifdef GSQUAD_WII  // (the Wii modes: work in progress, CMake option GSQUAD_WII)
     {"game_mode", "GSQUAD_GAME_MODE", "Game", "Game mode",
-     "Arcade: the game as in the arcade.\nTraining: the Wii version's Training menu (Start opens it): Combat Exercise, a "
-     "short part of mission 1 for one player at a level of your choice, played without the crosshair. Free play.\n"
+     "Arcade: the game as in the arcade.\nTraining: the Wii version's Training menu: Combat Exercise (a short part of "
+     "mission 1 for one player at a level of your choice), Shooting Match and Quick Hit on the firing range, taking "
+     "turns; played without the crosshair. Free play.\n"
      "Ninja / Paradise: the Wii version's modes, converted from your own Wii "
      "files: their enemies, bosses, props and voice lines, every player with the mode's weapon (shuriken / water gun) and "
      "in Ninja mode the ninja costume; Start goes straight to the mission select (no IC card, no profile). Import the "
