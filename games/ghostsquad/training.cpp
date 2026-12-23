@@ -614,7 +614,8 @@ void load_music() {
 // The menus' sounds, as the Wii's (snd/system_se.csb of the Wii import: the cursor on a choice, a choice made), and the
 // Shooting Match's (system_se: panels opening / closing, the 3-2-1 beeps, the clock's last seconds and the result's
 // count, a result row coming up; se_sansou.csb: the door kick under its "Quit").
-enum Sound { kSndCursor, kSndChoose, kSndWindow, kSndCount, kSndTime, kSndRow, kSndKick, kSndBuzz, kSndN };
+constexpr unsigned kQMedalAt = 34;  // Quick Hit: vblanks into the stage table until the newest medal comes in (its sound 10 later)
+enum Sound { kSndCursor, kSndChoose, kSndWindow, kSndCount, kSndTime, kSndRow, kSndKick, kSndBuzz, kSndMedal, kSndN };
 std::mutex g_snd_m;
 std::shared_ptr<const std::vector<float>> g_snd[kSndN];
 void load_sounds() {
@@ -626,9 +627,16 @@ void load_sounds() {
         } catch (const std::exception& e) {
             std::fprintf(stderr, "[training] sounds (%s): %s\n", f, e.what());
         }
+    // GSQUAD_TRAINING_DUMP_SOUNDS=dir (testing): every sound read, as raw mono s16 at 22.05 kHz
+    if (const char* dd = std::getenv("GSQUAD_TRAINING_DUMP_SOUNDS")) {
+        std::error_code ec;
+        fs::create_directories(dd, ec);
+        for (const auto& [nm, pcm] : all)
+            if (FILE* o = std::fopen((fs::path(dd) / (nm + ".raw")).string().c_str(), "wb")) std::fwrite(pcm.data(), 2, pcm.size(), o), std::fclose(o);
+    }
     const char* names[kSndN] = {"select_cursol_ido.wav", "select_kettei.wav", "window_open_close_012.wav", "select_count_down.wav",
                                 "event_time_count_down.wav", "clear_hyouji_1.wav", "door_kick.wav",
-                                "sippai_buzzer_02.wav"};
+                                "sippai_buzzer_02.wav", "syoukaku_item_get.wav"};
     int n = 0;
     for (int k = 0; k < kSndN; ++k) {
         const auto it = all.find(names[k]);
@@ -2336,13 +2344,19 @@ void run_quick() {
             if (t >= 30) qstep(QP::kTable), sound(kSndWindow);
             break;
         case QP::kTable:
+            if (t == kQMedalAt + 10) sound(kSndMedal);
+            {  // (block for the static below)
+                // GSQUAD_TEST_QUICK_TABLE_HOLD=n (testing): the table takes no Action before n vblanks (scripts press it at once)
+                static const unsigned long table_hold =
+                    std::getenv("GSQUAD_TEST_QUICK_TABLE_HOLD") ? std::strtoul(std::getenv("GSQUAD_TEST_QUICK_TABLE_HOLD"), nullptr, 10) : 8;
             for (int p = 0; p < 2; ++p)
-                if ((g_q.players & (1u << p)) && t >= 8 && (g_ptr[size_t(p)].action || g_ptr[size_t(p)].start)) {
+                if ((g_q.players & (1u << p)) && t >= table_hold && (g_ptr[size_t(p)].action || g_ptr[size_t(p)].start)) {
                     sound(kSndWindow);
                     ++g_q.stage;
                     qturn(0);
                     break;
                 }
+            }
             break;
         case QP::kRankIn:
             if (t >= 40) qstep(QP::kRank);
@@ -2442,7 +2456,7 @@ void draw_qtargets(Draw& d) {
 // TRAINING.gvx sprites of Quick Hit
 enum : int {
     kQhStage = 77, kQhFinal = 53, kQhTotal = 7, kQhPlus = 97, kQhMinus = 132, kQhCell = 14, kQhRow = 13, kQhWin = 15,
-    kQhDash = 8, kQhBlue = 101, kQhRed = 100, kQhCross = 99, kQh10p = 59, kQh20p = 58, kQhM30p = 57,
+    kQhDash = 8, kQhMedal = 16, kQhBlue = 101, kQhRed = 100, kQhCross = 99, kQh10p = 59, kQh20p = 58, kQhM30p = 57,
 };
 int qh_head_digit(int n) { return n <= 4 ? 137 - n : 43; }        // 1 -> 136 .. 4 -> 133, 5 -> 43
 int qh_big_stage_digit(int n) { return 152 - n; }                 // "Stage n": 1 -> 151 .. 4 -> 148
@@ -2454,53 +2468,89 @@ void ag_digits(Draw& d, long v, float right, float y, float scale) {  // (ANIME_
     const std::string s = std::to_string(v);
     float x = right;
     for (auto it = s.rbegin(); it != s.rend(); ++it)
-        if (size_t(180) < g_ag_sheet.spr.size()) x -= 31 * scale, d.sprite(g_ag_sheet, 180 - (*it - '0'), x, y, scale);
+        if (size_t(180) < g_ag_sheet.spr.size()) {  // (31-wide cells, glyph in the middle; the Wii sets them 17 apart)
+            const int n = 180 - (*it - '0');
+            x -= 17 * scale;
+            d.sprite(g_ag_sheet, n, x + 8.5f * scale - d.width(g_ag_sheet, n, scale) / 2, y, scale);
+        }
 }
 // "Stage n" / "Final Stage" centred on (320, y)
-void qh_stage_label(Draw& d, int stage, float y, float a = 1) {
+void qh_stage_label(Draw& d, int stage, float y, float a = 1, float size = 1) {
     const Sheet& s = g_tr_sheet;
     if (stage >= 4) {
-        d.centred(s, kQhFinal, 320, y, 0.78f, alpha(a));
+        d.centred(s, kQhFinal, 320, y, 0.78f * size, alpha(a));
         return;
     }
-    const float k = 0.75f, w = d.width(s, kQhStage, k) + d.width(s, qh_big_stage_digit(stage + 1), k) + 4;
+    const float k = 0.75f * size, w = d.width(s, kQhStage, k) + d.width(s, qh_big_stage_digit(stage + 1), k) + 4;
     d.sprite(s, kQhStage, 320 - w / 2, y - 30 * k, k, alpha(a));
     d.sprite(s, qh_big_stage_digit(stage + 1), 320 + w / 2 - d.width(s, qh_big_stage_digit(stage + 1), k), y - 30 * k, k, alpha(a));
 }
-// The stage table (between stages and under the rank): 1P-4P x stages 1-5 and Total, the best of each stage marked.
-void qh_table(Draw& d, float y0, float a) {
+// The stage table (between stages and under the rank), as the Wii's: 1P-4P x stages 1-5 and Total, six equal columns of
+// blue cells (TRAINING sprite 14's inside) between thin light lines; numbers right-aligned in ANIME_GAME's white digits,
+// "-" for who doesn't play a stage that was played, nothing in the stages still to come; each played stage's best score
+// with its medal (16) at the cell's left. y0: the header's centre. mt: vblanks since the newest stage's medal came in
+// (< 0: not yet). As the Wii (video, 30 fps): it fades in from a little larger over 12 vblanks, then glints white (its
+// light, 15, added) 18 vblanks after it began and every 30 after that, each glint gone in 8.
+void qh_table(Draw& d, float y0, float a, long mt) {
     const Sheet& s = g_tr_sheet;
-    const float x0 = 167, colw = 59, totw = 73, rowh = 29, hy = y0;
-    const float gy = y0 + 14, gx1 = x0 + 5 * colw + totw;
-    d.sprite(s, kQhCell, x0, gy, 1, alpha(a * 0.95f), gx1 - x0, 4 * rowh);
-    for (int c = 0; c <= 6; ++c) {  // the grid's lines
-        const float x = c < 6 ? x0 + float(c) * colw : gx1;
-        d.solid(x - 0.5f, gy, x + 0.5f, gy + 4 * rowh, rgba(255, 255, 255, int(200 * a)));
+    constexpr float x0 = 181, x1 = 514, rowh = 26.7f;
+    const float colw = (x1 - x0) / 6, gy = y0 + 13;
+    const Sprite& cp = s.spr[kQhCell];
+    if (cp.tex >= 0) {  // (the cell sprite's blue inside, stretched over the grid)
+        const auto& ct = s.tex[size_t(cp.tex)];
+        const float u0 = (float(cp.x0) + 4) / float(ct->w), u1 = (float(cp.x1) - 4) / float(ct->w);
+        const float v0 = (float(cp.y0) + 8) / float(ct->h), v1 = (float(cp.y0) + 30) / float(ct->h);
+        for (int r = 0; r < 4; ++r)
+            for (int c = 0; c < 6; ++c)
+                d.quad(ct, x0 + float(c) * colw, gy + float(r) * rowh, x0 + float(c + 1) * colw, gy + float(r + 1) * rowh, u0, v0, u1, v1,
+                       rgba(255, 255, 255, int(255 * a)));
     }
-    for (int r = 0; r <= 4; ++r) d.solid(x0, gy + float(r) * rowh - 0.5f, gx1, gy + float(r) * rowh + 0.5f, rgba(255, 255, 255, int(200 * a)));
-    for (int c = 0; c < 5; ++c) d.centred(s, qh_head_digit(c + 1), x0 + (float(c) + 0.5f) * colw, hy, 0.6f, alpha(a));
-    d.centred(s, kQhTotal, x0 + 5 * colw + totw / 2, hy, 0.6f, alpha(a));
+    const uint32_t line = rgba(200, 210, 220, int(230 * a));
+    for (int c = 0; c <= 6; ++c) d.solid(x0 + float(c) * colw - 0.6f, gy, x0 + float(c) * colw + 0.6f, gy + 4 * rowh, line);
+    for (int r = 0; r <= 4; ++r) d.solid(x0, gy + float(r) * rowh - 0.6f, x1, gy + float(r) * rowh + 0.6f, line);
+    for (int c = 0; c < 5; ++c) d.centred(s, qh_head_digit(c + 1), x0 + (float(c) + 0.5f) * colw, y0, 0.75f, alpha(a));
+    d.centred(s, kQhTotal, x0 + 5.5f * colw, y0, 0.75f, alpha(a));
+    for (int p = 0; p < 4; ++p) d.centred(s, qh_label(p), x0 - 31, gy + (float(p) + 0.5f) * rowh, 0.6f, alpha(a));
     if (a < 1) return;
-    long best[5];
-    for (int c = 0; c < 5; ++c) {
-        best[c] = -1;
-        for (int p = 0; p < 2; ++p)
-            if (g_q.done[size_t(p)][size_t(c)]) best[c] = std::max(best[c], g_q.sc[size_t(p)][size_t(c)]);
-    }
-    for (int p = 0; p < 4; ++p) {
-        const float ry = gy + (float(p) + 0.5f) * rowh;
-        d.centred(s, qh_label(p), x0 - 35, ry, 0.5f);
-        const bool joined = p < 2 && (g_q.players & (1u << p));
-        for (int c = 0; c < 6; ++c) {
-            const float cx0 = x0 + float(c) * colw, cx1 = c < 5 ? cx0 + colw : gx1;
-            const bool has = joined && (c == 5 ? g_q.done[size_t(p)][0] : g_q.done[size_t(p)][size_t(c)]);
-            if (!has) {
-                d.sprite(s, kQhDash, (cx0 + cx1) / 2 - 12, ry - 8, 0.8f);
+    // the stages played so far (by everyone who plays) and each one's best
+    int played = 0;
+    while (played < 5 && g_q.done[size_t(g_q.cur)][size_t(played)]) ++played;
+    for (int p = 0; p < 2; ++p)
+        if (g_q.players & (1u << p)) {
+            int n = 0;
+            while (n < 5 && g_q.done[size_t(p)][size_t(n)]) ++n;
+            played = std::max(played, n);
+        }
+    for (int c = 0; c < 6; ++c) {
+        if (c < 5 && c >= played) continue;  // (still to come: empty)
+        long best = -1;
+        if (c < 5)
+            for (int p = 0; p < 2; ++p)
+                if ((g_q.players & (1u << p)) && g_q.done[size_t(p)][size_t(c)]) best = std::max(best, g_q.sc[size_t(p)][size_t(c)]);
+        const float cx0 = x0 + float(c) * colw, cx1 = cx0 + colw;
+        for (int p = 0; p < 4; ++p) {
+            const float ry = gy + (float(p) + 0.5f) * rowh;
+            const bool joined = p < 2 && (g_q.players & (1u << p));
+            if (!joined || (c < 5 && !g_q.done[size_t(p)][size_t(c)])) {
+                d.solid((cx0 + cx1) / 2 - 18, ry - 1, (cx0 + cx1) / 2 + 18, ry + 1, kWhite);
                 continue;
             }
             const long v = c == 5 ? qtotal(p) : g_q.sc[size_t(p)][size_t(c)];
-            if (c < 5 && v == best[c] && best[c] > 0) d.centred(s, kQhWin, cx0 + 9, ry, 0.55f);
-            ag_digits(d, v, cx1 - 4, ry - 8, 0.3f);
+            const bool newest = c == played - 1;
+            if (c < 5 && v == best && (!newest || mt >= 0)) {
+                const float in = newest ? clamp01(double(mt) / 12) : 1;
+                d.centred(s, kQhMedal, cx0 + 11, ry, 1.15f - 0.15f * in, alpha(in));
+                if (newest && mt >= 18) {  // (the glint)
+                    const float g = 1 - clamp01(double((mt - 18) % 30) / 8);
+                    if (g > 0) {
+                        d.add = true;
+                        d.centred(s, kQhWin, cx0 + 11, ry, 1.0f, rgba(255, 255, 255, int(255 * g)));
+                        d.centred(s, kQhMedal, cx0 + 11, ry, 1.0f, rgba(255, 255, 255, int(255 * g)));
+                        d.add = false;
+                    }
+                }
+            }
+            ag_digits(d, v, cx1 - 4, ry - 13.5f, 0.66f);
         }
     }
 }
@@ -2546,9 +2596,19 @@ void draw_quick(Draw& d) {
     d.clip_ext = 0;
     // the popups (+N white, -30 with a red minus), and the run of hits
     for (const QPopup& p : g_q.pops) {
-        d.sprite(s, p.pts < 0 ? kQhMinus : kQhPlus, p.x - 40, p.y - 20, 1, p.pts < 0 ? rgba(255, 40, 40) : kWhite);
+        // (the Wii's size, ~21 px high, each glyph at its own width: they overlapped at 20 apart)
+        constexpr float k = 0.7f, gap = 1;
         const std::string v = std::to_string(std::abs(p.pts));
-        for (size_t i = 0; i < v.size(); ++i) d.sprite(s, qh_pop_digit(v[i] - '0'), p.x - 20 + 20 * float(i), p.y - 20, 1);
+        const int sign = p.pts < 0 ? kQhMinus : kQhPlus;
+        float w = d.width(s, sign, k);
+        for (char c : v) w += gap + d.width(s, qh_pop_digit(c - '0'), k);
+        float x = p.x - w / 2;
+        d.sprite(s, sign, x, p.y - 14, k, p.pts < 0 ? rgba(255, 40, 40) : kWhite);
+        x += d.width(s, sign, k) + gap;
+        for (char c : v) {
+            d.sprite(s, qh_pop_digit(c - '0'), x, p.y - 14, k);
+            x += d.width(s, qh_pop_digit(c - '0'), k) + gap;
+        }
     }
     if ((st == QP::kRun || st == QP::kTail) && g_q.combo >= 2) {
         char n[8];
@@ -2589,15 +2649,15 @@ void draw_quick(Draw& d) {
     if (st == QP::kDark || st == QP::kResult || st == QP::kResultWait) {
         d.wide_fill(rgba(0, 0, 0, int(180 * (st == QP::kDark ? fade_k(t, 22) : 1))));
         if (st != QP::kDark) {
-            qh_stage_label(d, g_q.stage, 152);
+            qh_stage_label(d, g_q.stage, 155, 1, 1.2f);  // (sizes as the Wii's: label ~36 px high, digits ~39 set close)
             const std::string v = std::to_string(g_q.shown);
-            const float step = 50, x0 = 320 - step * float(v.size()) / 2;
-            for (size_t i = 0; i < v.size(); ++i) d.centred(s, qh_big_digit(v[i] - '0'), x0 + step * (float(i) + 0.5f), 231, 0.75f);
+            const float step = 40, x0 = 320 - step * float(v.size()) / 2;
+            for (size_t i = 0; i < v.size(); ++i) d.centred(s, qh_big_digit(v[i] - '0'), x0 + step * (float(i) + 0.5f), 229, 1.1f);
         }
     }
     if (st == QP::kTableIn || st == QP::kTable) {
         d.wide_fill(rgba(0, 0, 0, 180));
-        qh_table(d, 168, st == QP::kTableIn ? fade_k(t, 30) : 1);
+        qh_table(d, 170, st == QP::kTableIn ? fade_k(t, 30) : 1, st == QP::kTable ? long(t) - long(kQMedalAt) : -1);
         if (st == QP::kTable) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
     }
     if (st == QP::kRankIn || st == QP::kRank || st == QP::kChoose || st == QP::kChosen) {
@@ -2625,7 +2685,7 @@ void draw_quick(Draw& d) {
                 }
             }
         }
-        if (st == QP::kRankIn || st == QP::kRank) qh_table(d, 278, a);
+        if (st == QP::kRankIn || st == QP::kRank) qh_table(d, 278, a, long(t) + 12);
         if (st == QP::kRank) help_bar(d, kTmPrompt, s, 128.5f, 402, true);
         if (st == QP::kChoose || st == QP::kChosen) {
             for (int i = 0; i < 2; ++i) {
