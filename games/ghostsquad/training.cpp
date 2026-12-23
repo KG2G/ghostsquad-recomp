@@ -2653,8 +2653,9 @@ void draw_quick(Draw& d) {
         if (st != QP::kDark) {
             qh_stage_label(d, g_q.stage, 155, 1, 1.2f);  // (sizes as the Wii's: label ~36 px high, digits ~39 set close)
             const std::string v = std::to_string(g_q.shown);
-            const float step = 40, x0 = 320 - step * float(v.size()) / 2;
-            for (size_t i = 0; i < v.size(); ++i) d.centred(s, qh_big_digit(v[i] - '0'), x0 + step * (float(i) + 0.5f), 229, 1.1f);
+            // (glyphs ~49 wide in their 78-wide sprites: 46 at this size, set 48 apart; ~44 high as the Wii's)
+            const float step = 48, x0 = 320 - step * float(v.size()) / 2;
+            for (size_t i = 0; i < v.size(); ++i) d.centred(s, qh_big_digit(v[i] - '0'), x0 + step * (float(i) + 0.5f), 229, 0.93f);
         }
     }
     if (st == QP::kTableIn || st == QP::kTable) {
