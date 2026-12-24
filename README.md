@@ -11,8 +11,9 @@ readers) and the media board.
 |---|---|---|
 | `ghostsqu.zip` (containing `317-0398-com.pic`) | the security PIC | `eaa6663cfc49a7bda0ee60844f9d710c99a2b48a` (`317-0398-com.pic`) |
 | `gdx-0012a.chd` | the GD-ROM | `d14adac9cdfd8095362fa9600c50bf038d4e5a99` (CHD data hash) |
+| *Optional:* extracted Wii disc, **Ghost Squad (USA, RGSE8P)** | only for the [Wii version's modes](#the-wii-versions-modes) | `3c68fc28ef606bd260c06267077202b4b468b17f` (`sys/main.dol`) |
 
-The installer checks both, decrypts and unpacks the game, then checks the game executable
+The installer checks the first two, decrypts and unpacks the game, then checks the game executable
 (`vsg.xbe`, SHA-1 `0359561d1f4a1638e52c0dd10a03651c8ad39782`) against the one this code was
 recompiled from.
 
