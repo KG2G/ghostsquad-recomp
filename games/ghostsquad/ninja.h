@@ -19,6 +19,9 @@ bool hud_texture(std::vector<uint8_t>& now, std::vector<uint8_t>& orig);
 void dxt5_block(const uint8_t (*t)[4], uint8_t* o);
 // Sets the program's enemy part bone lists to the converted models' (once; when Ninja mode's files are in use).
 void patch_program();
+// A converted media file's name for now (Ninja's mission 2 takes its own swat set); swat_tono: that set is in use.
+std::string media_name(const std::string& name);
+bool swat_tono();
 // Convert now (wii: the imported files folder, media: the arcade media folder, xbe: the arcade program; mode: the
 // Wii mode, "ninja" or "paradise").
 bool convert(const std::filesystem::path& wii, const std::filesystem::path& media, const std::filesystem::path& xbe,
