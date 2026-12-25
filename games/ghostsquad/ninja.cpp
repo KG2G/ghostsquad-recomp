@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -42,7 +43,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 64;
+constexpr int kVersion = 66;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -126,6 +127,11 @@ struct SetSpec {
     const char* name;  // objset_chr_<name>.gos / texset_chr_<name>.gts / mdl_chr_<name>.bin / tex_chr_<name>.bin
     uint32_t setid;
     std::vector<std::pair<int, uint32_t>> models;  // (Wii entry, arcade descriptor)
+    // (a variant: the Wii mode's own files objset_chr_<gos>.gos / texset_chr_<gts>.gts, written as mdl_chr_<out>.bin /
+    //  tex_chr_<out>.bin and served in place of <name>'s when the mode uses them: media_name)
+    const char* gos = nullptr;
+    const char* gts = nullptr;
+    const char* out = nullptr;
 };
 const std::vector<SetSpec>& set_specs() {
     static const std::vector<SetSpec> v = [] {
@@ -137,6 +143,9 @@ const std::vector<SetSpec>& set_specs() {
         // (as the Wii's enemy type table 0x803fbffc +0x24 pairs them: SWAT_C_R = entry 2, the kunoichi -- her cries
         //  follow the type, hooks.cpp ninja_cry; K_SWAT_C / K_SWAT_C_R = entries 0 / 1, jyounin)
         r.push_back({"swat", 27, {{2, 0x2ccfb8}, {0, 0x2ccfdc}, {1, 0x2cd000}}});
+        // (Ninja's mission 2: the same set with the lord, tono, as entry 2 -- the Wii's set loaders 0x800455a0 /
+        //  0x800459c8 take these files for stage 1)
+        r.push_back({"swat", 27, {{2, 0x2ccfb8}, {0, 0x2ccfdc}, {1, 0x2cd000}}, "ninja_swat_tono", "swat_tono", "swat_tono"});
         r.push_back({"kurofuku", 30, {{0, 0x2cd1d4}, {1, 0x2cd1f8}}});             // KUROFUKU_A/B -> asigaru
         r.push_back({"zimon", 33, {{3, 0x2ccf28}, {4, 0x2ccf4c},                   // HEISI_B/C -> kunoichi
                                    {0, 0x2cd438},                                  // ZIMON -> boss_tono_jmn
@@ -861,8 +870,8 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     // the same) stay the arcade's own: converted they only lose the arcade's materials (McCoy came out shiny).
     SetSpec spec = spec_in;
     {
-        const std::string g = std::string("objset_chr_") + spec_in.name + ".gos";
-        const Bytes nb = fs::exists(wii / "mdl" / g) ? read_file(wii / "mdl" / g) : Bytes{}, jb = read_file(wii / "mdl" / g_mode / g);
+        const std::string g = std::string("objset_chr_") + spec_in.name + ".gos", gj = spec_in.gos ? std::string("objset_chr_") + spec_in.gos + ".gos" : g;
+        const Bytes nb = fs::exists(wii / "mdl" / g) ? read_file(wii / "mdl" / g) : Bytes{}, jb = read_file(wii / "mdl" / g_mode / gj);
         const auto ne = nb.empty() ? decltype(set_entries(jb)){} : set_entries(nb), je = set_entries(jb);
         auto name_of = [](const View& e) { std::string r; for (size_t k = 0; k < 0x40 && e.u8(k); ++k) r += char(e.u8(k)); return r; };
         std::vector<std::pair<int, uint32_t>> keep;
@@ -883,8 +892,12 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         spec.models = std::move(keep);
     }
     if (spec.models.empty()) return;
-    const std::string gos = std::string("objset_chr_") + spec.name + ".gos", gts = std::string("texset_chr_") + spec.name + ".gts",
-                      mdl = std::string("mdl_chr_") + spec.name + ".bin", tex = std::string("tex_chr_") + spec.name + ".bin";
+    const std::string gos = std::string("objset_chr_") + (spec.gos ? spec.gos : spec.name) + ".gos",
+                      gts = std::string("texset_chr_") + (spec.gts ? spec.gts : spec.name) + ".gts",
+                      normal_gos = std::string("objset_chr_") + spec.name + ".gos",
+                      mdl = std::string("mdl_chr_") + spec.name + ".bin", tex = std::string("tex_chr_") + spec.name + ".bin",
+                      out_mdl = std::string("mdl_chr_") + (spec.out ? spec.out : spec.name) + ".bin",
+                      out_tex = std::string("tex_chr_") + (spec.out ? spec.out : spec.name) + ".bin";
     const uint32_t setid = spec.setid;
     std::vector<Model> models;
     for (const auto& [wi, d] : spec.models) models.push_back(model_at(xbe, d, setid));
@@ -1175,7 +1188,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
         std::map<int, std::array<float, 3>> own_ref;
         bool exact = false;
         try {
-            const Bytes nb = read_file(wii / "mdl" / gos);
+            const Bytes nb = read_file(wii / "mdl" / normal_gos);
             const auto ne = set_entries(nb);
             const size_t wi = size_t(spec.models[k].first);
             if (wi < ne.size()) own_ref = NN(ne[wi].second.sub(0x40, ne[wi].second.n - 0x40)).joints(), exact = !own_ref.empty();
@@ -1340,7 +1353,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
             // (the Wii's front faces wind the other way round from the arcade's: else the inside is drawn)
             std::swap(o.v[1], o.v[2]);
             if (const char* od = std::getenv("GSQUAD_NINJA_OBJ")) {  // (test: the triangles per part, bind pose)
-                std::FILE* f = std::fopen((std::string(od) + "/" + spec.name + "_" + std::to_string(k) + ".txt").c_str(), "a");
+                std::FILE* f = std::fopen((std::string(od) + "/" + (spec.out ? spec.out : spec.name) + "_" + std::to_string(k) + ".txt").c_str(), "a");
                 if (f) {
                     std::fprintf(f, "%u %d", parts[part].obj & 0xffff, tri.mat);
                     for (const auto& vv : o.v) std::fprintf(f, " %g %g %g", vv.pos[0], vv.pos[1], vv.pos[2]);
@@ -1416,7 +1429,7 @@ void convert_set(const fs::path& wii, const fs::path& media, const Xbe& xbe, con
     std::set<uint32_t> drop = material_textures(orig);
     for (uint32_t t : material_textures(out)) drop.erase(t);
     const Bytes tp = write_texpack(texs, origtex, setid, drop);
-    for (const auto& [name, data] : {std::pair<const std::string*, const Bytes*>{&mdl, &out}, std::pair<const std::string*, const Bytes*>{&tex, &tp}}) {
+    for (const auto& [name, data] : {std::pair<const std::string*, const Bytes*>{&out_mdl, &out}, std::pair<const std::string*, const Bytes*>{&out_tex, &tp}}) {
         std::ofstream f(dir / *name, std::ios::binary);
         f.write(reinterpret_cast<const char*>(data->data()), std::streamsize(data->size()));
         if (!f) throw Bad("can't write " + *name);
@@ -2463,9 +2476,10 @@ std::vector<TargetTri> range_target(const fs::path& wii, int entry) {
 // whole; sound id = cue << 16 | bank << 8 | 0xa9, the general bank 1):
 //   tones at 0xa44 + t * 0x40 (+2 u16 0x100 + sample, +9 transpose: -2 for 44.1 kHz samples, -14 for 22.05 kHz),
 //   samples at 0x75b4 + s * 0x14 {offset, loop start, sample count, flags (2 = Xbox ADPCM), stereo, u16 rate, bytes}.
-//   Crossbow cue 0x51 (script at 0x84d: tone 0x88, then 0x89) -> sample 0x98; reload cue 0x0d: tone 0x44 -> sample 0x25.
-// Each sample is rewritten in its own place (the Wii's are shorter: 22.05 kHz mono), the tones' transpose set for
-// 22.05 kHz and the crossbow cue made a single tone (the Wii plays the water pistol once). Checked byte for byte first.
+//   Crossbow cue 0x51 (script at 0x84d: two layers played together, tone 0x88 panned to one side and 0x89, a hair
+//   lower, to the other: a mono sample made stereo) -> sample 0x98; reload cue 0x0d: tone 0x44 -> sample 0x25.
+// Each sample is rewritten in its own place (the Wii's are shorter: 22.05 kHz mono) and the tones' transpose set for
+// 22.05 kHz (both crossbow layers: with one, the water pistol was heard on one side only). Checked byte for byte first.
 int16_t adpcm_step(int i) {
     static const int16_t k[89] = {
         7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
@@ -2631,7 +2645,11 @@ void convert_sounds(const fs::path& wii, const fs::path& media, const fs::path& 
                 put_sample(a, j.sample, j.tone, j.offset, j.bytes, it->second, j.wav);
                 ++done;
             }
-            a[0x84d + 4] = 0x81;  // the crossbow cue: its first tone is the last
+            // the crossbow cue's other layer (tone 0x89, the same sample on the other side): 22.05 kHz too
+            const size_t t2 = 0xa44 + size_t(0x89) * 0x40;
+            av.need(t2, 0x40);
+            if (av.le32(t2) >> 16 != 0x100 + 0x98 || av.u8(t2 + 9) != 0xfd) throw Bad("unexpected snd_gen.bin crossbow layer");
+            a[t2 + 9] = 0xf1;
         } catch (const std::exception& e) {
             std::fprintf(stderr, "[ninja] water gun sounds: not converted (%s)\n", e.what());
             a = before;
@@ -2920,7 +2938,7 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         const Xbe x(xbe);
         // A set that fails is left out (its enemies stay the arcade's); the others go on.
         int made = 0;
-        std::map<uint32_t, std::vector<int>> patches;
+        std::map<uint32_t, std::vector<int>> patches, tono_patches;
         // The arcade skeleton's proportions: the Wii guerrilla set's first model (the same joints as the arcade's).
         std::map<int, std::array<float, 3>> ref;
         try {
@@ -2930,15 +2948,17 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         } catch (const std::exception&) {
         }
         for (const SetSpec& spec : set_specs()) {
+            if (spec.gos && !fs::exists(wii / "mdl" / g_mode / (std::string("objset_chr_") + spec.gos + ".gos"), ec)) continue;  // (not this mode's)
             try {
                 std::map<uint32_t, std::vector<int>> p;
                 convert_set(wii, media, x, tmp, spec, p, ref);
-                patches.insert(p.begin(), p.end());
+                (spec.out ? tono_patches : patches).insert(p.begin(), p.end());
+                if (spec.out) continue;
                 ++made;
                 still_face(media, tmp, spec.name);
             } catch (const std::exception& e) {
-                std::fprintf(stderr, "[ninja] %s: not converted (%s)\n", spec.name, e.what());
-                for (const char* pre : {"mdl_chr_", "tex_chr_"}) fs::remove(tmp / (std::string(pre) + spec.name + ".bin"), ec);
+                std::fprintf(stderr, "[ninja] %s: not converted (%s)\n", spec.out ? spec.out : spec.name, e.what());
+                for (const char* pre : {"mdl_chr_", "tex_chr_"}) fs::remove(tmp / (std::string(pre) + (spec.out ? spec.out : spec.name) + ".bin"), ec);
             }
         }
         if (!made) throw Bad("no enemy set converted");
@@ -2975,14 +2995,15 @@ bool convert(const fs::path& wii, const fs::path& media, const fs::path& xbe, co
         } catch (const std::exception& e) {
             std::fprintf(stderr, "[ninja] weapon: not converted (%s)\n", e.what());
         }
-        {
-            std::ofstream f(tmp / "bones.txt");  // (entry address, the bones: patch_program)
-            for (const auto& [e, b] : patches) {
+        for (const auto& [file, pm] : {std::pair<const char*, const std::map<uint32_t, std::vector<int>>*>{"bones.txt", &patches},
+                                       {"bones_swat_tono.txt", &tono_patches}}) {
+            std::ofstream f(tmp / file);  // (entry address, the bones: patch_program / media_name)
+            for (const auto& [e, b] : *pm) {
                 f << e;
                 for (int a : b) f << ' ' << a;
                 f << '\n';
             }
-            if (!f) throw Bad("can't write bones.txt");
+            if (!f) throw Bad(std::string("can't write ") + file);
         }
         std::ofstream(tmp / "version.txt") << kVersion << '\n';
     } catch (const std::exception& e) {
@@ -3017,30 +3038,80 @@ bool hud_texture(std::vector<uint8_t>& now, std::vector<uint8_t>& orig) {
     return true;
 }
 
+namespace {
+using BoneLists = std::map<uint32_t, std::vector<uint32_t>>;  // part list entry -> its bones
+BoneLists read_bones(const fs::path& file) {
+    BoneLists r;
+    std::ifstream f(file);
+    std::string line;
+    while (std::getline(f, line)) {
+        std::istringstream ss(line);
+        uint32_t e = 0;
+        std::vector<uint32_t> b;
+        ss >> e;
+        for (int a; ss >> a;) b.push_back(uint32_t(a));
+        if (b.empty() || b.size() > 4 || e < 0x10000 || e >= 0x800000) continue;
+        r[e] = std::move(b);
+    }
+    return r;
+}
+void set_bones(const BoneLists& l) {
+    // (a part list entry: +8 object, +12 bone count, +16 the bones; in the program's data, RAM)
+    for (const auto& [e, b] : l) {
+        const uint32_t cnt = uint32_t(b.size());
+        std::memcpy(g_mem + e + 12, &cnt, 4);
+        std::memcpy(g_mem + e + 16, b.data(), 4 * b.size());
+    }
+}
+std::mutex g_bones_m;
+BoneLists g_bones, g_tono_bones, g_tono_undo;  // (undo: the entries the lord's set changes, as the normal set has them)
+std::atomic<bool> g_tono{false};
+}  // namespace
+
 void patch_program() {
     static std::once_flag once;
     std::call_once(once, [] {
         const fs::path dir = overlay_dir();
         if (dir.empty()) return;
-        std::ifstream f(dir / "bones.txt");
-        std::string line;
-        int n = 0;
-        while (std::getline(f, line)) {
-            std::istringstream ss(line);
-            uint32_t e = 0;
-            std::vector<uint32_t> b;
-            ss >> e;
-            for (int a; ss >> a;) b.push_back(uint32_t(a));
-            // (a part list entry: +8 object, +12 bone count, +16 the bones; in the program's data, RAM)
-            if (b.empty() || b.size() > 4 || e < 0x10000 || e >= 0x800000) continue;
-            const uint32_t cnt = uint32_t(b.size());
-            std::memcpy(g_mem + e + 12, &cnt, 4);
-            std::memcpy(g_mem + e + 16, b.data(), 4 * b.size());
-            ++n;
+        std::lock_guard<std::mutex> lk(g_bones_m);
+        g_bones = read_bones(dir / "bones.txt");
+        g_tono_bones = read_bones(dir / "bones_swat_tono.txt");
+        for (const auto& [e, b] : g_tono_bones) {
+            auto& u = g_tono_undo[e];
+            if (const auto it = g_bones.find(e); it != g_bones.end()) u = it->second;
+            else {  // (as in the program)
+                uint32_t cnt = 0;
+                std::memcpy(&cnt, g_mem + e + 12, 4);
+                u.resize(std::min<uint32_t>(cnt, 4));
+                std::memcpy(u.data(), g_mem + e + 16, 4 * u.size());
+            }
         }
-        std::fprintf(stderr, "[ninja] %d part bone lists set\n", n);
+        set_bones(g_bones);
+        std::fprintf(stderr, "[ninja] %zu part bone lists set\n", g_bones.size());
     });
 }
+
+// Ninja's mission 2 (stage id 1, game work +0x2C = 0x45848C, set when the mission's files load): the swat set with
+// the lord in place of the kunoichi, as the Wii loads it; its part bone lists swapped in with it (and back after).
+std::string media_name(const std::string& name) {
+    if (name != "mdl_chr_swat.bin" && name != "tex_chr_swat.bin") return name;
+    const fs::path dir = overlay_dir();
+    std::error_code ec;
+    const std::string alt = name.substr(0, 12) + "_tono.bin";
+    if (dir.empty() || !fs::is_regular_file(dir / alt, ec)) return name;
+    patch_program();
+    uint32_t stage = 0;
+    std::memcpy(&stage, g_mem + 0x45848C, 4);
+    const bool tono = stage == 1;
+    std::lock_guard<std::mutex> lk(g_bones_m);
+    if (name[0] == 'm' && tono != g_tono.load()) {  // (the bones go with the models)
+        set_bones(tono ? g_tono_bones : g_tono_undo);
+        g_tono = tono;
+        std::fprintf(stderr, "[ninja] swat set: %s\n", tono ? "the lord (mission 2)" : "the kunoichi");
+    }
+    return tono ? alt : name;
+}
+bool swat_tono() { return g_tono.load(); }
 
 fs::path overlay_dir() {
     static std::once_flag once;

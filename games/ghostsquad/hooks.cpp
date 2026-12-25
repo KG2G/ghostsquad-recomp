@@ -137,6 +137,7 @@ void apply_game_options() {
     }
 }
 
+void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args);  // (below)
 namespace {
 int cheat_setting(const char* env) {
     const char* e = std::getenv(env);
@@ -367,9 +368,9 @@ const WiiWeapon& wii_weapon() {
         const uint32_t mem = kernel::mm::pool_alloc(0x64 + 0x24);
         if (!mem) return r;
         for (uint32_t k = 0; k < 25; ++k) wr<uint32_t>(mem + 4 * k, words[k]);
-        // Single fire only (user): +0x5C = the firing modes the shot selector / HUD offer (bit n: n rounds a pull; the
-        // Wii's water gun 0x0A, shuriken 0x12) -> bit 1.
-        wr<uint32_t>(mem + 0x5C, 2);
+        // (+0x5C, the firing modes the shot selector / HUD offer: the Wii's, bit n = n rounds a pull: the water gun 0x0A,
+        // the shuriken 0x12. Single fire, plus the earned mode (+0x58: 3-round burst / full auto) while the player has
+        // earned rounds of it, from the GS gauge's reward (wii_loadout_id) -- as the arcade's own guns do.)
         for (uint32_t k = 0; k < 0x24; k += 4) wr<uint32_t>(mem + 0x64 + k, rd<uint32_t>(kCrossbowType + k));
         // HUD name / icon: the Wii's sprites added to the arcade's set (ninja.cpp convert_hud -> hud.txt), else the
         // crossbow's
@@ -443,25 +444,57 @@ bool wii_hud_rounds(Cpu& c) {
 // 0x107A9 / 0x207A9 (bank 7 cues 1 / 2 = X000_006Q / 007Q, male). The Wii plays each type's own cry list there
 // (list[0] / list[1]): the kunoichi types (63 / 64 = zimon set models 3 / 4, 67 = swat set model 2) have cues 3 / 4
 // (008Q / 009Q), which Ninja mode's VO_GENQ.csb makes women's cries (ninja.cpp convert_sounds); every other type 1 / 2.
-void ninja_cry(Cpu& c) {
-    static const bool on = ninja::overlay_dir().filename() == "ninja";
-    if (!on) return;
+// Enemy cries in the Wii modes, as the Wii's death/hit handler (0x800bfb04 = arcade fn_0006fe40) picks them: by the
+// enemy type's cry list (Wii type table 0x803fbffc +0x18; bank 3 = the arcade's bank 7 here). Women (types 63/64/67)
+// cry cues 3/4 (Ninja: convert_sounds put the Wii's women's lines there), the men's types 65-83 / 105 cues 1/2; the
+// Wii's other lists are its own boss banks (the arcade's cry stays), and a type with no list dies silently (the
+// President, the leaders, Havoc, Zimon, the guards, McCoy, Dingo). Ninja's mission 2 has the lord (tono) in place of
+// the kunoichi (ninja::swat_tono): a man's cry (the Wii: mode 2, stage 1, set 0x1b). The Wii also cries on a hit that
+// doesn't kill (its list's first cue after the hit sound); the arcade there plays the hit sound only (return 0x70306).
+int wii_cry_kind(uint8_t type) {  // 0 none, 1 man, 2 woman, 3 the arcade's own
+    if (type == 63 || type == 64 || type == 67) return type == 67 && ninja::swat_tono() ? 1 : 2;
+    if ((type >= 65 && type <= 83) || type == 105) return 1;
+    if ((type >= 94 && type <= 99) || type == 102 || type == 103 || type == 104 || type == 106) return 0;
+    return 3;
+}
+bool ninja_cry(Cpu& c) {
+    static const std::string mode = ninja::overlay_dir().filename().string();
+    if (mode != "ninja" && mode != "paradise") return false;
     const uint32_t ret = rd<uint32_t>(c.esp), id = rd<uint32_t>(c.esp + 4);
-    if ((ret != 0x000705fa && ret != 0x00070502 && ret != 0x00070539 && ret != 0x00070493) || (id != 0x107a9 && id != 0x207a9))
-        return;
-    if (!ram_addr(c.edi)) return;
-    const uint8_t type = rd<uint8_t>(c.edi + 0x0A);
-    const bool kunoichi = type == 63 || type == 64 || type == 67;
-    if (kunoichi) wr<uint32_t>(c.esp + 4, id + 0x20000);
     static const bool trace = std::getenv("GSQUAD_TRACE_NINJA") != nullptr;
-    if (trace) std::fprintf(stderr, "[ninja] cry %x: enemy type %u%s\n", id, type, kunoichi ? " (kunoichi)" : "");
+    // (a wound: hit sounds 0x3901A9 / 0x3A01A9 by the life left; 0x901A9 = the killing hit, its cry comes with the death)
+    if (ret == 0x00070306 && (id == 0x3901a9 || id == 0x3a01a9) && ram_addr(c.edi)) {
+        const uint8_t type = rd<uint8_t>(c.edi + 0x0A);
+        const int k = wii_cry_kind(type);
+        if (k == 1 || k == 2) {
+            const uint32_t cry = k == 2 && mode == "ninja" ? 0x307a9 : 0x107a9;
+            if (trace) std::fprintf(stderr, "[ninja] hit cry %x: enemy type %u\n", cry, type);
+            guest_call(c, 0x000d6590, {id});  // (the hit sound first, as the Wii)
+            guest_call(c, 0x000d6590, {cry});
+            c.esp += 4;  // (returned)
+            return true;
+        }
+        return false;
+    }
+    if ((ret != 0x000705fa && ret != 0x00070502 && ret != 0x00070539 && ret != 0x00070493) || (id != 0x107a9 && id != 0x207a9))
+        return false;
+    if (!ram_addr(c.edi)) return false;
+    const uint8_t type = rd<uint8_t>(c.edi + 0x0A);
+    const int k = wii_cry_kind(type);
+    if (trace) std::fprintf(stderr, "[ninja] cry %x: enemy type %u kind %d\n", id, type, k);
+    if (k == 0) {
+        c.esp += 4;  // (silent; returned)
+        return true;
+    }
+    if (k == 2 && mode == "ninja") wr<uint32_t>(c.esp + 4, id + 0x20000);
+    return false;
 }
 // The "can't fire" click (sound 0x3201A9, played by the weapon update fn_0001b850 at 0x1b9e3 for a pull that fired
 // nothing: an empty magazine, or a pull inside the fire interval): the mode's weapon keeps it for an empty magazine only.
 // Its interval is long (the shuriken's 14 vblanks), so quick pulls -- turbo's every 4 -- clicked between the throws,
 // heard as a reload sound (user). fn_000d6590(id), cdecl: skipped by popping the return address.
 bool wii_dry_click(Cpu& c) {
-    ninja_cry(c);
+    if (ninja_cry(c)) return true;
     // Ninja's shuriken never runs out (1000 rounds, kept), so its throws don't show as rounds used: the fire
     // routine's shot sound (fn_0001b850, return 0x1b928, the slot in ebp) counts them instead (outputs, held star).
     if (rd<uint32_t>(c.esp) == 0x0001b928) {
@@ -500,6 +533,24 @@ bool wii_held_gun(Cpu& c) {
     c.esp += 4;  // (returned)
     return true;
 }
+// The GS gauge's reward (fn_000cc630, every mode: a full gauge, 200 SWAT points, drops an item for the player that
+// earns rounds of the loadout weapon's earned firing mode: params +0x58 2-6 -> items 39-42 / 46; picked up,
+// fn_0001a200 adds the loadout params' +0x50 rounds) asks for the player's loadout weapon (fn_0009abd0: record +0xFC).
+// The Wii's modes make that the mode's weapon (Wii 0x800cbf10: Paradise 39, Ninja 43): the water gun earns 50 rounds
+// of 3-round burst, the shuriken 50 of full auto. Here only for those two calls (the others hand the loadout out).
+bool wii_mode_on();
+bool wii_loadout_id(Cpu& c) {
+    if (!wii_mode_on() || std::getenv("GSQUAD_TEST_WEAPON")) return false;
+    const uint32_t ret = rd<uint32_t>(c.esp);
+    if (ret != 0x000cc64f && ret != 0x0001a21b) return false;
+    const WiiWeapon& ww = wii_weapon();
+    if (!ww.id) return false;
+    static const bool trace = std::getenv("GSQUAD_TRACE_NINJA") != nullptr;
+    if (trace) std::fprintf(stderr, "[wii] GS gauge reward: loadout weapon %u (%s)\n", ww.id, ret == 0x000cc64f ? "item" : "rounds");
+    c.eax = ww.id;
+    c.esp += 4;  // (returned)
+    return true;
+}
 void wii_loadout() {
     static const bool on = !ninja::overlay_dir().empty() && !std::getenv("GSQUAD_TEST_WEAPON");  // (tests: that gun instead)
     if (!on) return;
@@ -508,10 +559,6 @@ void wii_loadout() {
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) == 0) continue;
         const uint32_t w = player_weapon(p);
-        // Single fire only (its parameters' rounds a pull, +0x54 = 1, as the Wii's): the shot selector would switch the
-        // slot (the XM-2119's) to its burst / earned full auto.
-        if (w && rd<uint32_t>(w) == ww.param && rd<int32_t>(w + 0x20) != rd<int32_t>(ww.param + 0x54))
-            wr<int32_t>(w + 0x20, rd<int32_t>(ww.param + 0x54));
         if (player_state(p) != 2) continue;
         if (!w || rd<uint32_t>(w) == ww.param || rd<int32_t>(rd<uint32_t>(w) + 0x60) >= 7) continue;
         // The slot: +0 parameters, +4 type entry, +8 weapon id, +0x0C rounds in the magazine, +0x20 rounds a pull.
@@ -1412,6 +1459,7 @@ bool guest_hook(Cpu& c, uint32_t entry) {
         case 0x0007f110: return mission_max_level(c);
         case 0x0002c000: return card_record_copy(c);
         case 0x00019fc0: return wii_weapon_lookup(c);
+        case 0x0009abd0: return wii_loadout_id(c);
         case 0x000c77c0: return wii_held_gun(c);
         case 0x00019690: return wii_hud_row(c);
         case 0x000197a0: return wii_hud_rounds(c);
