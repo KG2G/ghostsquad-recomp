@@ -14,12 +14,13 @@ namespace gsq::kernel::mm {
 
 namespace {
 
-constexpr u32 kPages = mem::kRamSize / kPage;
+constexpr u32 kPages = mem::kRamSize / kPage;      // the arcade's RAM
+constexpr u32 kAllPages = mem::kMemSize / kPage;  // + the extra RAM for virtual memory (gsq/memory.h)
 std::recursive_mutex g_lock;
-std::vector<bool> g_used(kPages, false);
+std::vector<bool> g_used(kAllPages, false);
 
 void mark(u32 phys, u32 bytes, bool used) {
-    for (u32 p = phys / kPage; p < (phys + bytes + kPage - 1) / kPage && p < kPages; ++p) g_used[p] = used;
+    for (u32 p = phys / kPage; p < (phys + bytes + kPage - 1) / kPage && p < kAllPages; ++p) g_used[p] = used;
 }
 u32 round_page(u32 v) { return (v + kPage - 1) & ~(kPage - 1); }
 
@@ -66,7 +67,8 @@ u32 alloc_pages(u32 bytes, u32 lowest, u32 highest, u32 align, bool top_down) {
     if (n == 0) return 0;
     align = std::max(align, kPage);
     const u32 lo = std::max(lowest, 0u) / kPage;
-    const u32 hi = std::min<u64>(u64(highest) + 1, mem::kRamSize) / kPage;  // exclusive
+    // (the extra RAM only when asked for by range: contiguous, system and stack memory stay in the arcade's RAM)
+    const u32 hi = std::min<u64>(u64(highest) + 1, lowest >= mem::kExtraBase ? mem::kMemSize : mem::kRamSize) / kPage;
     if (hi < lo + n) return 0;
     auto fits = [&](u32 start) {
         for (u32 i = 0; i < n; ++i)
@@ -156,7 +158,7 @@ KEXPORT(NtAllocateVirtualMemory) {
         const u32 b = base & ~0xFFFFu;
         const u32 len = round_page(base + size) - b;
         for (u32 p = b; p < b + len; p += kPage)
-            if (p >= mem::kRamSize || g_used[p / kPage]) return STATUS_CONFLICTING_ADDRESSES;
+            if (p >= mem::kMemSize || g_used[p / kPage]) return STATUS_CONFLICTING_ADDRESSES;
         mark(b, len, true);
         std::memset(host_ptr(b), 0, len);
         g_regions[b] = Region{len, protect, Region::Virtual};
@@ -165,7 +167,8 @@ KEXPORT(NtAllocateVirtualMemory) {
         return STATUS_SUCCESS;
     }
     const u32 len = round_page(size);
-    const u32 b = alloc_pages(len, 0x10000, 0xFFFFFFFF, 0x10000, (type & MEM_TOP_DOWN) != 0);
+    u32 b = alloc_pages(len, mem::kExtraBase, 0xFFFFFFFF, 0x10000, (type & MEM_TOP_DOWN) != 0);
+    if (!b) b = alloc_pages(len, 0x10000, 0xFFFFFFFF, 0x10000, (type & MEM_TOP_DOWN) != 0);
     if (!b) return STATUS_NO_MEMORY;
     g_regions[b] = Region{len, protect, Region::Virtual};
     wr<u32>(pbase, b);
@@ -205,7 +208,8 @@ KEXPORT(NtQueryVirtualMemory) {
         protect = r->protect ? r->protect : PAGE_READWRITE;
     } else {
         auto it = g_regions.upper_bound(va);
-        const u32 end = it == g_regions.end() ? mem::kRamSize : it->first;
+        const u32 top = va < mem::kRamSize ? mem::kRamSize : mem::kMemSize;
+        const u32 end = it == g_regions.end() || it->first > top ? top : it->first;
         size = end > va ? end - va : kPage;
         state = MEM_FREE;
     }
@@ -224,26 +228,36 @@ KEXPORT(NtProtectVirtualMemory) {
     return STATUS_SUCCESS;
 }
 
+// The arcade RAM's free pages and largest free run (KB), and the extra RAM in use (KB). Called with g_lock held.
+static void ram_stats(u32& free_kb, u32& best_kb, u32& extra_kb) {
+    u32 free_pages = 0, run = 0, best = 0, extra = 0;
+    for (u32 i = 0; i < kPages; ++i) { const bool u = g_used[i]; free_pages += !u; run = u ? 0 : run + 1; best = std::max(best, run); }
+    for (u32 i = kPages; i < kAllPages; ++i) extra += g_used[i];
+    free_kb = free_pages * 4, best_kb = best * 4, extra_kb = extra * 4;
+}
+
 // MmAllocateContiguousMemoryEx(SIZE NumberOfBytes, ULONG_PTR Lowest, ULONG_PTR Highest, ULONG_PTR Alignment, ULONG Protect)
 static u32 alloc_contiguous(u32 bytes, u32 lowest, u32 highest, u32 align, u32 protect, u32 caller = 0) {
     const u32 p = alloc_pages(bytes, lowest, highest, align ? align : kPage, true);
+    std::lock_guard lk(g_lock);
+    u32 free_kb, best_kb, extra_kb;
     if (!p) {
-        std::lock_guard lk(g_lock);
-        u32 free_pages = 0, run = 0, best = 0, pool_used = 0;
-        for (bool u : g_used) { free_pages += !u; run = u ? 0 : run + 1; best = std::max(best, run); }
+        u32 pool_used = 0;
+        ram_stats(free_kb, best_kb, extra_kb);
         for (const auto& [a, n] : g_pool_used) pool_used += n;
         std::fprintf(stderr, "[mm] contiguous memory: no room for %u bytes (%u KB free, largest free block %u KB; "
-                     "kernel pool %u KB used)\n", bytes, free_pages * 4, best * 4, pool_used / 1024);
+                     "kernel pool %u KB used; extra RAM %u KB used)\n", bytes, free_kb, best_kb, pool_used / 1024, extra_kb);
         return 0;
     }
-    std::lock_guard lk(g_lock);
     g_regions[p] = Region{round_page(bytes), protect, Region::Contiguous};
+    // Each new low under 8 MB free, in steps of 1 MB (GSQUAD_LOG_MEM: every big allocation too).
+    static u32 low_mb = 8;
     static const bool log_mem = std::getenv("GSQUAD_LOG_MEM") != nullptr;  // (memory use over a long run)
-    if (log_mem && bytes >= 0x40000) {
-        u32 free_pages = 0, run = 0, best = 0;
-        for (bool u : g_used) { free_pages += !u; run = u ? 0 : run + 1; best = std::max(best, run); }
-        std::fprintf(stderr, "[mm] contiguous %u KB at %08x (%u KB free, largest free block %u KB; called from %08x)\n",
-                     bytes / 1024, p, free_pages * 4, best * 4, caller);
+    ram_stats(free_kb, best_kb, extra_kb);
+    if (free_kb / 1024 < low_mb || (log_mem && bytes >= 0x40000)) {
+        low_mb = std::min(low_mb, free_kb / 1024);
+        std::fprintf(stderr, "[mm] contiguous %u KB at %08x (%u KB free, largest free block %u KB; extra RAM %u KB used; "
+                     "called from %08x)\n", (bytes + 1023) / 1024, p, free_kb, best_kb, extra_kb, caller);
     }
     return 0x80000000u | p;
 }
@@ -309,7 +323,7 @@ KEXPORT(MmQueryStatistics) {
     if (!s || rd<u32>(s) != 0x24) return STATUS_INVALID_PARAMETER;
     std::lock_guard lk(g_lock);
     u32 free_pages = 0;
-    for (bool u : g_used) free_pages += !u;
+    for (u32 i = 0; i < kPages; ++i) free_pages += !g_used[i];
     wr<u32>(s + 0x04, kPages);
     wr<u32>(s + 0x08, free_pages);
     for (u32 o = 0x0C; o < 0x24; o += 4) wr<u32>(s + o, 0);

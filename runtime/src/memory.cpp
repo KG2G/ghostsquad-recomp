@@ -73,7 +73,7 @@ bool init(std::string& err) {
         return false;
     }
     g_mem = static_cast<uint8_t*>(base);
-    g_section = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kRamSize, nullptr);
+    g_section = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kMemSize, nullptr);
     if (!g_section) {
         err = last_error("guest RAM section");
         return false;
@@ -81,6 +81,11 @@ bool init(std::string& err) {
     for (uint32_t m : kRamMirrors)
         if (!map_view(m, 0, kRamSize)) {
             err = last_error("map RAM mirror");
+            return false;
+        }
+    for (uint32_t m : {0x00000000u, 0x80000000u})
+        if (!map_view(m + kExtraBase, kExtraBase, kExtraSize)) {
+            err = last_error("map extra RAM");
             return false;
         }
     return true;
@@ -113,7 +118,7 @@ bool init(std::string& err) {
     g_mem = static_cast<uint8_t*>(base);
 
     g_ram_fd = memfd_create("gsq-guest-ram", MFD_CLOEXEC);
-    if (g_ram_fd < 0 || ftruncate(g_ram_fd, kRamSize) != 0) {
+    if (g_ram_fd < 0 || ftruncate(g_ram_fd, kMemSize) != 0) {
         err = std::string("memfd for guest RAM: ") + std::strerror(errno);
         return false;
     }
@@ -121,6 +126,13 @@ bool init(std::string& err) {
         void* p = mmap(g_mem + m, kRamSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, g_ram_fd, 0);
         if (p == MAP_FAILED) {
             err = std::string("map RAM mirror: ") + std::strerror(errno);
+            return false;
+        }
+    }
+    for (uint32_t m : {0x00000000u, 0x80000000u}) {
+        void* p = mmap(g_mem + m + kExtraBase, kExtraSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, g_ram_fd, kExtraBase);
+        if (p == MAP_FAILED) {
+            err = std::string("map extra RAM: ") + std::strerror(errno);
             return false;
         }
     }

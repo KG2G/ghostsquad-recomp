@@ -72,11 +72,12 @@ inline void popad(Cpu& c) {
 // --- string instructions ----------------------------------------------------
 enum Rep { kNoRep = 0, kRepE = 1, kRepNE = 2 };
 
-// Is [a, a + n) guest RAM (one of its mirrors at 0, 0x80000000, 0xF0000000)?
+// Is [a, a + n) guest RAM (one of its mirrors at 0, 0x80000000, 0xF0000000; the first two with the extra
+// RAM for virtual memory above the arcade's 128 MiB, gsq/memory.h)?
 inline bool ram_range(u32 a, u32 n) {
     const u32 top = a & 0xF0000000u;
     if (top != 0 && top != 0x80000000u && top != 0xF0000000u) return false;
-    return (a & 0x0FFFFFFFu) + u64(n) <= (128u << 20);
+    return (a & 0x0FFFFFFFu) + u64(n) <= (top == 0xF0000000u ? (128u << 20) : (256u << 20));
 }
 // A block copy (rep movs) outside guest RAM: logs the guest's registers and stack (it crashes next).
 void bad_block_copy(Cpu& c, u32 n);

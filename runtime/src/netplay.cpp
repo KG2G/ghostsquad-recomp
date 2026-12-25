@@ -883,7 +883,7 @@ void check_fingerprints() {  // (g_sy_mu held)
     while (g_fp_theirs.size() > 64) g_fp_theirs.erase(g_fp_theirs.begin());
 }
 
-// Each frame, one 1/128 slice of guest RAM (1 MiB) into the running fingerprint.
+// Each frame, one 1/128 slice of guest memory (2 MiB: arcade + extra RAM) into the running fingerprint.
 void fingerprint_step(uint32_t frame) {
     // GSQUAD_NETPLAY_DUMP=dir:f1,f2,... (testing): all of guest RAM at those frames, to dir/ram_<frame>.bin (a desync's
     // cause: compare the two PCs' files).
@@ -892,7 +892,7 @@ void fingerprint_step(uint32_t frame) {
         for (const char* f = std::strchr(d, ':') + 1; *f; ) {
             if (std::strtoul(f, nullptr, 10) == frame) {
                 if (std::FILE* o = std::fopen((dir + "/ram_" + std::to_string(frame) + ".bin").c_str(), "wb")) {
-                    std::fwrite(host_ptr(0), 1, mem::kRamSize, o);
+                    std::fwrite(host_ptr(0), 1, mem::kMemSize, o);
                     std::fclose(o);
                 }
             }
@@ -904,7 +904,7 @@ void fingerprint_step(uint32_t frame) {
     static uint64_t h = 0;
     const uint32_t k = frame % 128;
     if (k == 0) h = 0x9E3779B97F4A7C15ull;
-    const uint32_t slice = mem::kRamSize / 128;
+    const uint32_t slice = mem::kMemSize / 128;
     for (uint32_t pg = k * slice; pg < (k + 1) * slice; pg += 4096) {
         if (det::gpu_page(pg >> 12)) continue;  // (render targets: renderer-dependent, not game state)
         const uint64_t* w = reinterpret_cast<const uint64_t*>(host_ptr(pg));

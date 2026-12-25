@@ -52,7 +52,7 @@ namespace {
 constexpr uint32_t kPlayers = 0x465A20, kPlayerStride = 0x1AC;
 constexpr int kMaxPlayers = 2;
 
-bool ram_addr(uint32_t a) { return a >= 0x1000 && a < 0x08000000; }
+bool ram_addr(uint32_t a) { return a >= 0x1000 && a < mem::kMemSize; }
 int player_state(int p) { return rd<uint8_t>(kPlayers + uint32_t(p) * kPlayerStride + 0x08); }
 uint32_t player_object(int p) {
     const uint32_t o = rd<uint32_t>(kPlayers + uint32_t(p) * kPlayerStride + 0xF4);

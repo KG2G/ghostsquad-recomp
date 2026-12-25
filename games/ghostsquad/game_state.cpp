@@ -19,7 +19,7 @@ constexpr uint32_t kPlayers = 0x465A20, kPlayerStride = 0x1AC, kStage = 0x458488
 
 uint32_t player_object(int p) {
     const uint32_t o = rd<uint32_t>(kPlayers + uint32_t(p) * kPlayerStride + 0xF4);
-    return o >= 0x1000 && o < 0x08000000 ? o : 0;
+    return o >= 0x1000 && o < mem::kMemSize ? o : 0;
 }
 }  // namespace
 
@@ -36,7 +36,7 @@ bool value(const std::string& key, long& out) {
     else if (key == "class1" || key == "class2") out = weapon_class_in_hand(p);  // (8: the sniper sections' rifle)
     else if (key == "route1" || key == "route2") {  // (the player's route id: its record's first word)
         const uint32_t o = player_object(p), r = o ? rd<uint32_t>(o + 0x100) : 0;
-        out = r >= 0x1000 && r < 0x08000000 ? long(rd<uint32_t>(r)) : -1;
+        out = r >= 0x1000 && r < mem::kMemSize ? long(rd<uint32_t>(r)) : -1;
     } else if (key == "path1" || key == "path2") out = player_object(p) ? long(rd<float>(player_object(p) + 0x10C)) : 0;
     else return false;
     return true;

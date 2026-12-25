@@ -302,7 +302,7 @@ u32 call_guest_stdcall(u32 fn, std::initializer_list<u32> args, u8 irql) {
 KEXPORT(PsCreateSystemThreadEx) {
     GuestThread& t = create_thread(a[2], a[3], a[5], a[6], a[9], (a[7] & 0xFF) != 0);
     if (g_trace_threads)
-        std::fprintf(stderr, "[thr] %u created by %u suspended=%d start=%08x\n", t.id, t_self ? t_self->id : 0, (a[7] & 0xFF) != 0, a[5]);
+        std::fprintf(stderr, "[thr] %u created by %u suspended=%d start=%08x stack %u KB\n", t.id, t_self ? t_self->id : 0, (a[7] & 0xFF) != 0, a[5], (t.stack_hi - t.stack_lo) / 1024);
     if (a[0]) wr<u32>(a[0], create_handle(t.kthread));
     if (a[4]) wr<u32>(a[4], t.id);
     if (trace_enabled())
