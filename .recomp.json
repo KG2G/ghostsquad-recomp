@@ -1,0 +1,20 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Ghost Squad",
+  "wikidata": "Q4386452",
+  "system": "Arcade",
+  "type": "recomp",
+  "project": "ghostsquad-recomp",
+  "status": "released",
+  "targets": ["Windows", "Linux", "Steam Deck"],
+  "approach": "Static recompilation of the Sega Chihiro (Xbox-based) game executable to C++, with Xbox kernel HLE and the NV2A GPU on Vulkan / OpenGL",
+  "original": {
+    "serial": "GDX-0012A",
+    "sha1": "d14adac9cdfd8095362fa9600c50bf038d4e5a99",
+    "files": [
+      {"name": "317-0398-com.pic", "sha1": "eaa6663cfc49a7bda0ee60844f9d710c99a2b48a"},
+      {"name": "vsg.xbe", "sha1": "0359561d1f4a1638e52c0dd10a03651c8ad39782"}
+    ]
+  },
+  "notes": "Needs the MAME set ghostsqu.zip + gdx-0012a.chd (sha1: the CHD's data hash; the zip holds the security PIC; vsg.xbe is the game executable the installer unpacks from the GD-ROM and checks). Optional: the Wii version's Training, Ninja and Paradise modes from an extracted Ghost Squad (USA, RGSE8P) Wii disc (sys/main.dol sha1 3c68fc28ef606bd260c06267077202b4b468b17f)."
+}
