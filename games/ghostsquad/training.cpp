@@ -1194,7 +1194,7 @@ constexpr float kLevelMul[16] = {1, 1, .75f, .75f, .75f, .5f, .5f, .5f, .5f, .25
 unsigned long g_phase_vb = 0, g_vb = 0;
 uint32_t g_info = 0, g_route_a = 0, g_route_b = 0;  // pool memory
 
-bool ram(uint32_t a) { return a >= 0x1000 && a < 0x08000000; }
+bool ram(uint32_t a) { return a >= 0x1000 && a < mem::kMemSize; }
 uint32_t task_data(uint32_t id) {
     for (uint32_t t = 0x451030, n = 0; ram(t) && n < 512; t = rd<uint32_t>(t + 0x38), ++n)
         if (rd<uint32_t>(t) == id && rd<uint32_t>(t + 4) == id) return rd<uint32_t>(t + 0x10);

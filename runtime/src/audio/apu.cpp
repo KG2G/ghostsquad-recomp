@@ -2,6 +2,7 @@
 #include "platform.h"
 #include "apu.h"
 #include "log.h"
+#include "gsq/memory.h"
 
 #include <SDL3/SDL.h>
 
@@ -132,7 +133,7 @@ void update_irq() {
 }
 
 // ---------------------------------------------------------------- voice memory
-uint32_t vaddr(uint16_t v, uint32_t off) { return (reg(VPVADDR) + v * 0x80u + off) & 0x7FFFFFF; }
+uint32_t vaddr(uint16_t v, uint32_t off) { return (reg(VPVADDR) + v * 0x80u + off) & mem::kPhysMask; }
 uint32_t vget(uint16_t v, uint32_t off) { return rd<uint32_t>(vaddr(v, off)); }
 void vput(uint16_t v, uint32_t off, uint32_t val) { wr<uint32_t>(vaddr(v, off), val); }
 uint32_t vfield(uint16_t v, uint32_t off, uint32_t mask) {
@@ -144,7 +145,7 @@ void vset(uint16_t v, uint32_t off, uint32_t mask, uint32_t val) {
 uint16_t next_voice(uint16_t v) { return uint16_t(vfield(v, V_PITCH_LINK, 0xFFFF)); }
 
 void notify(uint16_t v, int notifier) {
-    const uint32_t addr = (reg(FENADDR) + 16u * (2 + v * 4u + notifier) + 15) & 0x7FFFFFF;
+    const uint32_t addr = (reg(FENADDR) + 16u * (2 + v * 4u + notifier) + 15) & mem::kPhysMask;
     wr<uint8_t>(addr, 0x01);      // NV1BA0_NOTIFICATION_STATUS_DONE_SUCCESS
     wr<uint8_t>(addr - 1, 0x01);  // envelope state (not tracked)
     reg(ISTS) |= ISTS_FEVINT | ISTS_FENINT;
@@ -159,7 +160,7 @@ void notify(uint16_t v, int notifier) {
 void notifiers_in_progress(uint16_t v) {
     if (!reg(FENADDR)) return;
     for (int n = 0; n < 2; ++n) {
-        const uint32_t addr = (reg(FENADDR) + 16u * (2 + v * 4u + n) + 15) & 0x7FFFFFF;
+        const uint32_t addr = (reg(FENADDR) + 16u * (2 + v * 4u + n) + 15) & mem::kPhysMask;
         wr<uint8_t>(addr, 0x80);  // NV1BA0_NOTIFICATION_STATUS_IN_PROGRESS
     }
 }
@@ -211,7 +212,7 @@ void dump_voice(uint16_t v) {
         for (uint32_t b = 0; b <= ebo / 64; ++b) {
             uint8_t raw[36];
             for (uint32_t i = 0; i < 36; i += 4) {
-                const uint32_t w = rd<uint32_t>(sge_addr(base + b * 36 + i) & 0x7FFFFFF);
+                const uint32_t w = rd<uint32_t>(sge_addr(base + b * 36 + i) & mem::kPhysMask);
                 std::memcpy(raw + i, &w, 4);
             }
             int16_t out[64];
@@ -220,7 +221,7 @@ void dump_voice(uint16_t v) {
         }
         pcm.resize(ebo + 1);
     } else {
-        for (uint32_t i = 0; i <= ebo; ++i) pcm.push_back(rd<int16_t>(sge_addr(base + i * 2) & 0x7FFFFFF));
+        for (uint32_t i = 0; i <= ebo; ++i) pcm.push_back(rd<int16_t>(sge_addr(base + i * 2) & mem::kPhysMask));
     }
     uint64_t h = 1469598103934665603ull;
     for (int16_t x : pcm) h = (h ^ uint16_t(x)) * 1099511628211ull;
@@ -307,7 +308,7 @@ void voice_on(uint32_t arg) {
         if (!(fmt & FMT_STREAM) && (fmt >> 30) == 1) {
             const uint32_t ba = vget(v, V_BA) & 0xFFFFFF;
             std::fprintf(stderr, "[apu]   sge[%u]=%08x data:", ba >> 12,
-                         rd<uint32_t>((reg(VPSGEADDR) + (ba >> 12) * 8) & 0x7FFFFFF));
+                         rd<uint32_t>((reg(VPSGEADDR) + (ba >> 12) * 8) & mem::kPhysMask));
             for (int i = 0; i < 24; ++i) std::fprintf(stderr, " %d", rd<int16_t>(sge_addr(ba + i * 2)));
             std::fprintf(stderr, "\n");
         }
@@ -422,17 +423,17 @@ void fe_method(uint32_t m, uint32_t arg) {
             break;
         case 0x804: g_sge_handle = arg; break;                  // SET_CURRENT_INBUF_SGE
         case 0x808:                                             // SET_CURRENT_INBUF_SGE_OFFSET
-            wr<uint32_t>((reg(VPSGEADDR) + g_sge_handle * 8) & 0x7FFFFFF, arg & 0xFFFFF000);
+            wr<uint32_t>((reg(VPSGEADDR) + g_sge_handle * 8) & mem::kPhysMask, arg & 0xFFFFF000);
             break;
         case 0x1800: g_sge_handle = arg; break;                 // SET_CURRENT_OUTBUF_SGE
         case 0x1808:
-            wr<uint32_t>((reg(VPSGEADDR) + g_sge_handle * 8) & 0x7FFFFFF, arg & 0xFFFFF000);
+            wr<uint32_t>((reg(VPSGEADDR) + g_sge_handle * 8) & mem::kPhysMask, arg & 0xFFFFF000);
             break;
         default:
             if (m >= 0x200 && m < 0x280) {                      // SET_SUBMIX_HEADROOM[bin]
                 g_submix_headroom[(m - 0x200) / 4] = arg & 7;
             } else if (m >= 0x600 && m < 0x800) {               // SSL segment offset/length pairs
-                wr<uint32_t>((reg(VPSSLADDR) + g_ssl_base_page * 8 + (m - 0x600)) & 0x7FFFFFF, arg);
+                wr<uint32_t>((reg(VPSSLADDR) + g_ssl_base_page * 8 + (m - 0x600)) & mem::kPhysMask, arg);
             } else if (g_trace && g_seen.insert(0x80000000 | m).second) {
                 std::fprintf(stderr, "[apu] unhandled FE method %#x (%#x)\n", m, arg);
             }
@@ -571,8 +572,8 @@ void adpcm_decode(const uint8_t* in, int channels, int16_t* out) {
 
 // Buffer voices address their data through the scatter-gather table (4 KiB pages).
 uint32_t sge_addr(uint32_t linear) {
-    const uint32_t page = rd<uint32_t>((reg(VPSGEADDR) + (linear >> 12) * 8) & 0x7FFFFFF);
-    return (page + (linear & 0xFFF)) & 0x7FFFFFF;
+    const uint32_t page = rd<uint32_t>((reg(VPSGEADDR) + (linear >> 12) * 8) & mem::kPhysMask);
+    return (page + (linear & 0xFFF)) & mem::kPhysMask;
 }
 
 // Read the voice's next source sample into out[0..1] and advance its position.
@@ -602,8 +603,8 @@ bool fetch(uint16_t v, float out[2]) {
             return false;
         }
         const uint32_t page = h.ssl_base[idx] + h.ssl_seg;
-        const uint32_t ent = (reg(VPSSLADDR) + page * 8) & 0x7FFFFFF;
-        base = rd<uint32_t>(ent) & 0x7FFFFFF;
+        const uint32_t ent = (reg(VPSSLADDR) + page * 8) & mem::kPhysMask;
+        base = rd<uint32_t>(ent) & mem::kPhysMask;
         const uint32_t len = rd<uint32_t>(ent + 4);
         if ((len & 0xFFFF) == 0) return false;
         ebo = (len & 0xFFFF) - 1;
@@ -633,7 +634,7 @@ bool fetch(uint16_t v, float out[2]) {
             const uint32_t n = std::min<uint32_t>(block_bytes, sizeof raw);
             for (uint32_t i = 0; i < n; i += 4) {
                 const uint32_t a = stream ? base + block * block_bytes + i : sge_addr(base + block * block_bytes + i);
-                const uint32_t w = rd<uint32_t>(a & 0x7FFFFFF);
+                const uint32_t w = rd<uint32_t>(a & mem::kPhysMask);
                 std::memcpy(raw + i, &w, 4);
             }
             adpcm_decode(raw, ch, h.adpcm);
@@ -646,7 +647,7 @@ bool fetch(uint16_t v, float out[2]) {
         const uint32_t csize = kContainer[cs];
         const uint32_t lin = base + cbo * csize * spb;
         for (int c = 0; c < ch; ++c) {
-            const uint32_t a = stream ? (lin + c * csize) & 0x7FFFFFF : sge_addr(lin + c * csize);
+            const uint32_t a = stream ? (lin + c * csize) & mem::kPhysMask : sge_addr(lin + c * csize);
             float f;
             switch (ss) {
                 case 0: f = (int(rd<uint8_t>(a)) - 128) / 128.0f; break;
@@ -976,7 +977,7 @@ void raise_idle_trap(int list, uint16_t v) {
 void trap_next_idle() {
     if (!(reg(FETFORCE1) & FETFORCE1_IDLE_VOICE)) return;
     if ((reg(FECTL) & FECTL_METHMODE) != 0) return;  // only while the front end runs (not trapped / halted)
-    if (((reg(SECTL) >> 3) & 3) == 0 || (reg(VPVADDR) & 0x7FFFFFF) == 0) return;  // (processor off)
+    if (((reg(SECTL) >> 3) & 3) == 0 || (reg(VPVADDR) & mem::kPhysMask) == 0) return;  // (processor off)
     for (int list = 0; list < 3; ++list) {
         uint16_t v = uint16_t(reg(TVL2D + 12 * list));
         for (int guard = 0; v != kNoVoice && v < kMaxVoices && guard < kMaxVoices; ++guard) {
@@ -998,7 +999,7 @@ bool run_frame(float* out) {
     // processor keeps mixing (DSOUND handles a trap from its interrupt, which can
     // take a while: silencing the output meanwhile left gaps of up to 20 ms).
     const uint32_t mode = reg(FECTL) & FECTL_METHMODE;
-    if (((reg(SECTL) >> 3) & 3) == 0 || (reg(VPVADDR) & 0x7FFFFFF) == 0) {
+    if (((reg(SECTL) >> 3) & 3) == 0 || (reg(VPVADDR) & mem::kPhysMask) == 0) {
         ++g_stat.idle_frames;
         return false;
     }
@@ -1056,7 +1057,7 @@ bool run_frame(float* out) {
 // it writes a command and spins (at raised IRQL) until the DSP clears it. The
 // DSP isn't emulated, so acknowledge commands immediately.
 void gp_mailbox() {
-    const uint32_t sge = reg(GPSADDR) & 0x7FFFFFF;
+    const uint32_t sge = reg(GPSADDR) & mem::kPhysMask;
     if (!sge) return;
     const uint32_t page = rd<uint32_t>(sge) & 0x7FFFF000;
     if (!page) return;
@@ -1493,7 +1494,7 @@ void write(void*, uint32_t addr, uint32_t v, unsigned size) {
             break;
         case FEMEMDATA:  // the FE stores this at FEMEMADDR (DSOUND uses it as a fence)
             reg(off) = v;
-            wr<uint32_t>(reg(FEMEMADDR) & 0x7FFFFFF, v);
+            wr<uint32_t>(reg(FEMEMADDR) & mem::kPhysMask, v);
             break;
         default:
             if (size == 4) reg(off) = v;

@@ -12,6 +12,8 @@
 //                             Ghost Squad ran out of contiguous memory loading a costume model)
 //   0x07E00000 - 0x07EFFFFF   kernel data exports
 //   0x07FF0000 - 0x07FFFFFF   NV2A instance memory (MmClaimGpuInstanceMemory)
+//   0x08000000 - 0x0FFFFFFF   extra RAM: NtAllocateVirtualMemory without an address goes here first (gsq/memory.h);
+//                             contiguous, system and thread stack memory stay below 0x08000000
 #pragma once
 #include <cstdint>
 
