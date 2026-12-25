@@ -43,7 +43,7 @@ namespace fs = std::filesystem;
 namespace {
 using Bytes = std::vector<uint8_t>;
 // Bump when the output changes: converted files from an older version are made again.
-constexpr int kVersion = 66;
+constexpr int kVersion = 67;
 // The Wii mode being converted: "ninja" or "paradise" (its folders mdl/<mode>, tex/<mode>, snd/<mode>; the same
 // sets, slots and file layout), and its voice lines' folder tag in the sound bank (VO_GENQ_nin / VO_GENQ_par).
 std::string g_mode = "ninja";
@@ -2574,8 +2574,25 @@ std::map<std::string, std::vector<int16_t>> csb_sounds(const fs::path& file, con
 
 // One arcade sample (snd_gen.bin, played by `tone`) rewritten in its own place with a Wii sound at 22.05 kHz, at the
 // arcade sample's loudness (peak); the tone's transpose set for 22.05 kHz. `offset` / `bytes` checked when not 0.
+// A sound's level: the RMS of its loudest 50 ms (rate in Hz).
+double loud50(const std::vector<int16_t>& x, int rate) {
+    const size_t w = size_t(rate / 20);
+    double best = 0;
+    for (size_t s = 0; s < x.size(); s += std::max<size_t>(1, w / 4)) {
+        const size_t e = std::min(x.size(), s + w);
+        double sum = 0;
+        for (size_t i = s; i < e; ++i) sum += double(x[i]) * x[i];
+        if (e > s) best = std::max(best, std::sqrt(sum / double(e - s)));
+        if (e == x.size()) break;
+    }
+    return best;
+}
+// ref: the normal Wii game's recording of the arcade sound replaced (empty: none). With it the new sound is set to the
+// level the Wii gives it beside that one (the arcade's recordings are mastered ~1.3x louder than the Wii's: taken as
+// they come, the water gun was ~2 dB quieter than on the Wii, its reload ~5 dB), its peaks softly limited; without,
+// to the arcade sample's peak.
 void put_sample(Bytes& a, uint32_t sample, uint32_t tone, uint32_t offset, uint32_t bytes, std::vector<int16_t> pcm,
-                const std::string& what) {
+                const std::string& what, const std::vector<int16_t>& ref = {}) {
     const View av{a.data(), a.size()};
     const size_t rec = 0x75b4 + size_t(sample) * 0x14, tn = 0xa44 + size_t(tone) * 0x40;
     av.need(rec, 0x14);
@@ -2587,6 +2604,27 @@ void put_sample(Bytes& a, uint32_t sample, uint32_t tone, uint32_t offset, uint3
     av.need(offset, bytes);
     if (pcm.empty()) throw Bad("Wii sound " + what + " empty");
     const bool stereo = av.u8(rec + 13) != 0;
+    if (!ref.empty()) {
+        // the arcade sample (a stereo one: its left channel; blocks of 4-byte groups, left first)
+        const View d = av.sub(offset, bytes);
+        Bytes left;
+        const size_t bs = stereo ? 72 : 36;
+        for (size_t b = 0; b + bs <= bytes; b += bs) {
+            left.insert(left.end(), d.p + b, d.p + b + 4);
+            for (size_t g = 0; g < 8; ++g) left.insert(left.end(), d.p + b + (stereo ? 8 : 4) + g * (stereo ? 8 : 4), d.p + b + (stereo ? 8 : 4) + g * (stereo ? 8 : 4) + 4);
+        }
+        const double arc = loud50(adpcm_decode_mono(View{left.data(), left.size()}, left.size() / 36), int(av.le32(rec + 14) & 0xffff));
+        const double r = loud50(ref, 22050), n = loud50(pcm, 22050);
+        if (arc <= 0 || r <= 0 || n <= 0) throw Bad("Wii sound " + what + " silent");
+        const double g = arc / r;  // (the new sound's level beside the arcade's = as beside the Wii's own)
+        constexpr double kKnee = 0.7 * 32767;
+        for (int16_t& v : pcm) {
+            const double x = v * g, ax = std::fabs(x);
+            const double y = ax <= kKnee ? ax : kKnee + (32767 - kKnee) * std::tanh((ax - kKnee) / (32767 - kKnee));
+            v = int16_t(std::lround(std::copysign(std::min(y, 32767.0), x)));
+        }
+        if (std::getenv("GSQUAD_TRACE_NINJA")) std::fprintf(stderr, "[ninja] %s: gain %.2f (arcade %.0f, Wii's own %.0f, new %.0f)\n", what.c_str(), g, arc, r, n);
+    } else {
     int peak_arc = 1, peak_in = 1;
     if (!stereo)
         for (int16_t s : adpcm_decode_mono(av.sub(offset, bytes), bytes / 36)) peak_arc = std::max(peak_arc, std::abs(int(s)));
@@ -2595,6 +2633,7 @@ void put_sample(Bytes& a, uint32_t sample, uint32_t tone, uint32_t offset, uint3
     for (int16_t s : pcm) peak_in = std::max(peak_in, std::abs(int(s)));
     const float g = float(peak_arc) / float(peak_in);
     for (int16_t& s : pcm) s = int16_t(std::clamp(int(std::lround(s * g)), -32768, 32767));
+    }
     const size_t blocks = std::min<size_t>((pcm.size() + 63) / 64, bytes / 36);
     const Bytes enc = adpcm_encode_mono(pcm, blocks);
     std::memcpy(a.data() + offset, enc.data(), enc.size());
@@ -2635,14 +2674,17 @@ void convert_sounds(const fs::path& wii, const fs::path& media, const fs::path& 
         const Bytes before = a;
         try {
             auto wav = csb_sounds(wii / "snd" / "general_se.csb", "/general_se_par/");
+            auto own = csb_sounds(wii / "snd" / "general_se.csb", "/general_se/");  // (the normal game's crossbow, reload)
             static const uint8_t kCue[11] = {0xc0, 0xdf, 0x08, 0x5a, 0x01, 0x0a, 0xdf, 0x09, 0x50, 0x81, 0xff};
             av.need(0x84d, sizeof kCue);
             if (std::memcmp(a.data() + 0x84d, kCue, sizeof kCue) != 0) throw Bad("unexpected snd_gen.bin");
-            struct Job { const char* wav; uint32_t sample, tone, offset, bytes; };
-            for (const Job& j : {Job{"bowgun.wav", 0x98, 0x88, 0x3ea244, 0x11dc}, Job{"reload_water.wav", 0x25, 0x44, 0x105668, 0x6d68}}) {
-                const auto it = wav.find(j.wav);
+            struct Job { const char* wav; const char* ref; uint32_t sample, tone, offset, bytes; };
+            for (const Job& j : {Job{"bowgun.wav", "bowgun.wav", 0x98, 0x88, 0x3ea244, 0x11dc},
+                                 Job{"reload_water.wav", "reload.wav", 0x25, 0x44, 0x105668, 0x6d68}}) {
+                const auto it = wav.find(j.wav), rt = own.find(j.ref);
                 if (it == wav.end() || it->second.empty()) throw Bad(std::string("Wii sound ") + j.wav + " missing");
-                put_sample(a, j.sample, j.tone, j.offset, j.bytes, it->second, j.wav);
+                if (rt == own.end() || rt->second.empty()) throw Bad(std::string("Wii sound ") + j.ref + " missing");
+                put_sample(a, j.sample, j.tone, j.offset, j.bytes, it->second, j.wav, rt->second);
                 ++done;
             }
             // the crossbow cue's other layer (tone 0x89, the same sample on the other side): 22.05 kHz too
