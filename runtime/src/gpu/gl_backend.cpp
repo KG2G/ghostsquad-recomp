@@ -13,6 +13,7 @@ namespace gsq::gpu { extern std::atomic<bool> g_fast_stop; }
 #ifdef GSQUAD_HAVE_VULKAN
 #include "gpu/vk_present.h"
 #include "game_overlay.h"
+#include "subtitles.h"
 #endif
 #include "io/input.h"
 #include "io/jvs.h"
@@ -1682,6 +1683,8 @@ int zone_side(float x0, float y0, float x1, float y1) {
 // Per-vertex sides for the draw being set up (GPU path: from pgraph; CPU path: here),
 // read by the vertex shader from an SSBO at gl_VertexID - uHudBase.
 u64 g_draw_tex0_hash = 0;  // content hash of stage 0's texture for the draw being set up
+bool g_sub_box_on = false;  // the draw is a CPU-path quad: g_sub_box = its x0, y0, x1, y1 and vertex alpha
+float g_sub_box[5] = {};
 // alias_texture(): changed texture hash -> the shipped texture's (few; set once from the game thread)
 std::array<std::atomic<u64>, 8> g_alias_from{}, g_alias_to{};
 std::atomic<int> g_aliases{0};
@@ -2303,6 +2306,11 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool full_read = (stretch && (g_cur_wide < 1.0f || copies_wide)) || screen_effect || feedback_sprites;
     u.wide = full_read ? -1.0f : g_cur_wide;
     if (d.surf.width == 640 && d.surf.height == 480) note_game_cursor(d);
+    // A translated subtitle's picture: left out, the translation drawn in its place (subtitles.h).
+    if (g_sub_box_on && g_draw_tex0_hash && d.tex[0].w <= 512 && d.surf.width == 640 &&
+        subtitles::hide(g_draw_tex0_hash, g_sub_box[0], g_sub_box[1], g_sub_box[2], g_sub_box[3], g_sub_box[4]))
+        g_skip_draw = true;
+    g_sub_box_on = false;  // (once: the next draw may not come through the CPU path)
     // Training's Combat Exercise is one player's: the other's status line ("PRESS START BUTTON" in their bottom corner)
     // is left out.
     if (const unsigned hs = g_hide_status.load(std::memory_order_relaxed);
@@ -3269,6 +3277,17 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         if (small) d.set_box(flat, x0, x1, y0, y1);
     }
     if (d.samples_own_target()) d.own_target_bounds(tris.data(), tris.size());
+    // (a quad: its box and alpha, for a translated subtitle's place -- subtitles::hide in setup_draw)
+    g_sub_box_on = false;
+    if (tris.size() <= 6 && tris.size() >= 3 && subtitles::enabled()) {
+        float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, a = 0;
+        for (const Vertex& v : tris) {
+            x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); y0 = std::min(y0, v.y); y1 = std::max(y1, v.y);
+            a = std::max(a, v.d0[3]);
+        }
+        g_sub_box_on = true;
+        g_sub_box[0] = x0, g_sub_box[1] = y0, g_sub_box[2] = x1, g_sub_box[3] = y1, g_sub_box[4] = a;
+    }
     g_draw_tris.clear();
     g_draw_corners.clear();
     g_draw_vx.clear();

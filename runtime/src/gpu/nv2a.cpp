@@ -39,6 +39,7 @@
 namespace gsq::gpu::pgraph::glb { uint64_t draw_count(); }
 #include "gpu/timed_device.h"
 #include "pause_menu.h"
+#include "subtitles.h"
 #include "game_overlay.h"
 #include "scheduler.h"
 #include "gpu/crosshair_image.h"
@@ -1866,7 +1867,9 @@ void picture_rect(float w, float h, float& x, float& y, float& pw, float& ph);
 // at x, y, pw, ph) and the pause menu over it.
 std::shared_ptr<const dev::UiDraw> overlay_ui(float x, float y, float pw, float ph) {
     const float gw = std::min(pw, ph * 4.0f / 3.0f);
-    return game_overlay::combined(x + (pw - gw) / 2, y, gw, ph, pause_menu::ui());
+    auto top = pause_menu::ui();
+    if (!top) top = subtitles::ui();  // (a translated subtitle, when the pause menu isn't open)
+    return game_overlay::combined(x + (pw - gw) / 2, y, gw, ph, top);
 }
 void picture_rect(float w, float h, float& x, float& y, float& pw, float& ph) {
     const float aspect = float(g_src_w) / float(std::max(1, g_src_h));
@@ -1896,6 +1899,17 @@ void to_screen_coords(SDL_Event& e) {
         e.motion.yrel *= 480.0f / ph;
     }
     else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) map(e.button.x, e.button.y);
+}
+
+void game_rect_px(float& x, float& y, float& w, float& h) {
+    int ww = 640, wh = 480;
+    if (g_window) SDL_GetWindowSizeInPixels(g_window, &ww, &wh);
+    float x0, y0, pw, ph;
+    picture_rect(float(ww), float(wh), x0, y0, pw, ph);
+    w = std::min(pw, ph * 4.0f / 3.0f);
+    x = x0 + (pw - w) / 2;
+    y = y0;
+    h = ph;
 }
 
 void window_to_game(float nx, float ny, float& gx, float& gy) {

@@ -44,6 +44,7 @@
 #include "pause.h"
 #include "netplay.h"
 #include "pause_menu.h"
+#include "subtitles.h"
 #include "game_overlay.h"
 #include "log.h"
 #include "privacy.h"
@@ -277,6 +278,7 @@ int main(int argc, char** argv) {
     audio::apu::init(!headless);
     gpu::init_hardware();
     log::header();
+    subtitles::load();  // (the game-text language's translation file, if there is one)
     if (!load_xbe(*xbe, err)) { std::fprintf(stderr, "error: %s\n", err.c_str()); return 1; }
     ninja::patch_program();  // (Ninja mode: the converted enemies' part bone lists, before the game reads them)
 
@@ -463,6 +465,7 @@ int main(int argc, char** argv) {
         lap("input update");
         pause_menu::netplay_tick();
         pause_menu::frame(win);
+        subtitles::frame(win);
         lap("pause menu");
         if (pause_menu::exit_requested()) running = false, std::fprintf(stderr, "[main] quitting: Exit to desktop\n");  // "Exit to desktop"
         if (pause_menu::launcher_requested() && running)

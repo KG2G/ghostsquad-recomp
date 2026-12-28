@@ -5,6 +5,7 @@
 // saves and shader caches are left as they are: nothing is reinstalled or rebuilt.
 // Setting "check_updates" (GSQUAD_CHECK_UPDATES): check when the program starts (default on).
 #pragma once
+#include <filesystem>
 #include <string>
 
 namespace gsq::updater {
@@ -28,5 +29,7 @@ void restart();
 std::string releases_page();
 // At startup: removes what an earlier update left behind (Windows: the replaced .exe).
 void cleanup();
+// Any https file into `to` (blocking; the same user agent). False: it couldn't be fetched.
+bool download(const std::string& url, const std::filesystem::path& to);
 
 }  // namespace gsq::updater
