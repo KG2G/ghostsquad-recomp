@@ -9,21 +9,25 @@
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 namespace gsq::i18n {
 namespace {
-// English, then German, French, Spanish, Italian and Japanese ("" = no translation: the English is shown).
+// English, then German, French, Spanish, Italian, Japanese, Korean, Russian and Chinese ("" = no translation: the
+// English is shown).
 struct Text {
     const char* en;
-    const char* lang[5];
+    const char* lang[8];
 };
 const Text kTexts[] = {
 #include "i18n_strings.inc"
-    {"", {"", "", "", "", ""}},  // (the table is never empty)
+    {"", {"", "", "", "", "", "", "", ""}},  // (the table is never empty)
 };
-#include "font_jp.inc"
+#include "font_jp.inc"  // (kJapaneseFont: NotoSansJP-subset.ttf, embedded by CMake; Korean and Cyrillic too)
+#include "font_sc.inc"  // (kChineseFont: NotoSansSC-subset.ttf, the Chinese menus)
 
-constexpr const char* kCodes[] = {"german", "french", "spanish", "italian", "japanese"};
+constexpr const char* kCodes[] = {"german", "french", "spanish", "italian", "japanese", "korean", "russian", "chinese"};
+constexpr int kLangs = int(sizeof kCodes / sizeof *kCodes);
 int g_lang = -1;  // -1: English; else the column in kTexts
 std::string g_setting;  // the setting last given (set_language is called every frame)
 std::mutex g_m;         // (the launcher and the pause menu run on different threads)
@@ -55,6 +59,9 @@ std::string system_language() {
                                   : !SDL_strcasecmp(lg, "es") ? "spanish"
                                   : !SDL_strcasecmp(lg, "it") ? "italian"
                                   : !SDL_strcasecmp(lg, "ja") ? "japanese"
+                                  : !SDL_strcasecmp(lg, "ko") ? "korean"
+                                  : !SDL_strcasecmp(lg, "ru") ? "russian"
+                                  : !SDL_strcasecmp(lg, "zh") ? "chinese"
                                   : !SDL_strcasecmp(lg, "en") ? "english"
                                                                : "";
             if (!c.empty()) {
@@ -74,7 +81,7 @@ void set_language(const std::string& code) {
     g_setting = code;
     const std::string c = code == "system" || code.empty() ? system_language() : code;
     g_lang = -1;
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < kLangs; ++i)
         if (c == kCodes[i]) g_lang = i;
 }
 
@@ -99,14 +106,40 @@ const char* tr(const char* en) {
     return it->second.c_str();
 }
 
-void add_fonts() {
-    ImGuiIO& io = ImGui::GetIO();
-    io.Fonts->AddFontDefault();
-    if (sizeof kJapaneseFont < 16) return;  // (built without the font)
+namespace {
+void add_font(const unsigned char* data, int size, const char* name) {
+    if (size < 16) return;  // (built without the font)
     ImFontConfig cfg;
     cfg.MergeMode = true;
     cfg.FontDataOwnedByAtlas = false;  // (ours: static)
-    std::snprintf(cfg.Name, sizeof cfg.Name, "Noto Sans CJK JP (subset)");
-    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kJapaneseFont), int(sizeof kJapaneseFont), 0.0f, &cfg);
+    std::snprintf(cfg.Name, sizeof cfg.Name, "%s", name);
+    ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(data), size, 0.0f, &cfg);
+}
+}  // namespace
+
+void add_fonts() {
+    ImGui::GetIO().Fonts->AddFontDefault();
+    add_font(kJapaneseFont, int(sizeof kJapaneseFont), "Noto Sans CJK JP (subset)");
+    add_font(kChineseFont, int(sizeof kChineseFont), "Noto Sans CJK SC (subset)");
+    prepare_font();
+}
+
+void prepare_font() {
+    if (!ImGui::GetCurrentContext()) return;
+    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    if (atlas->Fonts.empty()) return;
+    ImFont* font = atlas->Fonts[0];
+    // A character both have is drawn by the first that has it: Chinese menus put the Chinese one first.
+    auto named = [&](const char* n) {
+        for (int i = 1; i < font->Sources.Size; ++i)
+            if (std::strstr(font->Sources[i]->Name, n)) return i;
+        return -1;
+    };
+    const int jp = named("CJK JP"), sc = named("CJK SC");
+    if (jp < 0 || sc < 0) return;
+    if ((g_lang == 7) != (sc < jp)) {
+        std::swap(font->Sources[jp], font->Sources[sc]);
+        font->ClearOutputData();  // (glyphs baked again, from the new order)
+    }
 }
 }  // namespace gsq::i18n

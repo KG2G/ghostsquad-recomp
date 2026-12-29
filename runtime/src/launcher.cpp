@@ -30,6 +30,7 @@
 #include "io/cards.h"
 #include "io/input.h"
 #include "settings.h"
+#include "subtitles.h"
 #include "theme.h"
 
 namespace gsq::launcher {
@@ -767,6 +768,83 @@ void SDLCALL on_pick(void* which, const char* const* list, int) {
 }
 
 // Optional: the Wii version's extra content (install.h, wii::), from a folder the player extracted their disc to.
+// A language's own name, for the language pack lines.
+const char* language_name(const std::string& code) {
+    static const char* const kNames[][2] = {{"de", "Deutsch"}, {"fr", "Fran\xC3\xA7" "ais"}, {"es", "Espa\xC3\xB1ol"},
+                                            {"it", "Italiano"}, {"ko", "\xED\x95\x9C\xEA\xB5\xAD\xEC\x96\xB4"},
+                                            {"ru", "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"},
+                                            {"zh", "\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87"}};
+    for (const auto& n : kNames)
+        if (code == n[0]) return n[1];
+    return code.c_str();
+}
+// The Language setting (only here: the game's texts follow it) and its language pack: Download / Update / Remove.
+void pack_section(float label_w) {
+    ImGui::Spacing();
+    const settings::Option* opt = nullptr;
+    for (const auto& o : settings::options())
+        if (!std::strcmp(o.key, "language")) opt = &o;
+    if (opt) {
+        const std::string cur = settings::get("language");
+        std::string shown = cur;
+        for (const auto& ch : opt->choices)
+            if (cur == ch.value) shown = TR(ch.label);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(TR("Language"));
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {  // (the setting's help, and where the packs come from)
+            char about[512];
+            std::snprintf(about, sizeof about,
+                          TR("Language packs translate the game's subtitles. Without one, the game runs in English; Japanese "
+                             "uses the original Japanese version of the game. The translations were made for this program "
+                             "(%s, licensed CC BY-NC 4.0)."),
+                          "github.com/KG2G/ghostsquad-recomp-translations");
+            tooltip("%s\n\n%s", TR(opt->help), about);
+        }
+        ImGui::SameLine(label_w);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.5f);
+        if (ImGui::BeginCombo("##lang", shown.c_str())) {
+            for (const auto& ch : opt->choices) {
+                const bool sel = cur == ch.value;
+                if (ImGui::Selectable(TR(ch.label), sel) && !sel) {
+                    settings::set("language", ch.value);
+                    settings::save();
+                }
+                if (sel) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+    }
+    const std::string c = subtitles::game_text_code();
+    if (!subtitles::pack_exists(c)) return;
+    const int st = subtitles::pack_state();
+    const char* name = language_name(c);
+    if (st == 1) {
+        ImGui::TextUnformatted(TR("Downloading the language pack..."));
+        return;
+    }
+    if (subtitles::pack_installed(c)) {
+        ImGui::AlignTextToFramePadding();
+        if (subtitles::pack_check_state(c) == 3) {  // (found by the check when the launcher opened)
+            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), TR("%s language pack: update available"), name);
+            ImGui::SameLine();
+            if (ImGui::SmallButton(TR("Update"))) subtitles::apply_pack_update(c);
+        } else {
+            ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), TR("%s language pack: installed"), name);
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(TR("Remove"))) subtitles::remove_pack(c);
+    } else {
+        if (ImGui::SmallButton(TR("Download"))) subtitles::start_pack_download(c);  // (first: the text after it may wrap)
+        ImGui::SameLine();
+        char text[200];
+        std::snprintf(text, sizeof text, TR("%s language pack: not installed. The game runs in English without it."), name);
+        ImGui::TextWrapped("%s", text);
+    }
+    if (st == 3)
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s",
+                           TR("The language pack could not be downloaded. Please check your internet connection and try again."));
+}
+
 [[maybe_unused]] void wii_rows(SDL_Window* win, float label_w) {
     static std::string folder;
     {
@@ -786,7 +864,11 @@ void SDLCALL on_pick(void* which, const char* const* list, int) {
     const bool have = wp.state != 1 && install::wii::installed(&what);
     ImGui::TextUnformatted(TR("Ghost Squad for Wii (optional)"));
     ImGui::SameLine();
-    if (have) ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s.", what.c_str());
+    if (have) {
+        const size_t sp = what.find(' ');
+        const std::string region = what.substr(0, sp), id = sp == std::string::npos ? std::string() : what.substr(sp + 1);
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), TR("%s version (%s) imported."), region == "USA" ? TR("USA") : region.c_str(), id.c_str());
+    }
     else ImGui::TextDisabled("%s", TR("Not imported."));
     ImGui::TextWrapped("%s", TR("The Wii version's extra content from your own copy, for its Training, Ninja and Paradise modes (Game "
                        "page > Game mode). Extract the disc with Dolphin (right-click "
@@ -946,6 +1028,7 @@ void game_files_page(SDL_Window* win, float label_w) {
         if (pr.state == 3) ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", msg.c_str());
         else ImGui::TextDisabled("%s", msg.c_str());
     }
+    pack_section(label_w);
 #ifdef GSQUAD_WII
     wii_rows(win, label_w);
 #endif
@@ -1159,7 +1242,6 @@ void np_lobby(float label_w) {
         changed |= np_option_row("difficulty", l.difficulty, label_w, can);
         changed |= np_option_row("life", l.life, label_w, can);
     }
-    changed |= np_option_row("region", l.region, label_w, can);
     changed |= np_word_row("game_mode", l.mode, {"arcade", "ninja", "paradise"}, label_w, can && l.wii_both,
                            l.wii_both ? TR("Ninja and Paradise: the Wii version's modes (see the Game page). Training can't be played online.")
                                       : TR("Ninja and Paradise need the Wii files imported on both PCs (Game files page). Training can't be played online."));
@@ -1680,7 +1762,14 @@ bool run() {
                 if (f % 4 == 2) io.AddKeyEvent(keys[size_t(f / 4)], false);
             }
         }
-        i18n::set_language(settings::get("language"));  // (changed on the Game page: at once)
+        i18n::set_language(settings::get("language"));  // (changed on the Game files page: at once)
+        i18n::prepare_font();
+        // A newer version of the language's pack? Only with one installed (not English / Japanese) and update checks
+        // on; once per language per run.
+        if (static std::string checked; checked != subtitles::game_text_code() && settings::get("check_updates") != "0") {
+            checked = subtitles::game_text_code();
+            if (subtitles::pack_installed(checked)) subtitles::start_pack_check(checked);
+        }
         ImGui::NewFrame();
         if (static const bool nl = std::getenv("GSQUAD_LAUNCHER_NAVLOG") != nullptr; nl) {  // (testing) the cursor per frame
             static ImGuiID last_nav = 0, last_active = 0;
@@ -1773,6 +1862,7 @@ bool run() {
             if (settings::crosshair_row_hidden(o.key)) continue;  // (crosshair off; colors only for Standard)
             if (settings::preset_row_hidden(o.key)) continue;  // (the difficulty's four: only for Custom)
             if (!std::strcmp(o.key, "game_mode") && !settings::game_modes_available()) continue;  // (Arcade only)
+            if (!std::strcmp(o.key, "language")) continue;  // (on the Game files page, with its language pack)
             if (std::strcmp(section, o.section)) {
                 section = o.section;
                 ImGui::Spacing();

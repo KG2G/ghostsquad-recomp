@@ -372,6 +372,7 @@ void frame(SDL_Window* win) {
     io.DeltaTime = g_last_ns ? std::clamp(float(now - g_last_ns) / 1e9f, 0.001f, 0.1f) : 1.0f / 60.0f;
     g_last_ns = now;
     i18n::set_language(settings::get("language"));
+    i18n::prepare_font();
     ImGui::NewFrame();
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -380,8 +381,14 @@ void frame(SDL_Window* win) {
     std::string title = g_page == Page::kMain ? TR("PAUSED") : TR("OPTIONS");
     if (g_page == Page::kCategory) {
         title = TR(kCategories[g_cat].title);
-        if (std::strcmp(i18n::language(), "japanese") != 0)
-            for (char& ch : title) ch = char(std::toupper(static_cast<unsigned char>(ch)));  // (ASCII only: accented letters stay)
+        for (char& ch : title) ch = char(std::toupper(static_cast<unsigned char>(ch)));  // (ASCII: accented letters stay)
+        for (size_t i = 0; i + 1 < title.size(); ++i) {  // Cyrillic lower case (UTF-8 D0 B0..D1 8F, D1 91) -> upper
+            unsigned char& a = reinterpret_cast<unsigned char&>(title[i]);
+            unsigned char& b = reinterpret_cast<unsigned char&>(title[i + 1]);
+            if (a == 0xD0 && b >= 0xB0 && b <= 0xBF) b = static_cast<unsigned char>(b - 0x20), ++i;
+            else if (a == 0xD1 && b >= 0x80 && b <= 0x8F) a = 0xD0, b = static_cast<unsigned char>(b + 0x20), ++i;
+            else if (a == 0xD1 && b == 0x91) a = 0xD0, b = 0x81, ++i;
+        }
     }
     ImGui::TextColored(ImVec4(0.95f, 0.25f, 0.25f, 1.0f), "%s", title.c_str());
     if (netplay::in_game() && netplay::synced_pause()) {  // (netplay) who paused: both PCs agree once the games are frozen

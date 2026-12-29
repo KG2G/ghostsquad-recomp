@@ -10,8 +10,11 @@ strings.txt: one block per English text, blank lines between blocks:
     es: Español
     it: Italiano
     ja: 日本語
+    ko: 한국어
+    ru: Русский
+    zh: 简体中文
 
-Translations are written as UTF-8, with the same escapes. "all: =" instead of the five lines: the text is the same in
+Translations are written as UTF-8, with the same escapes. "all: =" instead of the eight lines: the text is the same in
 every language (e.g. a language's own name). Lines starting with # are comments.
 
 Reported (and a non-zero exit with --check):
@@ -26,7 +29,7 @@ import os, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'tools/i18n/strings.txt')
 OUT = os.path.join(ROOT, 'runtime/src/i18n_strings.inc')
-LANGS = ['de', 'fr', 'es', 'it', 'ja']
+LANGS = ['de', 'fr', 'es', 'it', 'ja', 'ko', 'ru', 'zh']
 SPEC = re.compile(r'%[-+0#]*(?:\d+|\*)?(?:\.\d+)?(?:hh|h|ll|l|z)?[diouxXeEfgGcsp%]')
 
 
@@ -51,20 +54,8 @@ def unescape(s):
 
 
 def c_literal(text):
-    """Text -> a C string literal of plain ASCII (other bytes as \\x escapes, the literal split after them so a
-    following hex digit isn't taken into the escape)."""
-    out, after_hex = '"', False
-    for b in text.encode('utf-8'):
-        ch = chr(b)
-        if b >= 0x80:
-            out += '\\x%02X' % b
-            after_hex = True
-            continue
-        if after_hex and ch in '0123456789abcdefABCDEF':
-            out += '" "'
-        after_hex = False
-        out += {'\n': '\\n', '\t': '\\t', '"': '\\"', '\\': '\\\\'}.get(ch, ch)
-    return out + '"'
+    """Text -> a C string literal in UTF-8 (GCC and MinGW read UTF-8 sources; the narrow strings stay UTF-8)."""
+    return '"' + ''.join({'\n': '\\n', '\t': '\\t', '"': '\\"', '\\': '\\\\'}.get(ch, ch) for ch in text) + '"'
 
 
 def read_blocks():
@@ -78,7 +69,7 @@ def read_blocks():
                 sys.exit(f'strings.txt:{no}: the text is there twice: {line[2:]}')
             cur = blocks[en] = {'_line': no}
             continue
-        m = re.match(r'(de|fr|es|it|ja|all): (.*)$', line)
+        m = re.match(r'(de|fr|es|it|ja|ko|ru|zh|all): (.*)$', line)
         if not m or cur is None:
             sys.exit(f'strings.txt:{no}: not "= English" nor "xx: translation": {line}')
         if m.group(1) == 'all':
@@ -117,15 +108,19 @@ def main():
                 if a != z:
                     problems.append(f'strings.txt:{b["_line"]}: {lg}: {side} spaces differ')
     stale = [en for en in blocks if en not in set(used)]
-    font = os.path.join(ROOT, 'third_party/fonts/NotoSansJP-subset.ttf')
     try:
         from fontTools.ttLib import TTFont
-        have = set(TTFont(font)['cmap'].getBestCmap()) if os.path.exists(font) else set()
-        lack = sorted({c for b in blocks.values() for lg in LANGS for c in b.get(lg, '') if ord(c) > 0xFF} - {chr(u) for u in have})
-        if lack:
-            problems.append(f'not in the font (run tools/jp_font_gen.py): {"".join(lack)}')
+        for name, langs in (('NotoSansJP-subset.ttf', [l for l in LANGS if l != 'zh']), ('NotoSansSC-subset.ttf', ['zh'])):
+            font = os.path.join(ROOT, 'third_party/fonts', name)
+            have = set(TTFont(font)['cmap'].getBestCmap()) if os.path.exists(font) else set()
+            want = {c for b in blocks.values() for lg in langs for c in b.get(lg, '') if ord(c) > 0xFF}
+            if 'ja' in langs:  # (the English itself, e.g. the languages' own names: drawn from this font)
+                want |= {c for en in blocks for c in en if ord(c) > 0xFF}
+            lack = sorted(want - {chr(u) for u in have})
+            if lack:
+                problems.append(f'not in {name} (run tools/jp_font_gen.py): {"".join(lack)}')
     except ImportError:
-        print('(fontTools missing: the font is not checked)')
+        print('(fontTools missing: the fonts are not checked)')
     lines = ['// Made by tools/i18n_gen.py from tools/i18n/strings.txt: edit that, not this.']
     for en in used:
         b = blocks.get(en)
@@ -134,8 +129,8 @@ def main():
         cols = ', '.join(c_literal(b.get(lg, '')) for lg in LANGS)
         lines.append('{%s, {%s}},' % (c_literal(en), cols))
     text = '\n'.join(lines) + '\n'
-    if not os.path.exists(OUT) or open(OUT, encoding='ascii').read() != text:
-        open(OUT, 'w', encoding='ascii').write(text)
+    if not os.path.exists(OUT) or open(OUT, encoding='utf-8').read() != text:
+        open(OUT, 'w', encoding='utf-8').write(text)
         print(f'wrote {os.path.relpath(OUT, ROOT)}')
     for p in problems:
         print(p)

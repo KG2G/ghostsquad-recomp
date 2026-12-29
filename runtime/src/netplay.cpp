@@ -2,6 +2,7 @@
 #include "netplay.h"
 
 #include "det.h"
+#include "i18n.h"
 #include "io/jvs.h"
 #include "platform.h"
 #include "settings.h"
@@ -80,6 +81,7 @@ uint16_t g_my_aspect = 0;                // (guest) this PC's picture shape, tol
 uint16_t g_guest_aspect = kAspectUnknown;  // (host) the guest's
 bool g_my_wii = false;                     // this PC has imported the Wii files (Ninja / Paradise possible)
 bool g_guest_wii = false;                  // (host) the guest has
+bool g_guest_japanese = false;             // (host) the guest's language is Japanese
 sock_t g_sock = kNoSock;
 std::thread g_thread;
 std::atomic<bool> g_run{false};
@@ -198,7 +200,12 @@ bool same_addr(const sockaddr_in& a, const sockaddr_in& b) {
 }
 uint64_t now_us() { return uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now().time_since_epoch()).count()); }
 
+bool japanese_here() { return !std::strcmp(i18n::language(), "japanese"); }
+
 void send_lobby_locked() {  // (host)
+    // The game's version: Japanese only when both players chose Japanese (its own Japanese subtitles and screens),
+    // else English -- both games must be the same; each player's language pack still applies on their own screen.
+    g_st.lobby.region = japanese_here() && g_guest_japanese ? 0 : 1;
     Buf b = packet(kLobby);
     put_lobby(b, g_st.lobby);
     send_peer(b);
@@ -237,7 +244,9 @@ void handle(const uint8_t* p, size_t n, const sockaddr_in& from) {
             const std::string name = clean(r.str(), kNameMax), build = clean(r.str(), 64);
             if (!r.ok) return;
             const uint16_t aspect = r.u16();
-            const bool guest_wii = (r.u8() & 1) && r.ok;
+            const uint8_t guest_flags = r.u8();
+            const bool guest_wii = (guest_flags & 1) && r.ok;
+            const bool guest_japanese = (guest_flags & 2) && r.ok;  // (the guest's language)
             if (g_st.state == State::Connected && !from_peer) {
                 Buf b = packet(kDeny);
                 b.str("The host already has a player");
@@ -262,6 +271,7 @@ void handle(const uint8_t* p, size_t n, const sockaddr_in& from) {
                 g_st.message = g_st.peer_name + " joined";
                 std::fprintf(stderr, "[netplay] a player joined from %s\n", g_st.peer_address.c_str());
                 g_guest_wii = guest_wii;
+                g_guest_japanese = guest_japanese;
                 g_st.lobby = Lobby{};
                 load_saved(g_st.lobby);
                 g_st.lobby.wii_both = g_my_wii && g_guest_wii;
@@ -415,7 +425,7 @@ void loop() {
             b.str(g_st.my_name);
             b.str(build_id());
             b.u16(g_my_aspect);
-            b.u8(g_my_wii ? 1 : 0);
+            b.u8((g_my_wii ? 1 : 0) | (japanese_here() ? 2 : 0));
             send_peer(b);
         } else if (g_st.state == State::Connected) {
             Buf ping = packet(kPing);
@@ -506,7 +516,8 @@ void load_saved(Lobby& l) {
     const char* const* normal = settings::preset_values("normal");
     l.difficulty = game_value(uint8_t(std::atoi(normal[0])), 0, 2);
     l.life = game_value(uint8_t(std::atoi(normal[1])), 1, 7);
-    // The rest, also the lobby's own: English, Arcade, no cheats, no displayed weapon.
+    // The rest, also the lobby's own: English (until a player joins: send_lobby_locked), Arcade, no cheats, no
+    // displayed weapon.
     l.region = 1;
     l.mode = kModeArcade;
     l.cheats = 0;
@@ -525,7 +536,6 @@ void load_saved(Lobby& l) {
     if (n >= 11) {
         l.difficulty = game_value(uint8_t(std::min(o[5], 255u)), 0, 2);
         l.life = game_value(uint8_t(std::min(o[6], 255u)), 1, 7);
-        l.region = game_value(uint8_t(std::min(o[7], 255u)), 0, 1);
         l.mode = uint8_t(std::min(o[8], unsigned(kModeParadise)));
         l.cheats = uint8_t(o[9] & kCheatMask);
         l.show_gun = uint8_t(std::min(o[10], 3u));

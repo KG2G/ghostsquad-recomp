@@ -1,6 +1,7 @@
 #include "install.h"
 #include "platform.h"
 #include "settings.h"
+#include "i18n.h"
 
 #include <SDL3/SDL.h>
 
@@ -181,9 +182,6 @@ const std::vector<Option> kOptions = {
     {"advertise_sound", "GSQUAD_ADVERTISE_SOUND", "Game", "Attract mode sound",
      "Sound during the attract demo.\nTest menu: GAME ASSIGNMENTS > ADVERTISE SOUND.\nTest menu selection: whatever is set in the game's test menu.",
      {{"menu", "Test menu selection"}, {"1", "On (factory)"}, {"0", "Off"}}, "menu"},
-    {"region", "GSQUAD_REGION", "Game", "Language",
-     "The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.",
-     {{"menu", "Test menu selection"}, {"1", "English"}, {"0", "Japanese"}}, "menu"},
     {"ic_cards", "GSQUAD_IC_CARDS", "Game", "IC cards",
      "The cabinet's card readers: a card keeps a player's name, rank and progress from game to game. Choose each "
      "player's card below; \"New card\" makes one the next time that player starts.",
@@ -359,12 +357,17 @@ const std::vector<Option> kOptions = {
     {"skip_launcher", nullptr, "Launcher", "Launcher at start",
      "Skip it: the game starts straight away. Turn it back on in the pause menu's Options, or start the program "
      "with --launcher.", {{"0", "Show"}, {"1", "Skip it"}}, "0"},
-    // The launcher's and the pause menu's language (i18n.h). The languages' own names: not translated.
-    {"language", "GSQUAD_LANGUAGE", "Launcher", "Menu language",
-     "The language of the launcher and the pause menu (the game's own text stays in English). System: the "
-     "computer's language when it is one of these, else English.",
+    // The language of the launcher, the pause menu and the game's texts (i18n.h, subtitles.h). The languages' own names:
+    // not translated. (Key and values kept from the menu-only setting it was.)
+    {"language", "GSQUAD_LANGUAGE", "Launcher", "Language",
+     "The language of the launcher, the pause menu and the game. The game's subtitles need the language pack shown "
+     "below; without it, they remain in English. Japanese uses the original Japanese version of the game (in netplay "
+     "only when both players choose Japanese; otherwise both games use the English version, each player with their "
+     "own language pack). System: the language your system is set to.",
      {{"system", "System"}, {"english", "English"}, {"german", "Deutsch"}, {"french", "Fran\xC3\xA7" "ais"},
-      {"spanish", "Espa\xC3\xB1ol"}, {"italian", "Italiano"}, {"japanese", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E"}},
+      {"spanish", "Espa\xC3\xB1ol"}, {"italian", "Italiano"}, {"japanese", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E"},
+      {"korean", "\xED\x95\x9C\xEA\xB5\xAD\xEC\x96\xB4"}, {"russian", "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"},
+      {"chinese", "\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87"}},
      "system"},
 };
 
@@ -680,6 +683,14 @@ void apply() {
     g_applied = true;
     for (const auto& o : kOptions)
         if (o.env && !overridden(o.key)) platform::set_env(o.env, get(o.key).c_str());
+    // The game's version (the test menu's LANGUAGE, 0x44725C): Japanese for Japanese (its own Japanese subtitles and
+    // screens), English otherwise -- from the language setting (or GSQUAD_GAME_TEXT, testing), unless GSQUAD_REGION was
+    // set in the environment before the program started. (A netplay game: the lobby's, set after this.)
+    static const bool region_external = std::getenv("GSQUAD_REGION") != nullptr;
+    i18n::set_language(get("language"));
+    const char* gt = std::getenv("GSQUAD_GAME_TEXT");
+    const bool ja = gt && *gt ? !std::strcmp(gt, "ja") : !std::strcmp(i18n::language(), "japanese");
+    if (!region_external) platform::set_env("GSQUAD_REGION", ja ? "0" : "1");
     // Shader cache off: ask the drivers not to keep one either (read when the GPU device is
     // created). Values the user set themselves are left alone.
     if (const char* sc = std::getenv("GSQUAD_SHADER_CACHE"); sc && !std::strcmp(sc, "0"))

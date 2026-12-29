@@ -24,6 +24,9 @@ fr: Graphismes
 es: Gráficos
 it: Grafica
 ja: グラフィック
+ko: 그래픽
+ru: Графика
+zh: 图形
 
 = Renderer
 de: Renderer
@@ -31,6 +34,9 @@ fr: Moteur de rendu
 es: Renderizador
 it: Renderer
 ja: レンダラー
+ko: 렌더러
+ru: Рендерер
+zh: 渲染器
 
 = Vulkan (default on Windows) or OpenGL 4.5. Try the other one if a game scene looks wrong or stutters.
 de: Vulkan (Standard unter Windows) oder OpenGL 4.5. Das andere ausprobieren, wenn eine Spielszene falsch aussieht oder ruckelt.
@@ -38,6 +44,9 @@ fr: Vulkan (par défaut sous Windows) ou OpenGL 4.5. Essayez l'autre si une scè
 es: Vulkan (predeterminado en Windows) u OpenGL 4.5. Prueba el otro si una escena se ve mal o da tirones.
 it: Vulkan (predefinito su Windows) o OpenGL 4.5. Prova l'altro se una scena appare sbagliata o va a scatti.
 ja: Vulkan (Windowsでの既定) または OpenGL 4.5。ゲームの場面の表示がおかしい、またはカクつく場合はもう一方を試してください。
+ko: Vulkan (Windows 기본값) 또는 OpenGL 4.5. 게임 장면이 이상하게 보이거나 끊기면 다른 쪽을 사용해 보세요.
+ru: Vulkan (по умолчанию в Windows) или OpenGL 4.5. Если сцена в игре выглядит неправильно или подтормаживает, попробуйте другой.
+zh: Vulkan（Windows 默认）或 OpenGL 4.5。如果游戏画面显示异常或卡顿，请尝试另一个。
 
 = OpenGL
 de: OpenGL
@@ -45,6 +54,9 @@ fr: OpenGL
 es: OpenGL
 it: OpenGL
 ja: OpenGL
+ko: OpenGL
+ru: OpenGL
+zh: OpenGL
 
 = Vulkan
 de: Vulkan
@@ -52,6 +64,9 @@ fr: Vulkan
 es: Vulkan
 it: Vulkan
 ja: Vulkan
+ko: Vulkan
+ru: Vulkan
+zh: Vulkan
 
 = OpenGL works everywhere. Vulkan can be smoother; if it isn't available the game uses OpenGL.
 de: OpenGL funktioniert überall. Vulkan kann flüssiger laufen; ist es nicht verfügbar, nutzt das Spiel OpenGL.
@@ -59,6 +74,9 @@ fr: OpenGL fonctionne partout. Vulkan peut être plus fluide ; s'il n'est pas di
 es: OpenGL funciona en todas partes. Vulkan puede ir más fluido; si no está disponible, el juego usa OpenGL.
 it: OpenGL funziona ovunque. Vulkan può essere più fluido; se non è disponibile il gioco usa OpenGL.
 ja: OpenGLはどの環境でも動作します。Vulkanはより滑らかな場合があります。Vulkanが使えない場合はOpenGLを使用します。
+ko: OpenGL은 어디서나 작동합니다. Vulkan이 더 부드러울 수 있으며, 사용할 수 없으면 게임은 OpenGL을 사용합니다.
+ru: OpenGL работает везде. Vulkan может быть плавнее; если он недоступен, игра использует OpenGL.
+zh: OpenGL 在任何环境都能运行。Vulkan 可能更流畅；如果无法使用 Vulkan，游戏会使用 OpenGL。
 
 = Resolution
 de: Auflösung
@@ -66,6 +84,9 @@ fr: Résolution
 es: Resolución
 it: Risoluzione
 ja: 解像度
+ko: 해상도
+ru: Разрешение
+zh: 分辨率
 
 = Internal 3D resolution as a multiple of the original 640x480. Match display picks the multiple closest to your screen's height (3x for 1440p, 2x for 1080p and the Steam Deck).
 de: Interne 3D-Auflösung als Vielfaches der originalen 640x480. Wie Bildschirm wählt das Vielfache, das der Höhe deines Bildschirms am nächsten kommt (3x für 1440p, 2x für 1080p und das Steam Deck).
@@ -73,6 +94,9 @@ fr: Résolution 3D interne, en multiple des 640x480 d'origine. Comme l'écran ch
 es: Resolución 3D interna como múltiplo de los 640x480 originales. Según pantalla elige el múltiplo más cercano a la altura de tu pantalla (3x para 1440p, 2x para 1080p y la Steam Deck).
 it: Risoluzione 3D interna come multiplo dei 640x480 originali. Come lo schermo sceglie il multiplo più vicino all'altezza dello schermo (3x per 1440p, 2x per 1080p e lo Steam Deck).
 ja: 内部3D解像度 (元の640x480の倍数)。「画面に合わせる」は画面の高さに最も近い倍数を選びます (1440pは3x、1080pとSteam Deckは2x)。
+ko: 원래의 640x480에 대한 배율로 나타낸 내부 3D 해상도입니다. '화면에 맞춤'은 화면 높이에 가장 가까운 배율을 고릅니다 (1440p는 3x, 1080p와 Steam Deck은 2x).
+ru: Внутреннее разрешение 3D в кратных исходного 640x480. «По экрану» выбирает кратное, ближайшее к высоте вашего экрана (3x для 1440p, 2x для 1080p и Steam Deck).
+zh: 内部 3D 分辨率，为原始 640x480 的倍数。“匹配屏幕”会选择最接近屏幕高度的倍数（1440p 为 3x，1080p 和 Steam Deck 为 2x）。
 
 = Match display
 de: Wie Bildschirm
@@ -80,6 +104,9 @@ fr: Comme l'écran
 es: Según pantalla
 it: Come lo schermo
 ja: 画面に合わせる
+ko: 화면에 맞춤
+ru: По экрану
+zh: 匹配屏幕
 
 = 1x
 de: 1x
@@ -87,6 +114,9 @@ fr: 1x
 es: 1x
 it: 1x
 ja: 1x
+ko: 1x
+ru: 1x
+zh: 1x
 
 = 2x
 de: 2x
@@ -94,6 +124,9 @@ fr: 2x
 es: 2x
 it: 2x
 ja: 2x
+ko: 2x
+ru: 2x
+zh: 2x
 
 = 3x
 de: 3x
@@ -101,6 +134,9 @@ fr: 3x
 es: 3x
 it: 3x
 ja: 3x
+ko: 3x
+ru: 3x
+zh: 3x
 
 = 4x
 de: 4x
@@ -108,6 +144,9 @@ fr: 4x
 es: 4x
 it: 4x
 ja: 4x
+ko: 4x
+ru: 4x
+zh: 4x
 
 = 6x
 de: 6x
@@ -115,6 +154,9 @@ fr: 6x
 es: 6x
 it: 6x
 ja: 6x
+ko: 6x
+ru: 6x
+zh: 6x
 
 = 8x
 de: 8x
@@ -122,6 +164,9 @@ fr: 8x
 es: 8x
 it: 8x
 ja: 8x
+ko: 8x
+ru: 8x
+zh: 8x
 
 = Aspect ratio
 de: Seitenverhältnis
@@ -129,6 +174,9 @@ fr: Format d'image
 es: Relación de aspecto
 it: Proporzioni
 ja: アスペクト比
+ko: 화면 비율
+ru: Соотношение сторон
+zh: 画面比例
 
 = Widescreen shows more of the 3D scene at the sides; aiming stays exact. Match display uses your screen's shape (16:9, 16:10 on the Steam Deck, ultrawide; 4:3 on 4:3 screens).
 de: Breitbild zeigt mehr von der 3D-Szene an den Seiten; das Zielen bleibt exakt. Wie Bildschirm nutzt die Form deines Bildschirms (16:9, 16:10 auf dem Steam Deck, Ultrawide; 4:3 auf 4:3-Bildschirmen).
@@ -136,6 +184,9 @@ fr: Le mode large montre davantage de la scène 3D sur les côtés ; la visée r
 es: La panorámica muestra más de la escena 3D por los lados; la puntería sigue siendo exacta. Según pantalla usa la forma de tu pantalla (16:9, 16:10 en la Steam Deck, ultrapanorámica; 4:3 en pantallas 4:3).
 it: Il widescreen mostra più scena 3D ai lati; la mira resta esatta. Come lo schermo usa la forma del tuo schermo (16:9, 16:10 sullo Steam Deck, ultrawide; 4:3 sugli schermi 4:3).
 ja: ワイドスクリーンでは3D場面の左右がより広く見えます。照準は正確なままです。「画面に合わせる」は画面の形に合わせます (16:9、Steam Deckでは16:10、ウルトラワイド、4:3の画面では4:3)。
+ko: 와이드스크린에서는 3D 장면이 양옆으로 더 많이 보이며, 조준은 정확하게 유지됩니다. '화면에 맞춤'은 화면 모양을 따릅니다 (16:9, Steam Deck은 16:10, 울트라와이드, 4:3 화면은 4:3).
+ru: Широкий экран показывает больше 3D-сцены по бокам; прицеливание остаётся точным. «По экрану» берёт форму вашего экрана (16:9, 16:10 на Steam Deck, ультраширокий; 4:3 на экранах 4:3).
+zh: 宽屏会在两侧显示更多 3D 场景；瞄准保持精确。“匹配屏幕”使用屏幕的形状（16:9，Steam Deck 为 16:10，超宽屏；4:3 屏幕为 4:3）。
 
 = 4:3 (original)
 de: 4:3 (Original)
@@ -143,6 +194,9 @@ fr: 4:3 (original)
 es: 4:3 (original)
 it: 4:3 (originale)
 ja: 4:3 (オリジナル)
+ko: 4:3 (오리지널)
+ru: 4:3 (оригинал)
+zh: 4:3（原版）
 
 = Videos in widescreen
 de: Videos im Breitbild
@@ -150,6 +204,9 @@ fr: Vidéos en mode large
 es: Vídeos en panorámico
 it: Video in widescreen
 ja: ワイド時のムービー
+ko: 와이드스크린 영상
+ru: Видео в широкоэкранном режиме
+zh: 宽屏视频
 
 = The attract mode video: kept 4:3 with black side bars, zoomed to fill the width with black bars at the top and bottom (a cinema look), or zoomed to fill the screen (a little of the top and bottom cut).
 de: Das Video des Attract-Modus: in 4:3 mit schwarzen Seitenbalken, auf die volle Breite gezoomt mit schwarzen Balken oben und unten (Kino-Look) oder auf den ganzen Bildschirm gezoomt (oben und unten wird etwas abgeschnitten).
@@ -157,6 +214,9 @@ fr: La vidéo du mode démo : en 4:3 avec des bandes noires sur les côtés, agr
 es: El vídeo del modo demo: en 4:3 con barras negras a los lados, ampliado al ancho con barras negras arriba y abajo (aspecto de cine), o ampliado a toda la pantalla (se recorta un poco arriba y abajo).
 it: Il video della modalità attract: in 4:3 con bande nere ai lati, ingrandito a tutta larghezza con bande nere sopra e sotto (aspetto cinema), oppure ingrandito a tutto schermo (con un po' di taglio sopra e sotto).
 ja: アトラクトモードのムービー: 4:3のまま左右に黒帯、横幅に合わせて拡大し上下に黒帯 (映画風)、または画面全体に拡大 (上下が少し切れます)。
+ko: 어트랙트 모드 영상: 4:3을 유지하고 양옆에 검은 띠를 두거나, 가로를 채우도록 확대하고 위아래에 검은 띠를 두거나 (영화 느낌), 화면을 채우도록 확대합니다 (위아래가 조금 잘림).
+ru: Видео демонстрационного режима: в 4:3 с чёрными полосами по бокам, увеличенное по ширине с чёрными полосами сверху и снизу (как в кино) или увеличенное на весь экран (немного обрезается сверху и снизу).
+zh: 演示模式的视频：保持 4:3 并在两侧加黑边；放大至填满宽度并在上下加黑边（电影效果）；或放大至填满屏幕（上下会被裁掉一点）。
 
 = Black bars
 de: Schwarze Balken
@@ -164,6 +224,9 @@ fr: Bandes noires
 es: Barras negras
 it: Bande nere
 ja: 黒帯
+ko: 검은 띠
+ru: Чёрные полосы
+zh: 黑边
 
 = Zoom to fill
 de: Füllend zoomen
@@ -171,6 +234,9 @@ fr: Remplir l'écran
 es: Ampliar a pantalla
 it: Ingrandisci
 ja: 拡大して全画面
+ko: 화면 채우기 확대
+ru: Увеличить на весь экран
+zh: 放大填满
 
 = HUD in widescreen
 de: HUD im Breitbild
@@ -178,6 +244,9 @@ fr: HUD en mode large
 es: HUD en panorámico
 it: HUD in widescreen
 ja: ワイド時のHUD
+ko: 와이드스크린 HUD
+ru: HUD на широком экране
+zh: 宽屏 HUD
 
 = Move each player's life, ammo and weapon panels out to the screen edges in widescreen.
 de: Verschiebt Lebens-, Munitions- und Waffenanzeigen jedes Spielers im Breitbild an die Bildschirmränder.
@@ -185,6 +254,9 @@ fr: Place la vie, les munitions et l'arme de chaque joueur sur les bords de l'é
 es: Lleva los paneles de vida, munición y arma de cada jugador a los bordes de la pantalla en panorámico.
 it: Sposta i pannelli di vita, munizioni e arma di ogni giocatore ai bordi dello schermo in widescreen.
 ja: ワイドスクリーンで各プレイヤーのライフ・弾数・武器の表示を画面の端へ移動します。
+ko: 와이드스크린에서 각 플레이어의 라이프, 탄약, 무기 표시를 화면 가장자리로 옮깁니다.
+ru: В широкоэкранном режиме панели жизни, патронов и оружия каждого игрока переносятся к краям экрана.
+zh: 宽屏时将每位玩家的生命、弹药和武器面板移到屏幕边缘。
 
 = At the edges
 de: An den Rändern
@@ -192,6 +264,9 @@ fr: Sur les bords
 es: En los bordes
 it: Ai bordi
 ja: 画面の端
+ko: 가장자리
+ru: У краёв
+zh: 屏幕边缘
 
 = In the 4:3 area
 de: Im 4:3-Bereich
@@ -199,6 +274,9 @@ fr: Dans la zone 4:3
 es: En el área 4:3
 it: Nell'area 4:3
 ja: 4:3の範囲内
+ko: 4:3 영역 안
+ru: В области 4:3
+zh: 4:3 范围内
 
 = Anisotropic filtering
 de: Anisotrope Filterung
@@ -206,6 +284,9 @@ fr: Filtrage anisotrope
 es: Filtrado anisotrópico
 it: Filtro anisotropico
 ja: 異方性フィルタリング
+ko: 이방성 필터링
+ru: Анизотропная фильтрация
+zh: 各向异性过滤
 
 = Sharper textures on surfaces seen at an angle (floors, roads, walls).
 de: Schärfere Texturen auf schräg gesehenen Flächen (Böden, Straßen, Wände).
@@ -213,6 +294,9 @@ fr: Textures plus nettes sur les surfaces vues en biais (sols, routes, murs).
 es: Texturas más nítidas en superficies vistas en ángulo (suelos, carreteras, paredes).
 it: Texture più nitide sulle superfici viste di sbieco (pavimenti, strade, muri).
 ja: 斜めから見た面 (床、道路、壁) のテクスチャをくっきりさせます。
+ko: 비스듬히 보이는 면(바닥, 도로, 벽)의 텍스처를 더 선명하게 합니다.
+ru: Более чёткие текстуры на поверхностях под углом (полы, дороги, стены).
+zh: 让斜看的表面（地面、道路、墙壁）的纹理更清晰。
 
 = Off
 de: Aus
@@ -220,6 +304,9 @@ fr: Non
 es: No
 it: Off
 ja: オフ
+ko: 끔
+ru: Выкл.
+zh: 关
 
 = 16x
 de: 16x
@@ -227,6 +314,9 @@ fr: 16x
 es: 16x
 it: 16x
 ja: 16x
+ko: 16x
+ru: 16x
+zh: 16x
 
 = Anti-aliasing (SMAA)
 de: Kantenglättung (SMAA)
@@ -234,6 +324,9 @@ fr: Anticrénelage (SMAA)
 es: Antialiasing (SMAA)
 it: Anti-aliasing (SMAA)
 ja: アンチエイリアス (SMAA)
+ko: 안티에일리어싱 (SMAA)
+ru: Сглаживание (SMAA)
+zh: 抗锯齿（SMAA）
 
 = Smooths jagged edges of the finished picture. Higher presets find more edges and cost a little more GPU time.
 de: Glättet gezackte Kanten im fertigen Bild. Höhere Stufen finden mehr Kanten und kosten etwas mehr GPU-Zeit.
@@ -241,6 +334,9 @@ fr: Lisse les bords crénelés de l'image finale. Les préréglages plus élevé
 es: Suaviza los bordes dentados de la imagen final. Los niveles más altos encuentran más bordes y cuestan algo más de GPU.
 it: Smussa i bordi seghettati dell'immagine finale. I preset più alti trovano più bordi e costano un po' più di GPU.
 ja: 完成した画面のギザギザを滑らかにします。高いプリセットほど多くのエッジを検出し、GPU負荷が少し増えます。
+ko: 완성된 화면의 계단 현상을 부드럽게 합니다. 높은 프리셋일수록 더 많은 가장자리를 찾아내며 GPU 시간이 조금 더 듭니다.
+ru: Сглаживает зубчатые края готовой картинки. Высокие пресеты находят больше краёв и чуть больше нагружают GPU.
+zh: 平滑最终画面的锯齿边缘。预设越高找到的边缘越多，GPU 负担也稍大。
 
 = Low
 de: Niedrig
@@ -248,6 +344,9 @@ fr: Bas
 es: Bajo
 it: Basso
 ja: 低
+ko: 낮음
+ru: Низкое
+zh: 低
 
 = Medium
 de: Mittel
@@ -255,6 +354,9 @@ fr: Moyen
 es: Medio
 it: Medio
 ja: 中
+ko: 중간
+ru: Среднее
+zh: 中
 
 = High
 de: Hoch
@@ -262,6 +364,9 @@ fr: Élevé
 es: Alto
 it: Alto
 ja: 高
+ko: 높음
+ru: Высокое
+zh: 高
 
 = Ultra
 de: Ultra
@@ -269,6 +374,9 @@ fr: Ultra
 es: Ultra
 it: Ultra
 ja: 最高
+ko: 최고
+ru: Ультра
+zh: 极高
 
 = Shader cache
 de: Shader-Cache
@@ -276,6 +384,9 @@ fr: Cache des shaders
 es: Caché de shaders
 it: Cache shader
 ja: シェーダーキャッシュ
+ko: 셰이더 캐시
+ru: Кэш шейдеров
+zh: 着色器缓存
 
 = On: shaders the game has used are kept on disk (about 50 MB in work/shadercache) and built at startup, so play is smooth. Off: nothing is kept; every shader is built the first time it is needed, which WILL CAUSE STUTTERING whenever a new effect or scene appears, every run. Off also asks Mesa and NVIDIA drivers not to keep their own cache (the AMD Windows driver can't be told; its cache can be limited or cleared in AMD Software).
 de: An: Vom Spiel genutzte Shader werden auf der Festplatte gespeichert (etwa 50 MB in work/shadercache) und beim Start erstellt, damit das Spiel flüssig läuft. Aus: Nichts wird gespeichert; jeder Shader wird erst bei Bedarf erstellt, was bei jedem neuen Effekt oder jeder neuen Szene RUCKLER VERURSACHT, bei jedem Start. Aus bittet außerdem Mesa- und NVIDIA-Treiber, keinen eigenen Cache anzulegen (dem AMD-Treiber unter Windows lässt sich das nicht sagen; sein Cache kann in AMD Software begrenzt oder geleert werden).
@@ -283,6 +394,9 @@ fr: Oui : les shaders utilisés par le jeu sont gardés sur le disque (environ 5
 es: Sí: los shaders que el juego ha usado se guardan en disco (unos 50 MB en work/shadercache) y se crean al iniciar, así el juego va fluido. No: no se guarda nada; cada shader se crea la primera vez que se necesita, lo que CAUSARÁ TIRONES cada vez que aparezca un efecto o escena nuevos, en cada partida. No también pide a los drivers de Mesa y NVIDIA que no guarden su propia caché (al driver de AMD en Windows no se le puede pedir; su caché se puede limitar o borrar en AMD Software).
 it: On: gli shader usati dal gioco restano su disco (circa 50 MB in work/shadercache) e vengono creati all'avvio, così il gioco è fluido. Off: non si conserva nulla; ogni shader viene creato la prima volta che serve, il che CAUSERÀ SCATTI ogni volta che compare un nuovo effetto o una nuova scena, a ogni partita. Off chiede anche ai driver Mesa e NVIDIA di non tenere una propria cache (al driver AMD per Windows non si può chiedere; la sua cache si può limitare o svuotare in AMD Software).
 ja: オン: ゲームで使ったシェーダーをディスクに保存し (work/shadercacheに約50 MB)、起動時に作成するため、滑らかにプレイできます。オフ: 何も保存せず、各シェーダーは初めて必要になったときに作成されるため、新しいエフェクトや場面が出るたびに毎回カクつきが発生します。オフにするとMesaとNVIDIAのドライバーにも独自のキャッシュを保存しないよう指示します (AMDのWindowsドライバーには指示できません。そのキャッシュはAMD Softwareで制限や削除ができます)。
+ko: 켬: 게임이 사용한 셰이더를 디스크에 보관하고(work/shadercache에 약 50 MB) 시작할 때 만들어 두므로 플레이가 부드럽습니다. 끔: 아무것도 보관하지 않으며, 모든 셰이더를 처음 필요할 때 만들기 때문에 새로운 효과나 장면이 나올 때마다 매번 끊김이 발생합니다. '끔'은 Mesa와 NVIDIA 드라이버에도 자체 캐시를 보관하지 않도록 요청합니다 (AMD Windows 드라이버에는 요청할 수 없으며, 그 캐시는 AMD Software에서 제한하거나 지울 수 있습니다).
+ru: Вкл.: использованные игрой шейдеры хранятся на диске (около 50 МБ в work/shadercache) и собираются при запуске, поэтому игра идёт плавно. Выкл.: ничего не хранится; каждый шейдер собирается при первой необходимости, что БУДЕТ ВЫЗЫВАТЬ ПОДТОРМАЖИВАНИЯ при каждом новом эффекте или сцене, каждый запуск. «Выкл.» также просит драйверы Mesa и NVIDIA не вести собственный кэш (драйверу AMD для Windows это сообщить нельзя; его кэш можно ограничить или очистить в AMD Software).
+zh: 开：游戏用过的着色器保存在磁盘上（work/shadercache 中约 50 MB），并在启动时构建，因此游戏流畅。关：不保存任何内容；每个着色器在首次需要时才构建，每次运行时只要出现新效果或新场景就“会造成卡顿”。“关”还会要求 Mesa 和 NVIDIA 驱动不保存自己的缓存（AMD Windows 驱动无法设置；其缓存可在 AMD Software 中限制或清除）。
 
 = On
 de: An
@@ -290,6 +404,9 @@ fr: Oui
 es: Sí
 it: On
 ja: オン
+ko: 켬
+ru: Вкл.
+zh: 开
 
 = Off (stutters)
 de: Aus (ruckelt)
@@ -297,6 +414,9 @@ fr: Non (saccades)
 es: No (tirones)
 it: Off (scatti)
 ja: オフ (カクつく)
+ko: 끔 (끊김 발생)
+ru: Выкл. (подтормаживания)
+zh: 关（会卡顿）
 
 = Display
 de: Anzeige
@@ -304,6 +424,9 @@ fr: Affichage
 es: Pantalla
 it: Schermo
 ja: ディスプレイ
+ko: 디스플레이
+ru: Экран
+zh: 显示
 
 = Display mode
 de: Anzeigemodus
@@ -311,6 +434,9 @@ fr: Mode d'affichage
 es: Modo de pantalla
 it: Modalità schermo
 ja: 表示モード
+ko: 디스플레이 모드
+ru: Режим экрана
+zh: 显示模式
 
 = Fullscreen or in a window. F11 or Alt+Enter switches while playing.
 de: Vollbild oder Fenster. F11 oder Alt+Enter schaltet während des Spiels um.
@@ -318,6 +444,9 @@ fr: Plein écran ou fenêtré. F11 ou Alt+Enter bascule en cours de jeu.
 es: Pantalla completa o en ventana. F11 o Alt+Enter cambia durante el juego.
 it: Schermo intero o in finestra. F11 o Alt+Enter cambia durante il gioco.
 ja: フルスクリーンまたはウィンドウ。プレイ中はF11またはAlt+Enterで切り替えられます。
+ko: 전체 화면 또는 창 모드. 플레이 중 F11 또는 Alt+Enter로 전환합니다.
+ru: Полный экран или окно. Во время игры переключается клавишей F11 или Alt+Enter.
+zh: 全屏或窗口。游戏中按 F11 或 Alt+Enter 切换。
 
 = Fullscreen
 de: Vollbild
@@ -325,6 +454,9 @@ fr: Plein écran
 es: Pantalla completa
 it: Schermo intero
 ja: フルスクリーン
+ko: 전체 화면
+ru: Полный экран
+zh: 全屏
 
 = Windowed
 de: Fenster
@@ -332,6 +464,9 @@ fr: Fenêtré
 es: En ventana
 it: Finestra
 ja: ウィンドウ
+ko: 창 모드
+ru: Оконный
+zh: 窗口
 
 = Window size (windowed)
 de: Fenstergröße (Fenster)
@@ -339,6 +474,9 @@ fr: Taille de la fenêtre
 es: Tamaño de ventana (en ventana)
 it: Dimensione finestra
 ja: ウィンドウサイズ (ウィンドウ時)
+ko: 창 크기 (창 모드)
+ru: Размер окна (в оконном режиме)
+zh: 窗口大小（窗口模式）
 
 = Size of the game window when not fullscreen (it can also be resized by dragging). A size larger than the screen is scaled down to fit it.
 de: Größe des Spielfensters außerhalb des Vollbilds (es lässt sich auch durch Ziehen ändern). Eine Größe über der des Bildschirms wird passend verkleinert.
@@ -346,6 +484,9 @@ fr: Taille de la fenêtre du jeu hors plein écran (elle peut aussi être redime
 es: Tamaño de la ventana del juego cuando no está a pantalla completa (también se puede cambiar arrastrando). Un tamaño mayor que la pantalla se reduce para que quepa.
 it: Dimensione della finestra di gioco quando non è a schermo intero (si può anche ridimensionare trascinando). Una dimensione più grande dello schermo viene ridotta per starci.
 ja: フルスクリーンでないときのゲームウィンドウのサイズ (ドラッグでも変更できます)。画面より大きいサイズは画面に収まるよう縮小されます。
+ko: 전체 화면이 아닐 때의 게임 창 크기입니다 (드래그해서 크기를 바꿀 수도 있습니다). 화면보다 큰 크기는 화면에 맞게 줄어듭니다.
+ru: Размер окна игры не в полноэкранном режиме (его также можно менять перетаскиванием). Размер больше экрана уменьшается под экран.
+zh: 非全屏时的游戏窗口大小（也可以拖动调整）。大于屏幕的尺寸会缩小以适应屏幕。
 
 = 640x480
 de: 640x480
@@ -353,6 +494,9 @@ fr: 640x480
 es: 640x480
 it: 640x480
 ja: 640x480
+ko: 640x480
+ru: 640x480
+zh: 640x480
 
 = 960x720
 de: 960x720
@@ -360,6 +504,9 @@ fr: 960x720
 es: 960x720
 it: 960x720
 ja: 960x720
+ko: 960x720
+ru: 960x720
+zh: 960x720
 
 = 1280x960
 de: 1280x960
@@ -367,6 +514,9 @@ fr: 1280x960
 es: 1280x960
 it: 1280x960
 ja: 1280x960
+ko: 1280x960
+ru: 1280x960
+zh: 1280x960
 
 = 1280x720
 de: 1280x720
@@ -374,6 +524,9 @@ fr: 1280x720
 es: 1280x720
 it: 1280x720
 ja: 1280x720
+ko: 1280x720
+ru: 1280x720
+zh: 1280x720
 
 = 1600x900
 de: 1600x900
@@ -381,6 +534,9 @@ fr: 1600x900
 es: 1600x900
 it: 1600x900
 ja: 1600x900
+ko: 1600x900
+ru: 1600x900
+zh: 1600x900
 
 = 1920x1080
 de: 1920x1080
@@ -388,6 +544,9 @@ fr: 1920x1080
 es: 1920x1080
 it: 1920x1080
 ja: 1920x1080
+ko: 1920x1080
+ru: 1920x1080
+zh: 1920x1080
 
 = 2560x1440
 de: 2560x1440
@@ -395,6 +554,9 @@ fr: 2560x1440
 es: 2560x1440
 it: 2560x1440
 ja: 2560x1440
+ko: 2560x1440
+ru: 2560x1440
+zh: 2560x1440
 
 = 3840x2160
 de: 3840x2160
@@ -402,6 +564,9 @@ fr: 3840x2160
 es: 3840x2160
 it: 3840x2160
 ja: 3840x2160
+ko: 3840x2160
+ru: 3840x2160
+zh: 3840x2160
 
 = Gamma
 de: Gamma
@@ -409,6 +574,9 @@ fr: Gamma
 es: Gamma
 it: Gamma
 ja: ガンマ
+ko: 감마
+ru: Гамма
+zh: 伽马
 
 = Brightens (above 1.0) or darkens (below) the mid-tones while black stays black and white stays white: the best first choice if the picture looks too dark.
 de: Hellt die Mitteltöne auf (über 1.0) oder dunkelt sie ab (darunter), während Schwarz schwarz und Weiß weiß bleibt: die beste erste Wahl, wenn das Bild zu dunkel wirkt.
@@ -416,6 +584,9 @@ fr: Éclaircit (au-dessus de 1.0) ou assombrit (en dessous) les tons moyens, le 
 es: Aclara (por encima de 1.0) u oscurece (por debajo) los tonos medios mientras el negro sigue negro y el blanco sigue blanco: la mejor primera opción si la imagen se ve demasiado oscura.
 it: Schiarisce (sopra 1.0) o scurisce (sotto) i toni medi, mentre il nero resta nero e il bianco resta bianco: la prima scelta migliore se l'immagine sembra troppo scura.
 ja: 黒は黒、白は白のまま、中間色を明るく (1.0より上) または暗く (下) します。画面が暗すぎる場合はまずこれを調整してください。
+ko: 검은색은 검은색, 흰색은 흰색으로 유지한 채 중간 톤을 밝게(1.0 초과) 또는 어둡게(미만) 합니다. 화면이 너무 어두워 보이면 가장 먼저 시도해 보세요.
+ru: Осветляет (выше 1.0) или затемняет (ниже) средние тона, при этом чёрный остаётся чёрным, а белый — белым: лучший первый выбор, если картинка слишком тёмная.
+zh: 提亮（高于 1.0）或压暗（低于 1.0）中间调，黑色保持黑色，白色保持白色：画面太暗时首选。
 
 = 1.0 (original)
 de: 1.0 (Original)
@@ -423,6 +594,9 @@ fr: 1.0 (original)
 es: 1.0 (original)
 it: 1.0 (originale)
 ja: 1.0 (オリジナル)
+ko: 1.0 (오리지널)
+ru: 1.0 (оригинал)
+zh: 1.0（原版）
 
 = Contrast
 de: Kontrast
@@ -430,6 +604,9 @@ fr: Contraste
 es: Contraste
 it: Contrasto
 ja: コントラスト
+ko: 대비
+ru: Контраст
+zh: 对比度
 
 = The difference between dark and bright parts of the picture (about mid-grey).
 de: Der Unterschied zwischen dunklen und hellen Bildteilen (um mittleres Grau herum).
@@ -437,6 +614,9 @@ fr: L'écart entre les parties sombres et claires de l'image (autour du gris moy
 es: La diferencia entre las partes oscuras y claras de la imagen (en torno al gris medio).
 it: La differenza tra le parti scure e chiare dell'immagine (attorno al grigio medio).
 ja: 画面の暗い部分と明るい部分の差 (中間のグレーを基準)。
+ko: 화면의 어두운 부분과 밝은 부분의 차이입니다 (중간 회색 기준).
+ru: Разница между тёмными и светлыми частями картинки (относительно среднего серого).
+zh: 画面暗部与亮部之间的差别（以中灰为基准）。
 
 = 100% (original)
 de: 100% (Original)
@@ -444,6 +624,9 @@ fr: 100% (original)
 es: 100% (original)
 it: 100% (originale)
 ja: 100% (オリジナル)
+ko: 100% (오리지널)
+ru: 100% (оригинал)
+zh: 100%（原版）
 
 = Brightness
 de: Helligkeit
@@ -451,6 +634,9 @@ fr: Luminosité
 es: Brillo
 it: Luminosità
 ja: 明るさ
+ko: 밝기
+ru: Яркость
+zh: 亮度
 
 = Raises (or lowers) the whole picture evenly; blacks turn grey when raised, so try Gamma first.
 de: Hebt (oder senkt) das ganze Bild gleichmäßig an; Schwarz wird beim Anheben grau, daher zuerst Gamma versuchen.
@@ -458,6 +644,9 @@ fr: Éclaircit (ou assombrit) toute l'image de façon uniforme ; les noirs devie
 es: Sube (o baja) toda la imagen por igual; los negros se vuelven grises al subirlo, así que prueba antes Gamma.
 it: Alza (o abbassa) uniformemente tutta l'immagine; alzandola i neri diventano grigi, quindi prova prima Gamma.
 ja: 画面全体を均一に明るく (または暗く) します。明るくすると黒がグレーになるため、まず「ガンマ」を試してください。
+ko: 화면 전체를 고르게 밝게(또는 어둡게) 합니다. 올리면 검은색이 회색이 되므로 먼저 감마를 시도해 보세요.
+ru: Равномерно поднимает (или опускает) всю картинку; при повышении чёрный становится серым, поэтому сначала попробуйте гамму.
+zh: 整体均匀地提高（或降低）画面亮度；提高时黑色会变灰，所以请先试伽马。
 
 = 0 (original)
 de: 0 (Original)
@@ -465,6 +654,9 @@ fr: 0 (original)
 es: 0 (original)
 it: 0 (originale)
 ja: 0 (オリジナル)
+ko: 0 (오리지널)
+ru: 0 (оригинал)
+zh: 0（原版）
 
 = Vertical sync
 de: Vertikale Synchronisation
@@ -472,6 +664,9 @@ fr: Synchronisation verticale
 es: Sincronización vertical
 it: Sincronia verticale
 ja: 垂直同期
+ko: 수직 동기화
+ru: Вертикальная синхронизация
+zh: 垂直同步
 
 = Wait for the display refresh (no tearing). Leave on unless you know you need it off.
 de: Wartet auf den Bildaufbau des Bildschirms (kein Tearing). Eingeschaltet lassen, außer du weißt, dass du es ausschalten musst.
@@ -479,6 +674,9 @@ fr: Attend le rafraîchissement de l'écran (pas de déchirement). Laissez activ
 es: Espera al refresco de la pantalla (sin tearing). Déjala activada salvo que sepas que la necesitas desactivada.
 it: Attende l'aggiornamento dello schermo (niente tearing). Lascialo attivo a meno che tu non sappia di doverlo spegnere.
 ja: ディスプレイのリフレッシュを待ちます (ティアリングなし)。オフにする必要がない限りオンのままにしてください。
+ko: 디스플레이 새로 고침을 기다립니다 (화면 찢김 없음). 끌 필요가 있는 경우가 아니라면 켜 두세요.
+ru: Ждать обновления экрана (без разрывов). Оставьте включённой, если вам точно не нужно её выключить.
+zh: 等待显示器刷新（无撕裂）。除非确实需要关闭，否则请保持开启。
 
 = Crosshair
 de: Fadenkreuz
@@ -486,6 +684,9 @@ fr: Viseur
 es: Punto de mira
 it: Mirino
 ja: クロスヘア
+ko: 크로스헤어
+ru: Прицел
+zh: 准星
 
 = A crosshair at each player's aim point (colors below), shown while that player is playing (either side can play alone). One player only: e.g. a light gun player without one and a gamepad player with one. Shown in the menus and in gameplay. A player without one gets the game's own cursor in its menus only.\nOff (game cursor in menus): no crosshair; the game's own cursor in its menus.\nNone: no cursor at all, not even in the menus.
 de: Ein Fadenkreuz am Zielpunkt jedes Spielers (Farben unten), sichtbar, solange dieser Spieler spielt (jede Seite kann allein spielen). Nur ein Spieler: z. B. ein Lightgun-Spieler ohne und ein Gamepad-Spieler mit Fadenkreuz. Sichtbar in den Menüs und im Spiel. Ein Spieler ohne Fadenkreuz bekommt nur in den Menüs den Cursor des Spiels.\nAus (Spiel-Cursor in Menüs): kein Fadenkreuz; der eigene Cursor des Spiels in seinen Menüs.\nKeins: gar kein Cursor, auch nicht in den Menüs.
@@ -493,6 +694,9 @@ fr: Un viseur au point de visée de chaque joueur (couleurs ci-dessous), affich�
 es: Un punto de mira en el lugar al que apunta cada jugador (colores abajo), visible mientras ese jugador juega (cualquiera de los dos puede jugar solo). Un solo jugador: p. ej. un jugador con pistola de luz sin él y uno con mando con él. Se muestra en los menús y en el juego. Un jugador sin él tiene el cursor del propio juego solo en sus menús.\nNo (cursor del juego en menús): sin punto de mira; el cursor del propio juego en sus menús.\nNinguno: ningún cursor, ni siquiera en los menús.
 it: Un mirino nel punto di mira di ogni giocatore (colori sotto), mostrato mentre quel giocatore gioca (ciascun lato può giocare da solo). Un solo giocatore: es. chi usa una light gun senza mirino e chi usa un gamepad con. Mostrato nei menu e in gioco. Un giocatore senza mirino ha il cursore del gioco solo nei suoi menu.\nOff (cursore del gioco nei menu): nessun mirino; il cursore del gioco nei suoi menu.\nNessuno: nessun cursore, nemmeno nei menu.
 ja: 各プレイヤーの照準位置にクロスヘアを表示します (色は下で設定)。そのプレイヤーがプレイ中のときに表示されます (どちらか1人でもプレイ可能)。片方のプレイヤーのみ: 例えばクロスヘアなしのライトガンのプレイヤーと、クロスヘアありのゲームパッドのプレイヤー。メニューとゲーム中に表示されます。クロスヘアのないプレイヤーには、ゲームのメニュー内でのみゲーム本来のカーソルが表示されます。\nオフ (メニューではゲームカーソル): クロスヘアなし。ゲームのメニューではゲーム本来のカーソル。\nなし: メニュー内も含め、カーソルを一切表示しません。
+ko: 각 플레이어의 조준점에 크로스헤어를 표시합니다 (색은 아래에서 설정). 해당 플레이어가 플레이 중일 때 표시됩니다 (어느 쪽이든 혼자 플레이 가능). 한 플레이어만: 예를 들어 라이트건 플레이어는 없이, 게임패드 플레이어는 표시. 메뉴와 게임 플레이 중에 표시됩니다. 크로스헤어가 없는 플레이어는 메뉴에서만 게임 자체 커서를 사용합니다.\n끔 (메뉴에서 게임 커서): 크로스헤어 없음. 메뉴에서는 게임 자체 커서.\n없음: 메뉴에서도 커서를 전혀 표시하지 않습니다.
+ru: Прицел в точке прицеливания каждого игрока (цвета ниже), пока этот игрок играет (любая сторона может играть одна). Только один игрок: например, игрок со световым пистолетом без прицела, а игрок с геймпадом — с ним. Показывается в меню и в игре. Игрок без прицела видит собственный курсор игры только в её меню.\nВыкл. (курсор игры в меню): без прицела; в меню — собственный курсор игры.\nНет: никакого курсора, даже в меню.
+zh: 在每位玩家的瞄准点显示准星（颜色见下方），仅在该玩家游玩时显示（任意一方均可单独游玩）。仅一位玩家：例如光枪玩家不显示，手柄玩家显示。在菜单和游戏中均显示。没有准星的玩家仅在菜单中使用游戏自带的光标。\n关闭（菜单中为游戏光标）：无准星；菜单中使用游戏自带的光标。\n无：完全没有光标，菜单中也没有。
 
 = Both players
 de: Beide Spieler
@@ -500,6 +704,9 @@ fr: Les deux joueurs
 es: Ambos jugadores
 it: Entrambi i giocatori
 ja: 両プレイヤー
+ko: 두 플레이어 모두
+ru: Оба игрока
+zh: 两位玩家
 
 = Player 1 only
 de: Nur Spieler 1
@@ -507,6 +714,9 @@ fr: Joueur 1 seul
 es: Solo jugador 1
 it: Solo giocatore 1
 ja: プレイヤー1のみ
+ko: 플레이어 1만
+ru: Только игрок 1
+zh: 仅玩家 1
 
 = Player 2 only
 de: Nur Spieler 2
@@ -514,6 +724,9 @@ fr: Joueur 2 seul
 es: Solo jugador 2
 it: Solo giocatore 2
 ja: プレイヤー2のみ
+ko: 플레이어 2만
+ru: Только игрок 2
+zh: 仅玩家 2
 
 = Off (game cursor in menus)
 de: Aus (Spiel-Cursor in Menüs)
@@ -521,6 +734,9 @@ fr: Non (curseur du jeu dans les menus)
 es: No (cursor del juego en menús)
 it: Off (cursore del gioco nei menu)
 ja: オフ (メニューではゲームカーソル)
+ko: 끔 (메뉴에서 게임 커서)
+ru: Выкл. (курсор игры в меню)
+zh: 关闭（菜单中为游戏光标）
 
 = None
 de: Keins
@@ -528,6 +744,9 @@ fr: Aucun
 es: Ninguno
 it: Nessuno
 ja: なし
+ko: 없음
+ru: Нет
+zh: 无
 
 = Crosshair style
 de: Fadenkreuz-Stil
@@ -535,6 +754,9 @@ fr: Style du viseur
 es: Estilo del punto de mira
 it: Stile mirino
 ja: クロスヘアのスタイル
+ko: 크로스헤어 스타일
+ru: Стиль прицела
+zh: 准星样式
 
 = Standard: a crosshair in each player's color.\nCustom: an image of your own for each player.\nGame cursor: the game's own cursor in its menus and scenes, and its picture in gameplay (where the game shows none). With the other styles the game's cursor is left out.
 de: Standard: ein Fadenkreuz in der Farbe jedes Spielers.\nEigenes: ein eigenes Bild für jeden Spieler.\nSpiel-Cursor: der eigene Cursor des Spiels in seinen Menüs und Szenen und sein Bild im Spiel (wo das Spiel keinen zeigt). Bei den anderen Stilen wird der Cursor des Spiels weggelassen.
@@ -542,6 +764,9 @@ fr: Standard : un viseur à la couleur de chaque joueur.\nPersonnalisé : une im
 es: Estándar: un punto de mira del color de cada jugador.\nPersonalizado: una imagen propia para cada jugador.\nCursor del juego: el cursor del propio juego en sus menús y escenas, y su imagen durante el juego (donde el juego no muestra ninguno). Con los otros estilos se omite el cursor del juego.
 it: Standard: un mirino nel colore di ogni giocatore.\nPersonalizzato: un'immagine tua per ogni giocatore.\nCursore del gioco: il cursore del gioco nei suoi menu e scene, e la sua immagine in gioco (dove il gioco non ne mostra). Con gli altri stili il cursore del gioco viene omesso.
 ja: 標準: 各プレイヤーの色のクロスヘア。\nカスタム: プレイヤーごとに自分で用意した画像。\nゲームカーソル: メニューや場面ではゲーム本来のカーソル、ゲーム中 (ゲームが何も表示しない所) ではその画像。ほかのスタイルではゲームのカーソルは表示されません。
+ko: 표준: 각 플레이어 색의 크로스헤어.\n사용자 지정: 플레이어마다 직접 고른 이미지.\n게임 커서: 메뉴와 장면에서는 게임 자체 커서, 게임 플레이 중에는 그 그림 (게임이 아무것도 표시하지 않는 곳). 다른 스타일에서는 게임 커서를 표시하지 않습니다.
+ru: Стандартный: прицел цвета каждого игрока.\nСвой: собственное изображение для каждого игрока.\nКурсор игры: собственный курсор игры в её меню и сценах, а в игре — его изображение (там, где игра ничего не показывает). При других стилях курсор игры не показывается.
+zh: 标准：每位玩家颜色的准星。\n自定义：为每位玩家使用你自己的图片。\n游戏光标：在菜单和场景中使用游戏自带的光标，游戏中显示它的图案（游戏本身不显示光标的地方）。使用其他样式时不显示游戏光标。
 
 = Standard
 de: Standard
@@ -549,6 +774,9 @@ fr: Standard
 es: Estándar
 it: Standard
 ja: 標準
+ko: 표준
+ru: Стандартный
+zh: 标准
 
 = Game cursor
 de: Spiel-Cursor
@@ -556,6 +784,9 @@ fr: Curseur du jeu
 es: Cursor del juego
 it: Cursore del gioco
 ja: ゲームカーソル
+ko: 게임 커서
+ru: Курсор игры
+zh: 游戏光标
 
 = Custom
 de: Eigenes
@@ -563,6 +794,9 @@ fr: Personnalisé
 es: Personalizado
 it: Personalizzato
 ja: カスタム
+ko: 사용자 지정
+ru: Свой
+zh: 自定义
 
 = P1 crosshair color
 de: P1-Fadenkreuzfarbe
@@ -570,6 +804,9 @@ fr: Couleur du viseur J1
 es: Color punto de mira J1
 it: Colore mirino P1
 ja: P1 クロスヘアの色
+ko: P1 크로스헤어 색상
+ru: Цвет прицела P1
+zh: P1 准星颜色
 
 = Player 1's crosshair. A custom crosshair image is shown in its own colors.
 de: Das Fadenkreuz von Spieler 1. Ein eigenes Fadenkreuzbild wird in seinen eigenen Farben gezeigt.
@@ -577,6 +814,9 @@ fr: Le viseur du joueur 1. Une image de viseur personnalisée garde ses propres 
 es: El punto de mira del jugador 1. Una imagen personalizada se muestra con sus propios colores.
 it: Il mirino del giocatore 1. Un'immagine personalizzata del mirino viene mostrata nei suoi colori.
 ja: プレイヤー1のクロスヘア。カスタムのクロスヘア画像はその画像の色で表示されます。
+ko: 플레이어 1의 크로스헤어. 사용자 지정 크로스헤어 이미지는 원래 색으로 표시됩니다.
+ru: Прицел игрока 1. Собственное изображение прицела показывается в его цветах.
+zh: 玩家 1 的准星。自定义准星图片以其自身颜色显示。
 
 = Red
 de: Rot
@@ -584,6 +824,9 @@ fr: Rouge
 es: Rojo
 it: Rosso
 ja: 赤
+ko: 빨간색
+ru: Красный
+zh: 红色
 
 = Blue
 de: Blau
@@ -591,6 +834,9 @@ fr: Bleu
 es: Azul
 it: Blu
 ja: 青
+ko: 파란색
+ru: Синий
+zh: 蓝色
 
 = Green
 de: Grün
@@ -598,6 +844,9 @@ fr: Vert
 es: Verde
 it: Verde
 ja: 緑
+ko: 녹색
+ru: Зелёный
+zh: 绿色
 
 = Yellow
 de: Gelb
@@ -605,6 +854,9 @@ fr: Jaune
 es: Amarillo
 it: Giallo
 ja: 黄
+ko: 노란색
+ru: Жёлтый
+zh: 黄色
 
 = Orange
 de: Orange
@@ -612,6 +864,9 @@ fr: Orange
 es: Naranja
 it: Arancione
 ja: オレンジ
+ko: 주황색
+ru: Оранжевый
+zh: 橙色
 
 = Purple
 de: Lila
@@ -619,6 +874,9 @@ fr: Violet
 es: Morado
 it: Viola
 ja: 紫
+ko: 보라색
+ru: Фиолетовый
+zh: 紫色
 
 = Pink
 de: Pink
@@ -626,6 +884,9 @@ fr: Rose
 es: Rosa
 it: Rosa
 ja: ピンク
+ko: 분홍색
+ru: Розовый
+zh: 粉色
 
 = Cyan
 de: Cyan
@@ -633,6 +894,9 @@ fr: Cyan
 es: Cian
 it: Ciano
 ja: シアン
+ko: 청록색
+ru: Голубой
+zh: 青色
 
 = White
 de: Weiß
@@ -640,6 +904,9 @@ fr: Blanc
 es: Blanco
 it: Bianco
 ja: 白
+ko: 흰색
+ru: Белый
+zh: 白色
 
 = P2 crosshair color
 de: P2-Fadenkreuzfarbe
@@ -647,6 +914,9 @@ fr: Couleur du viseur J2
 es: Color punto de mira J2
 it: Colore mirino P2
 ja: P2 クロスヘアの色
+ko: P2 크로스헤어 색상
+ru: Цвет прицела P2
+zh: P2 准星颜色
 
 = Player 2's crosshair. A custom crosshair image is shown in its own colors.
 de: Das Fadenkreuz von Spieler 2. Ein eigenes Fadenkreuzbild wird in seinen eigenen Farben gezeigt.
@@ -654,6 +924,9 @@ fr: Le viseur du joueur 2. Une image de viseur personnalisée garde ses propres 
 es: El punto de mira del jugador 2. Una imagen personalizada se muestra con sus propios colores.
 it: Il mirino del giocatore 2. Un'immagine personalizzata del mirino viene mostrata nei suoi colori.
 ja: プレイヤー2のクロスヘア。カスタムのクロスヘア画像はその画像の色で表示されます。
+ko: 플레이어 2의 크로스헤어. 사용자 지정 크로스헤어 이미지는 원래 색으로 표시됩니다.
+ru: Прицел игрока 2. Собственное изображение прицела показывается в его цветах.
+zh: 玩家 2 的准星。自定义准星图片以其自身颜色显示。
 
 = Crosshair size
 de: Fadenkreuzgröße
@@ -661,6 +934,9 @@ fr: Taille du viseur
 es: Tamaño del punto de mira
 it: Dimensione mirino
 ja: クロスヘアのサイズ
+ko: 크로스헤어 크기
+ru: Размер прицела
+zh: 准星大小
 
 = Relative to the window's height (the screen's when fullscreen); 100% is 5% of it across.
 de: Relativ zur Höhe des Fensters (im Vollbild zu der des Bildschirms); 100% = eine Breite von 5% (dieser Höhe).
@@ -668,6 +944,9 @@ fr: Relative à la hauteur de la fenêtre (de l'écran en plein écran) ; 100% c
 es: Relativo a la altura de la ventana (la de la pantalla a pantalla completa); 100%: un ancho igual al 5% (de esa altura).
 it: Relativa all'altezza della finestra (dello schermo a schermo intero); 100% = una larghezza pari al 5%.
 ja: ウィンドウの高さ (フルスクリーン時は画面の高さ) に対する大きさ。100%で幅がその5%になります。
+ko: 창 높이(전체 화면일 때는 화면 높이) 기준이며, 100%는 그 5% 크기입니다.
+ru: Относительно высоты окна (экрана в полноэкранном режиме); 100% — это 5% от неё в поперечнике.
+zh: 相对于窗口高度（全屏时为屏幕高度）；100% 为其 5%。
 
 = Display weapon
 de: Waffe anzeigen
@@ -675,6 +954,9 @@ fr: Afficher l'arme
 es: Mostrar el arma
 it: Mostra l'arma
 ja: 武器の表示
+ko: 무기 표시
+ru: Показывать оружие
+zh: 显示武器
 
 = Each player's weapon held in view in their own corner of the picture: it follows the aim, moves with each shot or throw and stays up through reloads.
 de: Die Waffe jedes Spielers ist in seiner eigenen Bildecke zu sehen: Sie folgt dem Zielen, bewegt sich bei jedem Schuss oder Wurf und bleibt beim Nachladen oben.
@@ -682,6 +964,9 @@ fr: L'arme de chaque joueur reste visible dans son propre coin de l'image : elle
 es: El arma de cada jugador se ve en su propia esquina de la imagen: sigue la puntería, se mueve con cada disparo o lanzamiento y sigue en alto durante las recargas.
 it: L'arma di ogni giocatore resta visibile nel suo angolo dell'immagine: segue la mira, si muove a ogni colpo o lancio e resta alzata durante le ricariche.
 ja: 各プレイヤーの武器を画面のそれぞれの隅に表示します。照準に合わせて動き、撃つたび投げるたびに動き、リロード中も構えたままです。
+ko: 각 플레이어의 무기를 화면의 자기 쪽 모서리에 들고 있는 모습으로 표시합니다. 조준을 따라가고, 사격이나 투척마다 움직이며, 재장전 중에도 계속 보입니다.
+ru: Оружие каждого игрока в руке, в его углу экрана: следует за прицелом, дёргается при каждом выстреле или броске и остаётся на виду при перезарядке.
+zh: 在画面中每位玩家自己的一角显示其手持武器：跟随瞄准，每次射击或投掷时会晃动，换弹时也一直显示。
 
 = Sinden lightgun border
 de: Sinden-Lightgun-Rahmen
@@ -689,6 +974,9 @@ fr: Bordure pour Sinden
 es: Borde para pistola Sinden
 it: Bordo per light gun Sinden
 ja: Sindenライトガン用の枠
+ko: Sinden 라이트건 테두리
+ru: Рамка для Sinden
+zh: Sinden 光枪边框
 
 = A white border at the screen's edges for Sinden lightguns (their camera finds the screen by it), as thick as this share of the screen height: thicker tracks more reliably, thinner hides less of the picture. Play fullscreen and aim with the system mouse.
 de: Ein weißer Rahmen an den Bildschirmrändern für Sinden-Lightguns (ihre Kamera erkennt den Bildschirm daran), so dick wie dieser Anteil der Bildschirmhöhe: dicker erkennt zuverlässiger, dünner verdeckt weniger vom Bild. Im Vollbild spielen und mit der Systemmaus zielen.
@@ -696,6 +984,9 @@ fr: Une bordure blanche sur les bords de l'écran pour les pistolets Sinden (leu
 es: Un borde blanco en los bordes de la pantalla para pistolas Sinden (su cámara encuentra la pantalla gracias a él), tan grueso como esta parte de la altura de la pantalla: más grueso detecta mejor, más fino tapa menos imagen. Juega a pantalla completa y apunta con el ratón del sistema.
 it: Un bordo bianco ai margini dello schermo per le light gun Sinden (la loro camera trova lo schermo grazie a esso), spesso questa quota dell'altezza dello schermo: più spesso traccia meglio, più sottile copre meno immagine. Gioca a schermo intero e mira con il mouse di sistema.
 ja: Sindenライトガン用に画面の端に白い枠を表示します (カメラがこの枠で画面を検出します)。太さは画面の高さに対するこの割合です。太いほど認識が安定し、細いほど画面が隠れにくくなります。フルスクリーンでプレイし、システムマウスで照準してください。
+ko: Sinden 라이트건용으로 화면 가장자리에 흰색 테두리를 표시합니다(카메라가 이것으로 화면을 찾습니다). 두께는 화면 높이에 대한 이 비율입니다. 두꺼울수록 인식이 안정적이고, 얇을수록 화면을 덜 가립니다. 전체 화면으로 플레이하고 시스템 마우스로 조준하세요.
+ru: Белая рамка по краям экрана для световых пистолетов Sinden (их камера находит по ней экран) толщиной в эту долю высоты экрана: толще — надёжнее отслеживание, тоньше — меньше закрыто картинки. Играйте в полноэкранном режиме и цельтесь системной мышью.
+zh: 为 Sinden 光枪在屏幕边缘显示白色边框（其摄像头靠它找到屏幕），粗细为屏幕高度的这一比例：越粗追踪越稳定，越细遮挡画面越少。请全屏游玩并使用系统鼠标瞄准。
 
 = Sound
 de: Sound
@@ -703,6 +994,9 @@ fr: Son
 es: Sonido
 it: Audio
 ja: サウンド
+ko: 사운드
+ru: Звук
+zh: 声音
 
 = Master volume
 de: Gesamtlautstärke
@@ -710,6 +1004,9 @@ fr: Volume général
 es: Volumen general
 it: Volume generale
 ja: マスター音量
+ko: 마스터 볼륨
+ru: Общая громкость
+zh: 主音量
 
 = Loudness of everything the game plays.
 de: Lautstärke von allem, was das Spiel abspielt.
@@ -717,6 +1014,9 @@ fr: Volume de tout ce que joue le jeu.
 es: Volumen de todo lo que reproduce el juego.
 it: Volume di tutto ciò che il gioco riproduce.
 ja: ゲームのすべての音の大きさ。
+ko: 게임에서 나오는 모든 소리의 크기입니다.
+ru: Громкость всего, что воспроизводит игра.
+zh: 游戏播放的所有声音的音量。
 
 = Music volume
 de: Musiklautstärke
@@ -724,6 +1024,9 @@ fr: Volume de la musique
 es: Volumen de la música
 it: Volume musica
 ja: 音楽の音量
+ko: 음악 볼륨
+ru: Громкость музыки
+zh: 音乐音量
 
 = Loudness of the music (and the sound of the movies), relative to the master volume.
 de: Lautstärke der Musik (und des Tons der Videos), relativ zur Gesamtlautstärke.
@@ -731,6 +1034,9 @@ fr: Volume de la musique (et du son des vidéos), par rapport au volume généra
 es: Volumen de la música (y del sonido de los vídeos), relativo al volumen general.
 it: Volume della musica (e dell'audio dei filmati), rispetto al volume generale.
 ja: 音楽 (およびムービーの音) の大きさ。マスター音量に対する割合です。
+ko: 음악(및 무비 사운드)의 크기이며, 마스터 볼륨에 대한 비율입니다.
+ru: Громкость музыки (и звука роликов) относительно общей громкости.
+zh: 音乐（及过场动画声音）的音量，相对于主音量。
 
 = Sound effects volume
 de: Effektlautstärke
@@ -738,6 +1044,9 @@ fr: Volume des effets
 es: Volumen de efectos
 it: Volume effetti
 ja: 効果音の音量
+ko: 효과음 볼륨
+ru: Громкость эффектов
+zh: 音效音量
 
 = Loudness of the sound effects and voices, relative to the master volume.
 de: Lautstärke der Soundeffekte und Stimmen, relativ zur Gesamtlautstärke.
@@ -745,6 +1054,9 @@ fr: Volume des effets sonores et des voix, par rapport au volume général.
 es: Volumen de los efectos de sonido y las voces, relativo al volumen general.
 it: Volume degli effetti sonori e delle voci, rispetto al volume generale.
 ja: 効果音と音声の大きさ。マスター音量に対する割合です。
+ko: 효과음과 음성의 크기이며, 마스터 볼륨에 대한 비율입니다.
+ru: Громкость звуковых эффектов и голосов относительно общей громкости.
+zh: 音效和语音的音量，相对于主音量。
 
 = Updates
 de: Updates
@@ -752,6 +1064,9 @@ fr: Mises à jour
 es: Actualizaciones
 it: Aggiornamenti
 ja: アップデート
+ko: 업데이트
+ru: Обновления
+zh: 更新
 
 = Check for updates
 de: Nach Updates suchen
@@ -759,6 +1074,9 @@ fr: Rechercher des mises à jour
 es: Buscar actualizaciones
 it: Cerca aggiornamenti
 ja: アップデートを確認
+ko: 업데이트 확인
+ru: Проверять обновления
+zh: 检查更新
 
 = When the program starts, look on GitHub for a newer version. If there is one, its changes are shown and you choose whether to update (only the program is replaced: the installed game, settings and saves stay as they are).
 de: Beim Programmstart auf GitHub nach einer neueren Version suchen. Gibt es eine, werden ihre Änderungen gezeigt und du entscheidest, ob aktualisiert wird (nur das Programm wird ersetzt: installiertes Spiel, Einstellungen und Spielstände bleiben, wie sie sind).
@@ -766,6 +1084,9 @@ fr: Au démarrage du programme, cherche une version plus récente sur GitHub. S'
 es: Al iniciar el programa, busca en GitHub una versión más reciente. Si la hay, se muestran sus cambios y tú eliges si actualizar (solo se sustituye el programa: el juego instalado, los ajustes y las partidas guardadas se quedan como están).
 it: All'avvio del programma, cerca su GitHub una versione più recente. Se c'è, ne vengono mostrate le novità e scegli tu se aggiornare (viene sostituito solo il programma: il gioco installato, le impostazioni e i salvataggi restano come sono).
 ja: プログラムの起動時にGitHubで新しいバージョンを確認します。ある場合は変更内容が表示され、アップデートするかを選べます (置き換わるのはプログラムのみで、インストール済みのゲーム、設定、セーブはそのままです)。
+ko: 프로그램을 시작할 때 GitHub에서 새 버전을 찾습니다. 새 버전이 있으면 변경 사항을 보여 주고 업데이트할지 선택합니다 (프로그램만 교체되며, 설치된 게임, 설정, 세이브는 그대로 남습니다).
+ru: При запуске программы искать новую версию на GitHub. Если она есть, показываются изменения, и вы решаете, обновляться ли (заменяется только программа: установленная игра, настройки и сохранения остаются как есть).
+zh: 程序启动时在 GitHub 上查找新版本。如果有，会显示更新内容，由你选择是否更新（只替换程序：已安装的游戏、设置和存档保持不变）。
 
 = Game
 de: Spiel
@@ -773,6 +1094,9 @@ fr: Jeu
 es: Juego
 it: Gioco
 ja: ゲーム
+ko: 게임
+ru: Игра
+zh: 游戏
 
 = Free play
 de: Free Play
@@ -780,6 +1104,9 @@ fr: Jeu gratuit
 es: Juego libre
 it: Gioco libero
 ja: フリープレイ
+ko: 프리 플레이
+ru: Бесплатная игра
+zh: 免费游戏
 
 = Start and continue without coins.
 de: Starten und weiterspielen ohne Münzen.
@@ -787,6 +1114,9 @@ fr: Commencer et continuer sans pièces.
 es: Empieza y continúa sin monedas.
 it: Inizia e continua senza gettoni.
 ja: コインなしでスタート・コンティニューできます。
+ko: 코인 없이 시작하고 컨티뉴합니다.
+ru: Начало и продолжение без монет.
+zh: 无需投币即可开始和续关。
 
 = Off (coins)
 de: Aus (Münzen)
@@ -794,6 +1124,9 @@ fr: Non (pièces)
 es: No (monedas)
 it: Off (gettoni)
 ja: オフ (コイン)
+ko: 끔 (코인)
+ru: Выкл. (монеты)
+zh: 关（投币）
 
 = Difficulty
 de: Schwierigkeit
@@ -801,6 +1134,9 @@ fr: Difficulté
 es: Dificultad
 it: Difficoltà
 ja: 難易度
+ko: 난이도
+ru: Сложность
+zh: 难度
 
 = Sets the game's two difficulty settings at once: the enemies (Easy, Normal or Hard) and the players' life (1 to 7 blocks; a normal hit costs one, see Life). They are the test menu's DIFFICULTY and LIFE, and override what is set there.\nVery easy: easy enemies, life 7 (the most).\nEasy: easy enemies, life 5.\nNormal: the game's factory settings (normal enemies, life 4).\nHard: hard enemies, life 3.\nVery hard: hard enemies, life 1 (one normal hit ends the game; two with body armor).\nCustom: shows the two settings, to set each yourself or leave it to the test menu.
 de: Setzt die beiden Schwierigkeitseinstellungen des Spiels auf einmal: die Gegner (Easy, Normal oder Hard) und das Leben der Spieler (1 bis 7 Blöcke; ein normaler Treffer kostet einen, siehe Leben). Es sind DIFFICULTY und LIFE aus dem Testmenü, und sie überschreiben, was dort eingestellt ist.\nSehr leicht: leichte Gegner, Leben 7 (das Maximum).\nLeicht: leichte Gegner, Leben 5.\nNormal: die Werkseinstellungen des Spiels (normale Gegner, Leben 4).\nSchwer: schwere Gegner, Leben 3.\nSehr schwer: schwere Gegner, Leben 1 (ein normaler Treffer beendet das Spiel; zwei mit Schutzweste).\nBenutzerdefiniert: zeigt die beiden Einstellungen, um sie selbst festzulegen oder dem Testmenü zu überlassen.
@@ -808,6 +1144,9 @@ fr: Règle d'un coup les deux réglages de difficulté du jeu : les ennemis (Eas
 es: Ajusta a la vez los dos ajustes de dificultad del juego: los enemigos (Fácil, Normal o Difícil) y la vida de los jugadores (de 1 a 7 bloques; un impacto normal cuesta uno, ver Vida). Son DIFFICULTY y LIFE del menú de test, y sustituyen lo que se ajuste allí.\nMuy fácil: enemigos fáciles, vida 7 (el máximo).\nFácil: enemigos fáciles, vida 5.\nNormal: los ajustes de fábrica del juego (enemigos normales, vida 4).\nDifícil: enemigos difíciles, vida 3.\nMuy difícil: enemigos difíciles, vida 1 (un impacto normal acaba la partida; dos con chaleco antibalas).\nPersonalizado: muestra los dos ajustes, para elegir cada uno o dejarlo al menú de test.
 it: Imposta insieme le due impostazioni di difficoltà del gioco: i nemici (Facile, Normale o Difficile) e la vita dei giocatori (da 1 a 7 blocchi; un colpo normale ne costa uno, vedi Vita). Sono DIFFICULTY e LIFE del menu di test, e sostituiscono ciò che è impostato lì.\nMolto facile: nemici facili, vita 7 (il massimo).\nFacile: nemici facili, vita 5.\nNormale: le impostazioni di fabbrica (nemici normali, vita 4).\nDifficile: nemici difficili, vita 3.\nMolto difficile: nemici difficili, vita 1 (un colpo normale chiude la partita; due con il giubbotto antiproiettile).\nPersonalizzata: mostra le due impostazioni, da regolare a piacere o da lasciare al menu di test.
 ja: ゲームの2つの難易度設定を一度に設定します: 敵 (やさしい、ふつう、むずかしい) とプレイヤーのライフ (1から7ブロック。通常の被弾で1つ減ります。「ライフ」を参照)。テストメニューのDIFFICULTYとLIFEにあたり、そこでの設定より優先されます。\nとてもやさしい: やさしい敵、ライフ7 (最大)。\nやさしい: やさしい敵、ライフ5。\nふつう: ゲームの工場出荷設定 (ふつうの敵、ライフ4)。\nむずかしい: むずかしい敵、ライフ3。\nとてもむずかしい: むずかしい敵、ライフ1 (通常の被弾1回でゲーム終了。ボディアーマーがあれば2回)。\nカスタム: 2つの設定を表示し、個別に設定するか、テストメニューに任せます。
+ko: 게임의 두 난이도 설정을 한 번에 정합니다: 적 (쉬움, 보통, 어려움)과 플레이어의 라이프 (1~7칸. 일반 피격 한 번에 한 칸, '라이프' 참고). 테스트 메뉴의 DIFFICULTY와 LIFE이며, 그곳의 설정보다 우선합니다.\n아주 쉬움: 쉬운 적, 라이프 7 (최대).\n쉬움: 쉬운 적, 라이프 5.\n보통: 게임의 공장 출하 설정 (보통 적, 라이프 4).\n어려움: 어려운 적, 라이프 3.\n아주 어려움: 어려운 적, 라이프 1 (일반 피격 한 번으로 게임 종료. 방탄복이 있으면 두 번).\n사용자 지정: 두 설정을 표시해 각각 직접 정하거나 테스트 메뉴에 맡깁니다.
+ru: Задаёт сразу обе настройки сложности игры: враги (лёгкие, обычные или сложные) и жизнь игроков (от 1 до 7 делений; обычное попадание отнимает одно, см. «Жизнь»). Это DIFFICULTY и LIFE тестового меню; они заменяют то, что задано там.\nОчень легко: лёгкие враги, жизнь 7 (максимум).\nЛегко: лёгкие враги, жизнь 5.\nНормально: заводские настройки игры (обычные враги, жизнь 4).\nСложно: сложные враги, жизнь 3.\nОчень сложно: сложные враги, жизнь 1 (одно обычное попадание заканчивает игру; два с бронежилетом).\nСвоя: показывает обе настройки, чтобы задать каждую самому или оставить тестовому меню.
+zh: 一次设置游戏的两项难度设置：敌人（简单、普通或困难）和玩家的生命（1 到 7 格；普通命中扣一格，见“生命”）。它们就是测试菜单中的 DIFFICULTY 和 LIFE，并覆盖那里的设置。\n非常简单：简单的敌人，生命 7（最多）。\n简单：简单的敌人，生命 5。\n普通：游戏的出厂设置（普通的敌人，生命 4）。\n困难：困难的敌人，生命 3。\n非常困难：困难的敌人，生命 1（一次普通命中即游戏结束；有防弹衣时两次）。\n自定义：显示这两项设置，可分别自行设置或交给测试菜单。
 
 = Very easy
 de: Sehr leicht
@@ -815,6 +1154,9 @@ fr: Très facile
 es: Muy fácil
 it: Molto facile
 ja: とてもやさしい
+ko: 매우 쉬움
+ru: Очень легко
+zh: 非常简单
 
 = Easy
 de: Leicht
@@ -822,6 +1164,9 @@ fr: Facile
 es: Fácil
 it: Facile
 ja: やさしい
+ko: 쉬움
+ru: Легко
+zh: 简单
 
 = Normal
 de: Normal
@@ -829,6 +1174,9 @@ fr: Normal
 es: Normal
 it: Normale
 ja: ふつう
+ko: 보통
+ru: Нормально
+zh: 普通
 
 = Hard
 de: Schwer
@@ -836,6 +1184,9 @@ fr: Difficile
 es: Difícil
 it: Difficile
 ja: むずかしい
+ko: 어려움
+ru: Сложно
+zh: 困难
 
 = Very hard
 de: Sehr schwer
@@ -843,6 +1194,9 @@ fr: Très difficile
 es: Muy difícil
 it: Molto difficile
 ja: とてもむずかしい
+ko: 매우 어려움
+ru: Очень сложно
+zh: 非常困难
 
 = Enemies
 de: Gegner
@@ -850,6 +1204,9 @@ fr: Ennemis
 es: Enemigos
 it: Nemici
 ja: 敵
+ko: 적
+ru: Враги
+zh: 敌人
 
 = How hard the enemies are: Easy, Normal or Hard (the game has these three). Hits cost the same at every difficulty (see Life).\nTest menu: GAME ASSIGNMENTS > DIFFICULTY.\nTest menu selection: whatever is set in the game's test menu.
 de: Wie stark die Gegner sind: Easy, Normal oder Hard (das Spiel kennt diese drei). Treffer kosten auf jeder Schwierigkeit gleich viel (siehe Leben).\nTestmenü: GAME ASSIGNMENTS > DIFFICULTY.\nWie im Testmenü: was im Testmenü des Spiels eingestellt ist.
@@ -857,6 +1214,9 @@ fr: La difficulté des ennemis : Easy, Normal ou Hard (les trois du jeu). Les co
 es: Lo difíciles que son los enemigos: Fácil, Normal o Difícil (el juego tiene estos tres). Los impactos cuestan lo mismo en cualquier dificultad (ver Vida).\nMenú de test: GAME ASSIGNMENTS > DIFFICULTY.\nSegún menú de test: lo que esté ajustado en el menú de test del juego.
 it: Quanto sono forti i nemici: Facile, Normale o Difficile (il gioco ha queste tre). I colpi costano uguale a ogni difficoltà (vedi Vita).\nMenu di test: GAME ASSIGNMENTS > DIFFICULTY.\nDal menu di test: ciò che è impostato nel menu di test del gioco.
 ja: 敵の強さ: やさしい、ふつう、むずかしい (ゲームにあるのはこの3つ)。被弾で減るライフはどの難易度でも同じです (「ライフ」を参照)。\nテストメニュー: GAME ASSIGNMENTS > DIFFICULTY。\nテストメニューの設定: ゲームのテストメニューで設定されている値を使います。
+ko: 적의 강함: 쉬움, 보통, 어려움 (게임에 있는 세 가지). 피격 시 깎이는 양은 어느 난이도에서나 같습니다 ('라이프' 참고).\n테스트 메뉴: GAME ASSIGNMENTS > DIFFICULTY.\n테스트 메뉴 설정: 게임의 테스트 메뉴에서 정한 값.
+ru: Насколько сильны враги: лёгкие, обычные или сложные (в игре есть эти три). Попадания отнимают одинаково на любой сложности (см. «Жизнь»).\nТестовое меню: GAME ASSIGNMENTS > DIFFICULTY.\nВыбор в тестовом меню: то, что задано в тестовом меню игры.
+zh: 敌人的强度：简单、普通或困难（游戏中只有这三种）。在任何难度下，被命中扣除的生命都相同（见“生命”）。\n测试菜单：GAME ASSIGNMENTS > DIFFICULTY。\n测试菜单设置：游戏测试菜单中设置的值。
 
 = Test menu selection
 de: Wie im Testmenü
@@ -864,6 +1224,9 @@ fr: Réglage du menu test
 es: Según menú de test
 it: Dal menu di test
 ja: テストメニューの設定
+ko: 테스트 메뉴 설정
+ru: Как в тестовом меню
+zh: 测试菜单设置
 
 = Normal (factory)
 de: Normal (Werk)
@@ -871,6 +1234,9 @@ fr: Normal (usine)
 es: Normal (fábrica)
 it: Normale (fabbrica)
 ja: ふつう (工場出荷)
+ko: 보통 (공장 출하)
+ru: Нормально (заводское)
+zh: 普通（出厂）
 
 = Life
 de: Leben
@@ -878,6 +1244,9 @@ fr: Vie
 es: Vida
 it: Vita
 ja: ライフ
+ko: 라이프
+ru: Жизнь
+zh: 生命
 
 = Each player's life: 1 to 7 blocks (the game's range). A normal hit costs one block at any difficulty, so this is how many hits a player can take; body armor picked up in a mission halves what hits cost, a few weaker attacks cost less than a block, and life pickups give some back. After a continue the game gives 4, whatever is set here.\nTest menu: GAME ASSIGNMENTS > LIFE.\nTest menu selection: whatever is set in the game's test menu.
 de: Das Leben jedes Spielers: 1 bis 7 Blöcke (der Bereich des Spiels). Ein normaler Treffer kostet auf jeder Schwierigkeit einen Block, also so viele Treffer kann ein Spieler einstecken; eine in einer Mission aufgesammelte Schutzweste halbiert die Kosten von Treffern, einige schwächere Angriffe kosten weniger als einen Block, und Lebens-Pickups geben etwas zurück. Nach einem Continue gibt das Spiel 4, egal was hier eingestellt ist.\nTestmenü: GAME ASSIGNMENTS > LIFE.\nWie im Testmenü: was im Testmenü des Spiels eingestellt ist.
@@ -885,6 +1254,9 @@ fr: La vie de chaque joueur : 1 à 7 blocs (la plage du jeu). Un coup normal co�
 es: La vida de cada jugador: de 1 a 7 bloques (el rango del juego). Un impacto normal cuesta un bloque en cualquier dificultad, así que es cuántos impactos aguanta un jugador; el chaleco antibalas recogido en una misión reduce a la mitad lo que cuestan, algunos ataques más débiles cuestan menos de un bloque y los objetos de vida devuelven algo. Tras continuar el juego da 4, se ajuste lo que se ajuste aquí.\nMenú de test: GAME ASSIGNMENTS > LIFE.\nSegún menú de test: lo que esté ajustado en el menú de test del juego.
 it: La vita di ogni giocatore: da 1 a 7 blocchi (la gamma del gioco). Un colpo normale costa un blocco a qualsiasi difficoltà, quindi è il numero di colpi che un giocatore può subire; il giubbotto antiproiettile raccolto in missione dimezza il costo dei colpi, alcuni attacchi più deboli costano meno di un blocco e i bonus vita ne restituiscono un po'. Dopo un continue il gioco dà 4, qualunque cosa sia impostata qui.\nMenu di test: GAME ASSIGNMENTS > LIFE.\nDal menu di test: ciò che è impostato nel menu di test del gioco.
 ja: 各プレイヤーのライフ: 1から7ブロック (ゲームの範囲)。通常の被弾はどの難易度でも1ブロック減るため、これが耐えられる被弾の回数です。ミッション中に拾ったボディアーマーは被弾のダメージを半分にし、一部の弱い攻撃は1ブロック未満で、ライフアイテムで少し回復します。コンティニュー後は、ここでの設定に関係なくライフは4になります。\nテストメニュー: GAME ASSIGNMENTS > LIFE。\nテストメニューの設定: ゲームのテストメニューで設定されている値を使います。
+ko: 각 플레이어의 라이프: 1~7칸 (게임의 범위). 일반 피격은 어느 난이도에서나 한 칸이므로, 플레이어가 버틸 수 있는 피격 횟수입니다. 미션 중 얻은 방탄복은 피격 피해를 절반으로 줄이고, 일부 약한 공격은 한 칸보다 적게 깎이며, 라이프 아이템은 일부를 회복합니다. 컨티뉴 후에는 여기 설정과 상관없이 4가 됩니다.\n테스트 메뉴: GAME ASSIGNMENTS > LIFE.\n테스트 메뉴 설정: 게임의 테스트 메뉴에서 정한 값.
+ru: Жизнь каждого игрока: от 1 до 7 делений (диапазон игры). Обычное попадание на любой сложности отнимает одно деление, так что это число попаданий, которые игрок выдержит; бронежилет, подобранный в миссии, вдвое уменьшает урон, некоторые слабые атаки отнимают меньше деления, а аптечки возвращают часть жизни. После продолжения игра даёт 4, что бы здесь ни было задано.\nТестовое меню: GAME ASSIGNMENTS > LIFE.\nВыбор в тестовом меню: то, что задано в тестовом меню игры.
+zh: 每位玩家的生命：1 到 7 格（游戏的范围）。在任何难度下，普通命中都扣一格，所以这就是玩家能承受的命中次数；任务中拾取的防弹衣会使命中扣除减半，少数较弱的攻击扣除不到一格，生命道具可以恢复一部分。续关后无论这里如何设置，游戏都给 4 格。\n测试菜单：GAME ASSIGNMENTS > LIFE。\n测试菜单设置：游戏测试菜单中设置的值。
 
 = 4 (factory)
 de: 4 (Werk)
@@ -892,6 +1264,9 @@ fr: 4 (usine)
 es: 4 (fábrica)
 it: 4 (fabbrica)
 ja: 4 (工場出荷)
+ko: 4 (공장 출하)
+ru: 4 (заводская)
+zh: 4（出厂）
 
 = Attract mode sound
 de: Ton im Attract-Modus
@@ -899,6 +1274,9 @@ fr: Son du mode démo
 es: Sonido en modo demo
 it: Audio modalità attract
 ja: アトラクトモードの音
+ko: 어트랙트 모드 사운드
+ru: Звук демо-режима
+zh: 演示模式声音
 
 = Sound during the attract demo.\nTest menu: GAME ASSIGNMENTS > ADVERTISE SOUND.\nTest menu selection: whatever is set in the game's test menu.
 de: Ton während der Attract-Demo.\nTestmenü: GAME ASSIGNMENTS > ADVERTISE SOUND.\nWie im Testmenü: was im Testmenü des Spiels eingestellt ist.
@@ -906,6 +1284,9 @@ fr: Le son pendant la démo.\nMenu test : GAME ASSIGNMENTS > ADVERTISE SOUND.\nR
 es: Sonido durante la demo.\nMenú de test: GAME ASSIGNMENTS > ADVERTISE SOUND.\nSegún menú de test: lo que esté ajustado en el menú de test del juego.
 it: Audio durante la demo attract.\nMenu di test: GAME ASSIGNMENTS > ADVERTISE SOUND.\nDal menu di test: ciò che è impostato nel menu di test del gioco.
 ja: アトラクトデモ中の音。\nテストメニュー: GAME ASSIGNMENTS > ADVERTISE SOUND。\nテストメニューの設定: ゲームのテストメニューで設定されている値を使います。
+ko: 어트랙트 데모 중의 소리.\n테스트 메뉴: GAME ASSIGNMENTS > ADVERTISE SOUND.\n테스트 메뉴 설정: 게임의 테스트 메뉴에서 정한 값.
+ru: Звук во время демонстрационного режима.\nТестовое меню: GAME ASSIGNMENTS > ADVERTISE SOUND.\nВыбор в тестовом меню: то, что задано в тестовом меню игры.
+zh: 演示画面中的声音。\n测试菜单：GAME ASSIGNMENTS > ADVERTISE SOUND。\n测试菜单设置：游戏测试菜单中设置的值。
 
 = On (factory)
 de: An (Werk)
@@ -913,6 +1294,9 @@ fr: Oui (usine)
 es: Sí (fábrica)
 it: On (fabbrica)
 ja: オン (工場出荷)
+ko: 켬 (공장 출하)
+ru: Вкл. (заводское)
+zh: 开（出厂）
 
 = Language
 de: Sprache
@@ -920,20 +1304,9 @@ fr: Langue
 es: Idioma
 it: Lingua
 ja: 言語
-
-= The language of the game's screens and subtitles.\nTest menu selection: whatever is set in the game's test menu.
-de: Die Sprache der Bildschirme und Untertitel des Spiels.\nWie im Testmenü: was im Testmenü des Spiels eingestellt ist.
-fr: La langue des écrans et sous-titres du jeu.\nRéglage du menu test : ce qui est réglé dans le menu test du jeu.
-es: El idioma de las pantallas y subtítulos del juego.\nSegún menú de test: lo que esté ajustado en el menú de test del juego.
-it: La lingua delle schermate e dei sottotitoli del gioco.\nDal menu di test: ciò che è impostato nel menu di test del gioco.
-ja: ゲーム画面と字幕の言語。\nテストメニューの設定: ゲームのテストメニューで設定されている値を使います。
-
-= Japanese
-de: Japanisch
-fr: Japonais
-es: Japonés
-it: Giapponese
-ja: 日本語
+ko: 언어
+ru: Язык
+zh: 语言
 
 = Game mode
 de: Spielmodus
@@ -941,6 +1314,9 @@ fr: Mode de jeu
 es: Modo de juego
 it: Modalità di gioco
 ja: ゲームモード
+ko: 게임 모드
+ru: Режим игры
+zh: 游戏模式
 
 = Arcade
 de: Arcade
@@ -948,6 +1324,9 @@ fr: Arcade
 es: Arcade
 it: Arcade
 ja: アーケード
+ko: 아케이드
+ru: Аркада
+zh: 街机
 
 = Training
 de: Training
@@ -955,6 +1334,9 @@ fr: Entraînement
 es: Entrenamiento
 it: Allenamento
 ja: トレーニング
+ko: 트레이닝
+ru: Тренировка
+zh: 训练
 
 = Ninja
 de: Ninja
@@ -962,6 +1344,9 @@ fr: Ninja
 es: Ninja
 it: Ninja
 ja: 忍者
+ko: 닌자
+ru: Ниндзя
+zh: 忍者
 
 = Paradise
 de: Paradise
@@ -969,6 +1354,9 @@ fr: Paradise
 es: Paradise
 it: Paradise
 ja: パラダイス
+ko: 파라다이스
+ru: Рай
+zh: 天堂
 
 = Arcade: the game as in the arcade.\nTraining: the Wii version's Training menu: Combat Exercise (a short part of mission 1 for one player at a level of your choice), Shooting Match and Quick Hit on the firing range, taking turns; played without the crosshair. Free play.\nNinja / Paradise: the Wii version's modes, converted from your own Wii files: their enemies, bosses, props and voice lines, every player with the mode's weapon (shuriken / water gun) and in Ninja mode the ninja costume; Start goes straight to the mission select (no IC card, no profile). Import the Wii files on the Game files page first (without them the game stays as in the arcade).
 de: Arcade: das Spiel wie in der Spielhalle.\nTraining: das Trainingsmenü der Wii-Version: Kampfübung (ein kurzer Teil von Mission 1 für einen Spieler auf einer Stufe deiner Wahl), Schießwettbewerb und Quick Hit auf dem Schießstand, abwechselnd; ohne Fadenkreuz gespielt. Freies Spiel.\nNinja / Paradise: die Modi der Wii-Version, umgewandelt aus deinen eigenen Wii-Dateien: ihre Gegner, Bosse, Gegenstände und Sprachzeilen, jeder Spieler mit der Waffe des Modus (Shuriken / Wasserpistole) und im Ninja-Modus im Ninja-Kostüm; Start führt direkt zur Missionsauswahl (keine IC-Karte, kein Profil). Zuerst die Wii-Dateien auf der Seite Spieldateien importieren (ohne sie bleibt das Spiel wie in der Spielhalle).
@@ -976,6 +1364,9 @@ fr: Arcade : le jeu comme en salle d'arcade.\nEntraînement : le menu d'entraîn
 es: Arcade: el juego como en los salones.\nEntrenamiento: el menú de entrenamiento de la versión de Wii: Ejercicio de combate (una parte corta de la misión 1 para un jugador en el nivel que elijas), Competición de tiro y Quick Hit en la galería de tiro, por turnos; sin punto de mira. Juego libre.\nNinja / Paradise: los modos de la versión de Wii, convertidos de tus propios archivos de Wii: sus enemigos, jefes, objetos y frases, cada jugador con el arma del modo (shuriken / pistola de agua) y, en el modo Ninja, el traje de ninja; Start lleva directamente a la selección de misión (sin tarjeta IC ni perfil). Importa antes los archivos de Wii en la página Archivos del juego (sin ellos el juego queda como en el arcade).
 it: Arcade: il gioco come in sala giochi.\nAllenamento: il menu di allenamento della versione Wii: Esercitazione di combattimento (una breve parte della missione 1 per un giocatore al livello che scegli), Gara di tiro e Quick Hit al poligono, a turno; giocato senza mirino. Gioco libero.\nNinja / Paradise: le modalità della versione Wii, convertite dai tuoi file Wii: nemici, boss, oggetti e battute, ogni giocatore con l'arma della modalità (shuriken / pistola ad acqua) e, nella modalità Ninja, il costume da ninja; Start porta subito alla scelta della missione (niente carta IC, niente profilo). Importa prima i file Wii nella pagina File di gioco (senza di essi il gioco resta come in sala giochi).
 ja: アーケード: アーケード版のままのゲーム。\nトレーニング: Wii版のトレーニングメニュー。戦闘演習 (ミッション1の短い区間を1人で、好きなレベルで)、射撃場での射撃大会とクイックヒット (交代制)。照準なしでプレイします。フリープレイ。\n忍者 / パラダイス: Wii版のモードを自分のWiiのファイルから変換します。敵・ボス・小物・セリフ、全プレイヤーがモードの武器 (手裏剣 / 水鉄砲) を持ち、忍者モードでは忍者のコスチュームになります。スタートでミッション選択に直行します (ICカードとプロフィールなし)。先に「ゲームファイル」ページでWiiのファイルをインポートしてください (ない場合はアーケード版のままです)。
+ko: 아케이드: 아케이드 그대로의 게임.\n트레이닝: Wii판의 트레이닝 메뉴: 컴뱃 엑서사이즈 (미션 1의 짧은 구간을 1인이 원하는 레벨로), 사격장에서 교대로 하는 슈팅 매치와 퀵 히트. 크로스헤어 없이 플레이합니다. 프리 플레이.\n닌자 / 파라다이스: 본인의 Wii 파일에서 변환한 Wii판의 모드: 적, 보스, 소품, 음성이 바뀌고, 모든 플레이어가 그 모드의 무기 (수리검 / 물총)를, 닌자 모드에서는 닌자 의상을 사용합니다. Start를 누르면 바로 미션 선택으로 갑니다 (IC 카드, 프로필 없음). 먼저 게임 파일 페이지에서 Wii 파일을 가져오세요 (없으면 게임은 아케이드 그대로입니다).
+ru: Аркада: игра как на аркадном автомате.\nТренировка: меню тренировки из версии для Wii: Боевое упражнение (короткий отрезок миссии 1 для одного игрока на выбранном уровне), Стрелковый матч и Быстрое попадание в тире, по очереди; играется без прицела. Бесплатная игра.\nНиндзя / Рай: режимы версии для Wii, перенесённые из ваших собственных файлов Wii: их враги, боссы, предметы и реплики; у каждого игрока оружие режима (сюрикены / водяной пистолет), а в режиме ниндзя — костюм ниндзя; Start сразу ведёт к выбору миссии (без IC-карты и профиля). Сначала импортируйте файлы Wii на странице «Файлы игры» (без них игра остаётся как на автомате).
+zh: 街机：与街机相同的游戏。\n训练：Wii 版的训练菜单：战斗演习（第 1 关的一小段，单人，可选难度等级）、在靶场轮流进行的射击比赛和快速命中；游玩时不显示准星。免费游玩。\n忍者 / 天堂：从你自己的 Wii 文件转换而来的 Wii 版模式：其敌人、头目、道具和语音，每位玩家使用该模式的武器（手里剑 / 水枪），忍者模式下穿忍者服装；按 Start 直接进入任务选择（无 IC 卡、无档案）。请先在“游戏文件”页面导入 Wii 文件（没有它们时游戏保持街机原样）。
 
 = IC cards
 de: IC-Karten
@@ -983,6 +1374,9 @@ fr: Cartes IC
 es: Tarjetas IC
 it: Tessere IC
 ja: ICカード
+ko: IC 카드
+ru: IC-карты
+zh: IC 卡
 
 = The cabinet's card readers: a card keeps a player's name, rank and progress from game to game. Choose each player's card below; \"New card\" makes one the next time that player starts.
 de: Die Kartenleser des Automaten: Eine Karte speichert Name, Rang und Fortschritt eines Spielers von Spiel zu Spiel. Wähle unten die Karte jedes Spielers; \"Neue Karte\" erstellt eine, wenn dieser Spieler das nächste Mal startet.
@@ -990,6 +1384,9 @@ fr: Les lecteurs de cartes de la borne : une carte garde le nom, le grade et la 
 es: Los lectores de tarjetas de la máquina: una tarjeta guarda el nombre, el rango y el progreso de un jugador de una partida a otra. Elige abajo la tarjeta de cada jugador; \"Tarjeta nueva\" crea una la próxima vez que ese jugador empiece.
 it: I lettori di tessere del cabinato: una tessera conserva nome, grado e progressi di un giocatore da una partita all'altra. Scegli sotto la tessera di ogni giocatore; \"Nuova tessera\" ne crea una la prossima volta che quel giocatore inizia.
 ja: 筐体のカードリーダー: カードにはプレイヤーの名前、階級、進行状況が保存され、次のゲームに引き継がれます。下で各プレイヤーのカードを選んでください。\"新しいカード\"を選ぶと、そのプレイヤーが次にスタートしたときに作成されます。
+ko: 기기의 카드 리더: 카드에 플레이어의 이름, 계급, 진행 상황이 게임마다 저장됩니다. 아래에서 각 플레이어의 카드를 고르세요. "새 카드"는 그 플레이어가 다음에 시작할 때 카드를 만듭니다.
+ru: Считыватели карт автомата: карта хранит имя, звание и прогресс игрока от игры к игре. Выберите карту каждого игрока ниже; «Новая карта» создаёт её, когда этот игрок начнёт игру в следующий раз.
+zh: 机台的读卡器：卡片会在每局之间保存玩家的名字、军衔和进度。请在下方为每位玩家选择卡片；“新卡”会在该玩家下次开始游戏时创建一张。
 
 = Cheats
 de: Cheats
@@ -997,6 +1394,9 @@ fr: Triches
 es: Trucos
 it: Trucchi
 ja: チート
+ko: 치트
+ru: Читы
+zh: 作弊
 
 = Infinite ammo
 de: Unendlich Munition
@@ -1004,6 +1404,9 @@ fr: Munitions infinies
 es: Munición infinita
 it: Munizioni infinite
 ja: 弾数無限
+ko: 무한 탄약
+ru: Бесконечные патроны
+zh: 无限弹药
 
 = The magazine never runs out (no reloading needed).
 de: Das Magazin wird nie leer (kein Nachladen nötig).
@@ -1011,6 +1414,9 @@ fr: Le chargeur ne se vide jamais (pas besoin de recharger).
 es: El cargador nunca se vacía (no hace falta recargar).
 it: Il caricatore non si esaurisce mai (nessuna ricarica necessaria).
 ja: マガジンの弾が尽きません (リロード不要)。
+ko: 탄창이 절대 비지 않습니다 (재장전 불필요).
+ru: Магазин никогда не пустеет (перезарядка не нужна).
+zh: 弹匣永远不会打空（无需换弹）。
 
 = Infinite life
 de: Unendlich Leben
@@ -1018,6 +1424,9 @@ fr: Vie infinie
 es: Vida infinita
 it: Vita infinita
 ja: ライフ無限
+ko: 무한 라이프
+ru: Бесконечная жизнь
+zh: 无限生命
 
 = Getting hit doesn't cost any life.
 de: Treffer kosten kein Leben.
@@ -1025,6 +1434,9 @@ fr: Être touché ne coûte pas de vie.
 es: Recibir impactos no quita vida.
 it: Essere colpiti non costa vita.
 ja: 被弾してもライフが減りません。
+ko: 피격당해도 라이프가 줄지 않습니다.
+ru: Попадания не отнимают жизнь.
+zh: 被命中不会扣除生命。
 
 = All mission levels
 de: Alle Missionsstufen
@@ -1032,6 +1444,9 @@ fr: Tous les niveaux de mission
 es: Todos los niveles
 it: Tutti i livelli missione
 ja: 全ミッションレベル
+ko: 모든 미션 레벨
+ru: Все уровни миссий
+zh: 所有任务等级
 
 = Mission select offers every level of every mission (Lv. 1 to 16; change it with the action button), not just the ones played up to. A card keeps what its player really reached.
 de: Die Missionsauswahl bietet jede Stufe jeder Mission (Lv. 1 bis 16; mit der Aktionstaste wechseln), nicht nur die bisher erreichten. Eine Karte behält, was ihr Spieler wirklich erreicht hat.
@@ -1039,6 +1454,9 @@ fr: La sélection de mission propose tous les niveaux de chaque mission (Lv. 1 �
 es: La selección de misión ofrece todos los niveles de todas las misiones (Lv. 1 a 16; cámbialo con el botón de acción), no solo los ya jugados. Una tarjeta guarda lo que su jugador alcanzó de verdad.
 it: La selezione missione offre ogni livello di ogni missione (Lv. da 1 a 16; si cambia con il pulsante azione), non solo quelli raggiunti. Una tessera conserva ciò che il suo giocatore ha davvero raggiunto.
 ja: ミッション選択で、到達したレベルだけでなく、すべてのミッションの全レベル (Lv. 1から16。アクションボタンで変更) を選べます。カードにはプレイヤーが実際に到達したレベルが残ります。
+ko: 미션 선택에서 지금까지 플레이한 레벨뿐 아니라 모든 미션의 모든 레벨 (Lv. 1~16, 액션 버튼으로 변경)을 고를 수 있습니다. 카드에는 플레이어가 실제로 도달한 레벨이 저장됩니다.
+ru: Выбор миссии предлагает все уровни всех миссий (ур. 1–16; меняется кнопкой действия), а не только пройденные. Карта хранит то, чего её игрок достиг на самом деле.
+zh: 任务选择提供每个任务的所有等级（Lv. 1 到 16；用动作键更改），而不仅是已玩到的等级。卡片保存其玩家真正达到的等级。
 
 = All weapons
 de: Alle Waffen
@@ -1046,6 +1464,9 @@ fr: Toutes les armes
 es: Todas las armas
 it: Tutte le armi
 ja: 全武器
+ko: 모든 무기
+ru: Всё оружие
+zh: 所有武器
 
 = The weapon choice before a mission offers all 25 weapons, not just the ones earned. A card keeps what its player really earned.
 de: Die Waffenwahl vor einer Mission bietet alle 25 Waffen, nicht nur die verdienten. Eine Karte behält, was ihr Spieler wirklich verdient hat.
@@ -1053,6 +1474,9 @@ fr: Le choix d'arme avant une mission propose les 25 armes, pas seulement celles
 es: La elección de arma antes de una misión ofrece las 25 armas, no solo las ganadas. Una tarjeta guarda lo que su jugador ganó de verdad.
 it: La scelta dell'arma prima di una missione offre tutte le 25 armi, non solo quelle guadagnate. Una tessera conserva ciò che il suo giocatore ha davvero guadagnato.
 ja: ミッション前の武器選択で、獲得したものだけでなく全25種の武器を選べます。カードにはプレイヤーが実際に獲得したものが残ります。
+ko: 미션 전 무기 선택에서 획득한 무기뿐 아니라 25종 무기 전부를 고를 수 있습니다. 카드에는 플레이어가 실제로 획득한 것이 저장됩니다.
+ru: Выбор оружия перед миссией предлагает все 25 видов, а не только заработанные. Карта хранит то, что её игрок заработал на самом деле.
+zh: 任务前的武器选择提供全部 25 种武器，而不仅是已获得的。卡片保存其玩家真正获得的内容。
 
 = All costumes
 de: Alle Kostüme
@@ -1060,6 +1484,9 @@ fr: Tous les costumes
 es: Todos los trajes
 it: Tutti i costumi
 ja: 全コスチューム
+ko: 모든 의상
+ru: Все костюмы
+zh: 所有服装
 
 = The costume choice before a mission offers every costume, not just the ones earned. A card keeps what its player really earned.
 de: Die Kostümwahl vor einer Mission bietet jedes Kostüm, nicht nur die verdienten. Eine Karte behält, was ihr Spieler wirklich verdient hat.
@@ -1067,6 +1494,9 @@ fr: Le choix de costume avant une mission propose tous les costumes, pas seuleme
 es: La elección de traje antes de una misión ofrece todos los trajes, no solo los ganados. Una tarjeta guarda lo que su jugador ganó de verdad.
 it: La scelta del costume prima di una missione offre ogni costume, non solo quelli guadagnati. Una tessera conserva ciò che il suo giocatore ha davvero guadagnato.
 ja: ミッション前のコスチューム選択で、獲得したものだけでなくすべてのコスチュームを選べます。カードにはプレイヤーが実際に獲得したものが残ります。
+ko: 미션 전 의상 선택에서 획득한 의상뿐 아니라 모든 의상을 고를 수 있습니다. 카드에는 플레이어가 실제로 획득한 것이 저장됩니다.
+ru: Выбор костюма перед миссией предлагает все костюмы, а не только заработанные. Карта хранит то, что её игрок заработал на самом деле.
+zh: 任务前的服装选择提供所有服装，而不仅是已获得的。卡片保存其玩家真正获得的内容。
 
 = Turbo fire
 de: Dauerfeuer
@@ -1074,6 +1504,9 @@ fr: Tir turbo
 es: Disparo turbo
 it: Fuoco turbo
 ja: 連射
+ko: 연사
+ru: Автоогонь
+zh: 连射
 
 = Rapid fire with the weapons that fire once (or one burst) per pull: handguns, shotguns, burst rifles; the automatic weapons fire as usual. Hold the trigger: holding the trigger keeps firing. Turbo button: the trigger works as usual, and holding each player's Turbo button (Controls page) keeps firing.
 de: Schnellfeuer mit den Waffen, die pro Abzug einmal (oder eine Salve) feuern: Pistolen, Schrotflinten, Salvengewehre; die automatischen Waffen feuern wie gewohnt. Abzug halten: Gehaltener Abzug feuert weiter. Turbo-Taste: Der Abzug funktioniert wie gewohnt, und die gehaltene Turbo-Taste jedes Spielers (Seite Steuerung) feuert weiter.
@@ -1081,6 +1514,9 @@ fr: Tir rapide avec les armes qui tirent une fois (ou une rafale) par pression :
 es: Disparo rápido con las armas que disparan una vez (o una ráfaga) por pulsación: pistolas, escopetas, fusiles de ráfaga; las automáticas disparan como siempre. Mantener gatillo: mantener el gatillo sigue disparando. Botón turbo: el gatillo funciona como siempre, y mantener el botón turbo de cada jugador (página Controles) sigue disparando.
 it: Fuoco rapido con le armi che sparano un colpo (o una raffica) per pressione: pistole, fucili a pompa, fucili a raffica; le armi automatiche sparano come al solito. Tieni premuto il grilletto: tenendo premuto il grilletto si continua a sparare. Pulsante turbo: il grilletto funziona come al solito, e tenendo premuto il Pulsante turbo di ogni giocatore (pagina Controlli) si continua a sparare.
 ja: 1回引くごとに1発 (または1バースト) 撃つ武器を連射します: ハンドガン、ショットガン、バーストライフル。オート武器は通常どおり撃ちます。トリガー長押し: トリガーを押し続けると撃ち続けます。連射ボタン: トリガーは通常どおりで、各プレイヤーの連射ボタン (「操作」ページ) を押し続けると撃ち続けます。
+ko: 당길 때마다 한 발 (또는 한 번의 점사)만 쏘는 무기의 연사: 권총, 산탄총, 점사 소총. 자동 화기는 평소대로 발사됩니다. 방아쇠 유지: 방아쇠를 누르고 있으면 계속 발사합니다. 터보 버튼: 방아쇠는 평소대로 작동하고, 각 플레이어의 터보 버튼 (컨트롤 페이지)을 누르고 있으면 계속 발사합니다.
+ru: Скорострельность для оружия, стреляющего одним выстрелом (или одной очередью) за нажатие: пистолеты, дробовики, винтовки с очередями; автоматическое оружие стреляет как обычно. Удержание спуска: пока спуск зажат, стрельба продолжается. Кнопка турбо: спуск работает как обычно, а удержание кнопки турбо игрока (страница «Управление») продолжает стрельбу.
+zh: 为每扣一次扳机只射一发（或一次点射）的武器提供连发：手枪、霰弹枪、点射步枪；自动武器照常射击。按住扳机：按住扳机即持续射击。连发键：扳机照常工作，按住每位玩家的连发键（“控制”页面）即持续射击。
 
 = Hold the trigger
 de: Abzug halten
@@ -1088,6 +1524,9 @@ fr: Maintenir la détente
 es: Mantener gatillo
 it: Tieni premuto il grilletto
 ja: トリガー長押し
+ko: 방아쇠 누르고 있기
+ru: Держать спуск
+zh: 按住扳机
 
 = Turbo button
 de: Turbo-Taste
@@ -1095,6 +1534,9 @@ fr: Bouton turbo
 es: Botón turbo
 it: Pulsante turbo
 ja: 連射ボタン
+ko: 연사 버튼
+ru: Кнопка автоогня
+zh: 连射按钮
 
 = Fast-forward
 de: Schnellvorlauf
@@ -1102,6 +1544,9 @@ fr: Avance rapide
 es: Avance rápido
 it: Avanti veloce
 ja: 早送り
+ko: 빨리 감기
+ru: Ускорение
+zh: 快进
 
 = While its key (Tab unless changed, next to this) is held, the game runs this many times as fast -- to get through a section quickly. Sound and music don't keep up while it's held.
 de: Solange seine Taste (Tab, falls nicht geändert, daneben) gehalten wird, läuft das Spiel so viel schneller - um schnell durch einen Abschnitt zu kommen. Ton und Musik kommen dabei nicht mit.
@@ -1109,6 +1554,9 @@ fr: Tant que sa touche (Tab par défaut, à côté) est maintenue, le jeu tourne
 es: Mientras se mantiene su tecla (Tab salvo que se cambie, al lado), el juego va tantas veces más rápido -- para pasar rápido una parte. El sonido y la música no siguen el ritmo mientras se mantiene.
 it: Mentre il suo tasto (Tab se non cambiato, qui accanto) è premuto, il gioco va questo numero di volte più veloce -- per superare in fretta una sezione. Audio e musica non tengono il passo mentre è premuto.
 ja: キー (変更しない限りTab。この隣で設定) を押している間、ゲームがこの倍率で速く進みます。場面を素早く進めたいときに。押している間、効果音や音楽は追いつきません。
+ko: 키(바꾸지 않았다면 Tab, 이 옆에 있음)를 누르고 있는 동안 게임이 이 배수만큼 빠르게 진행됩니다. 구간을 빨리 지나갈 때 사용합니다. 누르고 있는 동안 사운드와 음악은 따라가지 못합니다.
+ru: Пока её клавиша удерживается (Tab, если не изменена, рядом с этим), игра идёт во столько раз быстрее — чтобы быстро пройти участок. Звук и музыка за ней не успевают.
+zh: 按住其按键（未更改时为 Tab，在此旁边）时，游戏以此倍数加速运行，用于快速通过某一段。按住时声音和音乐跟不上。
 
 = Controls
 de: Steuerung
@@ -1116,6 +1564,9 @@ fr: Commandes
 es: Controles
 it: Controlli
 ja: 操作
+ko: 조작
+ru: Управление
+zh: 操作
 
 = Controller API
 de: Controller-API
@@ -1123,6 +1574,9 @@ fr: API des manettes
 es: API de mandos
 it: API controller
 ja: コントローラーAPI
+ko: 컨트롤러 API
+ru: API контроллеров
+zh: 控制器 API
 
 = Windows: which system API reads controllers (Auto lets SDL choose per device). Linux always uses evdev.
 de: Windows: welche System-API Controller ausliest (Auto lässt SDL je Gerät wählen). Linux nutzt immer evdev.
@@ -1130,6 +1584,9 @@ fr: Windows : quelle API système lit les manettes (Auto laisse SDL choisir pour
 es: Windows: qué API del sistema lee los mandos (Auto deja que SDL elija por dispositivo). Linux siempre usa evdev.
 it: Windows: quale API di sistema legge i controller (Auto lascia scegliere a SDL per ogni dispositivo). Linux usa sempre evdev.
 ja: Windows: コントローラーを読み取るシステムAPI (「自動」はデバイスごとにSDLが選びます)。Linuxは常にevdevを使用します。
+ko: Windows: 컨트롤러를 읽는 시스템 API입니다 (자동은 SDL이 장치마다 선택합니다). Linux는 항상 evdev를 사용합니다.
+ru: Windows: какой системный API читает контроллеры («Авто» позволяет SDL выбрать для каждого устройства). Linux всегда использует evdev.
+zh: Windows：读取控制器的系统 API（“自动”由 SDL 为每个设备选择）。Linux 始终使用 evdev。
 
 = Auto
 de: Auto
@@ -1137,6 +1594,9 @@ fr: Auto
 es: Auto
 it: Auto
 ja: 自動
+ko: 자동
+ru: Авто
+zh: 自动
 
 = XInput
 de: XInput
@@ -1144,6 +1604,9 @@ fr: XInput
 es: XInput
 it: XInput
 ja: XInput
+ko: XInput
+ru: XInput
+zh: XInput
 
 = DirectInput
 de: DirectInput
@@ -1151,6 +1614,9 @@ fr: DirectInput
 es: DirectInput
 it: DirectInput
 ja: DirectInput
+ko: DirectInput
+ru: DirectInput
+zh: DirectInput
 
 = Raw Input
 de: Raw Input
@@ -1158,6 +1624,9 @@ fr: Raw Input
 es: Raw Input
 it: Raw Input
 ja: Raw Input
+ko: Raw Input
+ru: Raw Input
+zh: Raw Input
 
 = Gyro aim
 de: Gyro-Zielen
@@ -1165,6 +1634,9 @@ fr: Visée gyroscopique
 es: Apuntar con giroscopio
 it: Mira giroscopica
 ja: ジャイロ照準
+ko: 자이로 조준
+ru: Гироприцел
+zh: 体感瞄准
 
 = Turning and tilting the gamepad moves the crosshair, like a mouse; the stick still works too. For gamepads 
 de: Drehen und Neigen des Gamepads bewegt das Fadenkreuz wie eine Maus; der Stick funktioniert weiterhin. Für Gamepads 
@@ -1172,6 +1644,9 @@ fr: Tourner et incliner la manette déplace le viseur, comme une souris ; le sti
 es: Girar e inclinar el mando mueve el punto de mira, como un ratón; el stick también sigue funcionando. Para mandos 
 it: Ruotare e inclinare il gamepad muove il mirino, come un mouse; anche la levetta continua a funzionare. Per i gamepad 
 ja: ゲームパッドを回したり傾けたりすると、マウスのようにクロスヘアが動きます。スティックも使えます。対象のゲームパッド 
+ko: 게임패드를 돌리거나 기울이면 마우스처럼 크로스헤어가 움직입니다. 스틱도 계속 사용할 수 있습니다. 대상 게임패드 
+ru: Повороты и наклоны геймпада двигают прицел, как мышь; стик тоже продолжает работать. Для геймпадов 
+zh: 转动和倾斜手柄会像鼠标一样移动准星；摇杆也仍然可用。适用于 
 
 = with a gyro: DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Deck.
 de: mit Gyrosensor: DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Deck.
@@ -1179,6 +1654,9 @@ fr: avec gyroscope : DualSense, DualShock 4, manette Switch Pro, Joy-Con, Steam 
 es: con giroscopio: DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Deck.
 it: con giroscopio: DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Deck.
 ja: (ジャイロ搭載): DualSense、DualShock 4、Switch Pro Controller、Joy-Con、Steam Deck。
+ko: (자이로 탑재): DualSense, DualShock 4, Switch Pro 컨트롤러, Joy-Con, Steam Deck.
+ru: с гироскопом: DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Deck.
+zh: 带陀螺仪的手柄：DualSense、DualShock 4、Switch Pro 手柄、Joy-Con、Steam Deck。
 
 = Gyro speed
 de: Gyro-Tempo
@@ -1186,6 +1664,9 @@ fr: Vitesse du gyroscope
 es: Velocidad del giroscopio
 it: Velocità giroscopio
 ja: ジャイロ感度
+ko: 자이로 속도
+ru: Скорость гироприцела
+zh: 体感速度
 
 = How far the crosshair moves for a turn of the gamepad. 100%: a turn of about 30 degrees crosses the screen.
 de: Wie weit sich das Fadenkreuz bei einer Drehung des Gamepads bewegt. 100%: Eine Drehung um etwa 30 Grad überquert den Bildschirm.
@@ -1193,6 +1674,9 @@ fr: Distance parcourue par le viseur pour une rotation de la manette. 100% : une
 es: Cuánto se mueve el punto de mira al girar el mando. 100%: un giro de unos 30 grados cruza la pantalla.
 it: Quanto si muove il mirino ruotando il gamepad. 100%: una rotazione di circa 30 gradi attraversa lo schermo.
 ja: ゲームパッドを回したときのクロスヘアの移動量。100%: 約30度回すと画面の端から端まで動きます。
+ko: 게임패드를 돌렸을 때 크로스헤어가 움직이는 거리입니다. 100%: 약 30도 돌리면 화면을 가로지릅니다.
+ru: Насколько сдвигается прицел при повороте геймпада. 100%: поворот примерно на 30 градусов пересекает экран.
+zh: 转动手柄时准星移动的距离。100%：转动约 30 度即可横跨屏幕。
 
 = Stick mode
 de: Stick-Modus
@@ -1200,6 +1684,9 @@ fr: Mode du stick
 es: Modo del stick
 it: Modalità levetta
 ja: スティックモード
+ko: 스틱 모드
+ru: Режим стика
+zh: 摇杆模式
 
 = Relative: tilting the stick moves the crosshair.\nAbsolute: the stick's position is the crosshair's position 
 de: Relativ: Neigen des Sticks bewegt das Fadenkreuz.\nAbsolut: Die Stick-Position ist die Position des Fadenkreuzes 
@@ -1207,6 +1694,9 @@ fr: Relatif : incliner le stick déplace le viseur.\nAbsolu : la position du sti
 es: Relativo: inclinar el stick mueve el punto de mira.\nAbsoluto: la posición del stick es la del punto de mira 
 it: Relativa: inclinare la levetta muove il mirino.\nAssoluta: la posizione della levetta è la posizione del mirino 
 ja: 相対: スティックを傾けるとクロスヘアが動きます。\n絶対: スティックの位置がそのままクロスヘアの位置になります 
+ko: 상대: 스틱을 기울이면 크로스헤어가 움직입니다.\n절대: 스틱의 위치가 그대로 크로스헤어의 위치가 됩니다 
+ru: Относительный: наклон стика двигает прицел.\nАбсолютный: положение стика — это положение прицела 
+zh: 相对：倾斜摇杆来移动准星。\n绝对：摇杆的位置就是准星的位置 
 
 = (centre = screen centre, full tilt = screen edge). Light gun: for light guns and gun adapters that act as a 
 de: (Mitte = Bildschirmmitte, voll geneigt = Bildschirmrand). Lightgun: für Lightguns und Gun-Adapter, die sich als 
@@ -1214,6 +1704,9 @@ fr: (centre = centre de l'écran, inclinaison max = bord de l'écran). Pistolet 
 es: (centro = centro de pantalla, inclinación total = borde de pantalla). Pistola de luz: para pistolas de luz y adaptadores que actúan como 
 it: (centro = centro dello schermo, inclinazione massima = bordo dello schermo). Light gun: per light gun e adattatori che si comportano da 
 ja: (中央 = 画面中央、最大まで傾ける = 画面の端)。ライトガン: ゲームパッドとして動作するライトガンやガンアダプター用 
+ko: (중앙 = 화면 중앙, 끝까지 기울임 = 화면 가장자리). 라이트건: 게임패드로 동작하는 라이트건과 건 어댑터용 
+ru: (центр = центр экрана, полный наклон = край экрана). Световой пистолет: для световых пистолетов и адаптеров, которые работают как 
+zh: （中心 = 屏幕中心，推到底 = 屏幕边缘）。光枪：用于作为手柄工作的光枪和光枪适配器 
 
 = gamepad (exact, as the gun reports it). Thumbstick: for a gamepad's own stick (reaches the corners).
 de: Gamepad melden (exakt, wie die Waffe es meldet). Thumbstick: für den eigenen Stick eines Gamepads (erreicht die Ecken).
@@ -1221,6 +1714,9 @@ fr: manette (exact, tel que le pistolet le signale). Stick : pour le stick d'une
 es: mando (exacto, tal como lo indica la pistola). Stick: para el propio stick de un mando (llega a las esquinas).
 it: gamepad (esatta, come la riporta la pistola). Levetta: per la levetta di un gamepad (raggiunge gli angoli).
 ja: (ガンが報告するとおり正確)。サムスティック: ゲームパッド本体のスティック用 (四隅まで届きます)。
+ko: (건이 보고하는 그대로 정확). 썸스틱: 게임패드 자체의 스틱용 (모서리까지 닿음).
+ru: геймпад (точно, как сообщает пистолет). Стик: для собственного стика геймпада (достаёт до углов).
+zh: （精确，与光枪报告的一致）。摇杆：用于手柄自带的摇杆（可到达四角）。
 
 = Relative
 de: Relativ
@@ -1228,6 +1724,9 @@ fr: Relatif
 es: Relativo
 it: Relativa
 ja: 相対
+ko: 상대
+ru: Относительный
+zh: 相对
 
 = Absolute (light gun)
 de: Absolut (Lightgun)
@@ -1235,6 +1734,9 @@ fr: Absolu (pistolet)
 es: Absoluto (pistola de luz)
 it: Assoluta (light gun)
 ja: 絶対 (ライトガン)
+ko: 절대 (라이트건)
+ru: Абсолютный (световой пистолет)
+zh: 绝对（光枪）
 
 = Absolute (thumbstick)
 de: Absolut (Thumbstick)
@@ -1242,6 +1744,9 @@ fr: Absolu (stick)
 es: Absoluto (stick)
 it: Assoluta (levetta)
 ja: 絶対 (サムスティック)
+ko: 절대 (썸스틱)
+ru: Абсолютный (стик)
+zh: 绝对（摇杆）
 
 = Aim speed
 de: Ziel-Tempo
@@ -1249,6 +1754,9 @@ fr: Vitesse de visée
 es: Velocidad de puntería
 it: Velocità mira
 ja: 照準速度
+ko: 조준 속도
+ru: Скорость прицела
+zh: 瞄准速度
 
 = How fast the gamepad stick (or the aim keys) moves the crosshair.
 de: Wie schnell der Gamepad-Stick (oder die Zieltasten) das Fadenkreuz bewegt.
@@ -1256,6 +1764,9 @@ fr: Vitesse à laquelle le stick de la manette (ou les touches de visée) dépla
 es: Lo rápido que el stick del mando (o las teclas de puntería) mueve el punto de mira.
 it: Quanto velocemente la levetta del gamepad (o i tasti di mira) muove il mirino.
 ja: ゲームパッドのスティック (または照準キー) でクロスヘアが動く速さ。
+ko: 게임패드 스틱(또는 조준 키)으로 크로스헤어가 움직이는 속도입니다.
+ru: Как быстро стик геймпада (или клавиши прицела) двигает прицел.
+zh: 手柄摇杆（或瞄准键）移动准星的速度。
 
 = Stick dead zone
 de: Stick-Totzone
@@ -1263,6 +1774,9 @@ fr: Zone morte du stick
 es: Zona muerta del stick
 it: Zona morta levetta
 ja: スティックのデッドゾーン
+ko: 스틱 데드존
+ru: Мёртвая зона стика
+zh: 摇杆死区
 
 = How far the stick must tilt before the crosshair moves. Lower for precise sticks, higher if a worn 
 de: Wie weit der Stick geneigt werden muss, bevor sich das Fadenkreuz bewegt. Niedriger für präzise Sticks, höher, wenn ein abgenutzter 
@@ -1270,6 +1784,9 @@ fr: L'inclinaison nécessaire avant que le viseur bouge. Plus basse pour les sti
 es: Cuánto debe inclinarse el stick antes de que se mueva el punto de mira. Más baja para sticks precisos, más alta si un stick 
 it: Quanto deve inclinarsi la levetta prima che il mirino si muova. Più bassa per levette precise, più alta se una levetta 
 ja: クロスヘアが動き始めるまでに必要なスティックの傾き。精密なスティックでは低く、使い込んだ 
+ko: 크로스헤어가 움직이기 시작할 때까지 필요한 스틱의 기울기. 정밀한 스틱은 낮게, 낡은 
+ru: Насколько нужно наклонить стик, прежде чем прицел сдвинется. Меньше для точных стиков, больше, если изношенный 
+zh: 准星开始移动前摇杆需要倾斜的程度。精确的摇杆设低一些，如果磨损的 
 
 = stick drifts on its own.
 de: Stick von selbst driftet.
@@ -1277,6 +1794,9 @@ fr: usé dérive tout seul.
 es: gastado se mueve solo.
 it: usurata si muove da sola.
 ja: スティックが勝手に動く (ドリフトする) 場合は高くしてください。
+ko: 스틱이 저절로 움직이면 (드리프트) 높게 하세요.
+ru: стик сам уплывает.
+zh: 摇杆会自己漂移，则设高一些。
 
 = Stick response
 de: Stick-Ansprechverhalten
@@ -1284,6 +1804,9 @@ fr: Réponse du stick
 es: Respuesta del stick
 it: Risposta levetta
 ja: スティックの反応
+ko: 스틱 반응
+ru: Отклик стика
+zh: 摇杆响应
 
 = Linear: speed follows the tilt evenly. Precise: small tilts move the crosshair slower, for fine 
 de: Linear: Das Tempo folgt der Neigung gleichmäßig. Präzise: Kleine Neigungen bewegen das Fadenkreuz langsamer für feines 
@@ -1291,6 +1814,9 @@ fr: Linéaire : la vitesse suit l'inclinaison de façon égale. Précise : les p
 es: Lineal: la velocidad sigue la inclinación por igual. Preciso: las inclinaciones pequeñas mueven el punto de mira más despacio, para 
 it: Lineare: la velocità segue l'inclinazione in modo uniforme. Precisa: le piccole inclinazioni muovono il mirino più lentamente, per una 
 ja: リニア: 傾きに比例した速さで動きます。精密: 小さな傾きではクロスヘアがゆっくり動き、細かい 
+ko: 선형: 기울기에 비례한 속도. 정밀: 작게 기울이면 크로스헤어가 천천히 움직여 세밀한 
+ru: Линейная: скорость равномерно следует наклону. Точная: малые наклоны двигают прицел медленнее для точного 
+zh: 线性：速度均匀地随倾斜变化。精确：小幅倾斜时准星移动得更慢，便于精细 
 
 = aiming, while full tilt is as fast as before.
 de: Zielen, volle Neigung ist so schnell wie zuvor.
@@ -1298,6 +1824,9 @@ fr: fine, tandis que l'inclinaison max reste aussi rapide.
 es: apuntar con precisión, mientras que la inclinación total es igual de rápida.
 it: mira fine, mentre l'inclinazione massima resta veloce come prima.
 ja: 照準ができます。最大まで傾けたときの速さは同じです。
+ko: 조준이 가능하며, 끝까지 기울였을 때의 속도는 같습니다.
+ru: прицеливания, а при полном наклоне скорость прежняя.
+zh: 瞄准，而推到底时速度不变。
 
 = Linear
 de: Linear
@@ -1305,6 +1834,9 @@ fr: Linéaire
 es: Lineal
 it: Lineare
 ja: リニア
+ko: 선형
+ru: Линейный
+zh: 线性
 
 = Precise
 de: Präzise
@@ -1312,6 +1844,9 @@ fr: Précise
 es: Preciso
 it: Precisa
 ja: 精密
+ko: 정밀
+ru: Точный
+zh: 精确
 
 = Mouse sensitivity
 de: Mausempfindlichkeit
@@ -1319,6 +1854,9 @@ fr: Sensibilité de la souris
 es: Sensibilidad del ratón
 it: Sensibilità mouse
 ja: マウス感度
+ko: 마우스 감도
+ru: Чувствительность мыши
+zh: 鼠标灵敏度
 
 = How fast the mouse moves the crosshair. System mouse at 100%: the crosshair follows the cursor, as 
 de: Wie schnell die Maus das Fadenkreuz bewegt. Systemmaus bei 100%: Das Fadenkreuz folgt dem Cursor wie 
@@ -1326,6 +1864,9 @@ fr: Vitesse à laquelle la souris déplace le viseur. Souris système à 100% : 
 es: Lo rápido que el ratón mueve el punto de mira. Ratón del sistema al 100%: el punto de mira sigue al cursor, 
 it: Quanto velocemente il mouse muove il mirino. Mouse di sistema al 100%: il mirino segue il cursore, come 
 ja: マウスでクロスヘアが動く速さ。システムマウスで100%: クロスヘアは従来どおりカーソルに 
+ko: 마우스로 크로스헤어가 움직이는 속도. 시스템 마우스 100%: 크로스헤어가 이전처럼 커서를 
+ru: Как быстро мышь двигает прицел. Системная мышь на 100%: прицел следует за курсором, как 
+zh: 鼠标移动准星的速度。系统鼠标 100%：准星像以前一样跟随光标； 
 
 = before; other values read the mouse's movement directly. Light guns and Wiimotes point directly and 
 de: bisher; andere Werte lesen die Mausbewegung direkt. Lightguns und Wiimotes zeigen direkt und 
@@ -1333,6 +1874,9 @@ fr: avant ; les autres valeurs lisent directement le mouvement de la souris. Les
 es: como antes; otros valores leen directamente el movimiento del ratón. Las pistolas de luz y los Wiimotes apuntan directamente y 
 it: prima; altri valori leggono direttamente il movimento del mouse. Light gun e Wiimote puntano direttamente e 
 ja: 追従します。ほかの値ではマウスの動きを直接読み取ります。ライトガンとWiimoteは直接指すため 
+ko: 따라갑니다. 다른 값은 마우스의 움직임을 직접 읽습니다. 라이트건과 Wiimote는 직접 가리키므로 
+ru: раньше; другие значения читают движение мыши напрямую. Световые пистолеты и Wiimote наводятся напрямую и 
+zh: 其他数值直接读取鼠标的移动。光枪和 Wiimote 直接指向， 
 
 = aren't affected.
 de: sind nicht betroffen.
@@ -1340,6 +1884,9 @@ fr: ne sont pas concernés.
 es: no se ven afectados.
 it: non ne sono influenzati.
 ja: 影響を受けません。
+ko: 영향을 받지 않습니다.
+ru: не затрагиваются.
+zh: 不受影响。
 
 = Rumble
 de: Vibration
@@ -1347,6 +1894,9 @@ fr: Vibration
 es: Vibración
 it: Vibrazione
 ja: 振動
+ko: 진동
+ru: Вибрация
+zh: 震动
 
 = Gamepad rumble: a short pulse at each shot and a stronger one when you're hit.
 de: Gamepad-Vibration: ein kurzer Impuls bei jedem Schuss und ein stärkerer, wenn du getroffen wirst.
@@ -1354,6 +1904,9 @@ fr: Vibration de la manette : une courte impulsion à chaque tir et une plus for
 es: Vibración del mando: un pulso corto en cada disparo y uno más fuerte al recibir un impacto.
 it: Vibrazione del gamepad: un breve impulso a ogni colpo sparato e uno più forte quando vieni colpito.
 ja: ゲームパッドの振動: 撃つたびに短く、被弾時に強く振動します。
+ko: 게임패드 진동: 사격할 때마다 짧게, 공격을 받으면 더 강하게 진동합니다.
+ru: Вибрация геймпада: короткий импульс при каждом выстреле и сильнее, когда в вас попали.
+zh: 手柄震动：每次射击短震一下，被击中时震得更强。
 
 = Adaptive triggers
 de: Adaptive Trigger
@@ -1361,6 +1914,9 @@ fr: Gâchettes adaptatives
 es: Gatillos adaptativos
 it: Grilletti adattivi
 ja: アダプティブトリガー
+ko: 적응형 트리거
+ru: Адаптивные триггеры
+zh: 自适应扳机
 
 = On a DualSense gamepad, the fire and reload triggers resist like the weapon in hand: each gun feels different.
 de: Auf einem DualSense-Gamepad leisten Feuer- und Nachladetrigger Widerstand wie die Waffe in der Hand: Jede Waffe fühlt sich anders an.
@@ -1368,6 +1924,9 @@ fr: Sur une manette DualSense, les gâchettes de tir et de rechargement résiste
 es: En un mando DualSense, los gatillos de disparo y recarga ofrecen resistencia como el arma en mano: cada arma se siente distinta.
 it: Su un gamepad DualSense, i grilletti di fuoco e ricarica oppongono resistenza come l'arma in mano: ogni arma si sente diversa.
 ja: DualSenseゲームパッドで、射撃とリロードのトリガーが手にしている武器に合わせた抵抗になります。銃ごとに感触が異なります。
+ko: DualSense 게임패드에서 발사 및 재장전 트리거가 손에 든 무기처럼 저항합니다. 총마다 느낌이 다릅니다.
+ru: На геймпаде DualSense триггеры огня и перезарядки сопротивляются, как оружие в руке: каждое ощущается по-своему.
+zh: 在 DualSense 手柄上，射击和装弹扳机会像手中的武器一样产生阻力：每把枪手感都不同。
 
 = Press Start to join
 de: Mit Start beitreten
@@ -1375,6 +1934,9 @@ fr: Start pour rejoindre
 es: Pulsa Start para unirte
 it: Premi Start per unirti
 ja: スタートで参加
+ko: 스타트를 눌러 참가
+ru: Start — подключиться
+zh: 按开始键加入
 
 = A gamepad no player has joins as player 2 when its Start is pressed -- while player 2 aims with a gamepad stick but has no gamepad of their own (none in their slot, or player 1's). Player 2's own aim and button settings are used. Not in netplay.
 de: Ein Gamepad, das keinem Spieler gehört, tritt als Spieler 2 bei, wenn dessen Start gedrückt wird - solange Spieler 2 mit einem Gamepad-Stick zielt, aber kein eigenes Gamepad hat (keins in seinem Slot oder das von Spieler 1). Es gelten die Ziel- und Tasteneinstellungen von Spieler 2. Nicht im Netplay.
@@ -1382,6 +1944,9 @@ fr: Une manette sans joueur rejoint en tant que joueur 2 quand on appuie sur Sta
 es: Un mando que no tiene ningún jugador se une como jugador 2 al pulsar su Start -- mientras el jugador 2 apunta con un stick de mando pero no tiene mando propio (ninguno en su ranura, o el del jugador 1). Se usan los ajustes de puntería y botones del propio jugador 2. No en juego en red.
 it: Un gamepad non assegnato a nessun giocatore entra come giocatore 2 quando ne premi Start -- se il giocatore 2 mira con una levetta del gamepad ma non ha un gamepad suo (nessuno nel suo slot, o quello del giocatore 1). Vengono usate le impostazioni di mira e pulsanti del giocatore 2. Non in netplay.
 ja: どのプレイヤーにも割り当てられていないゲームパッドのスタートを押すと、プレイヤー2として参加します (プレイヤー2がゲームパッドのスティックで照準しているのに、自分のゲームパッドがない場合: スロットが空、またはプレイヤー1のもの)。プレイヤー2自身の照準とボタンの設定が使われます。ネットプレイでは無効です。
+ko: 아직 어느 플레이어에게도 없는 게임패드의 스타트를 누르면 플레이어 2로 참가합니다. 플레이어 2가 게임패드 스틱으로 조준하지만 자기 게임패드가 없을 때(슬롯이 비었거나 플레이어 1의 것) 적용됩니다. 플레이어 2 자신의 조준 및 버튼 설정이 사용됩니다. 넷플레이에서는 사용할 수 없습니다.
+ru: Геймпад, которого нет ни у одного игрока, подключается как игрок 2 по нажатию его Start — пока игрок 2 целится стиком геймпада, но своего геймпада у него нет (в его слоте пусто или там геймпад игрока 1). Используются собственные настройки прицела и кнопок игрока 2. Не в сетевой игре.
+zh: 没有分配给任何玩家的手柄按下其开始键时，会以玩家 2 身份加入——前提是玩家 2 用手柄摇杆瞄准但没有自己的手柄（其槽位为空，或是玩家 1 的手柄）。使用玩家 2 自己的瞄准和按键设置。联机时不可用。
 
 = Off-screen reload
 de: Nachladen außerhalb
@@ -1389,6 +1954,9 @@ fr: Rechargement hors écran
 es: Recargar fuera de pantalla
 it: Ricarica fuori schermo
 ja: 画面外リロード
+ko: 화면 밖 재장전
+ru: Перезарядка вне экрана
+zh: 屏幕外装弹
 
 = Pulling the trigger with the aim off the screen (at its edge or past it) reloads, as on the arcade cabinet; the reload button still works too. For light guns, and for any other way of aiming.
 de: Abzug mit dem Ziel außerhalb des Bildschirms (am Rand oder darüber hinaus) lädt nach, wie am Arcade-Automaten; die Nachladetaste funktioniert weiterhin. Für Lightguns und jede andere Art zu zielen.
@@ -1396,6 +1964,9 @@ fr: Appuyer sur la détente en visant hors de l'écran (au bord ou au-delà) rec
 es: Apretar el gatillo apuntando fuera de la pantalla (en su borde o más allá) recarga, como en la máquina arcade; el botón de recarga también sigue funcionando. Para pistolas de luz y cualquier otra forma de apuntar.
 it: Premere il grilletto mirando fuori dallo schermo (sul bordo o oltre) ricarica, come sul cabinato arcade; anche il pulsante di ricarica continua a funzionare. Per le light gun e per qualsiasi altro modo di mirare.
 ja: 照準が画面外 (端またはその外) のときにトリガーを引くと、アーケード筐体と同様にリロードします。リロードボタンも使えます。ライトガン用ですが、ほかの照準方法でも使えます。
+ko: 화면 밖(가장자리 또는 그 너머)을 조준하고 방아쇠를 당기면 아케이드 기체처럼 재장전됩니다. 재장전 버튼도 계속 작동합니다. 라이트건 및 다른 모든 조준 방식에 사용됩니다.
+ru: Нажатие спуска с прицелом вне экрана (у его края или дальше) перезаряжает, как на аркадном автомате; кнопка перезарядки тоже работает. Для световых пистолетов и любого другого способа прицеливания.
+zh: 瞄准屏幕外（在边缘或更远）扣动扳机即可装弹，与街机机台相同；装弹按钮依然有效。适用于光枪及其他任何瞄准方式。
 
 = Aim calibration at game start
 de: Zielkalibrierung bei Spielstart
@@ -1403,6 +1974,9 @@ fr: Calibrage de la visée au début
 es: Calibrar puntería al empezar
 it: Calibrazione mira a inizio partita
 ja: ゲーム開始時の照準キャリブレーション
+ko: 게임 시작 시 조준 보정
+ru: Калибровка прицела при старте
+zh: 开始时校准瞄准
 
 = Shows the game's aim calibration screen when a game starts: shoot the middle of the target (Start skips it). The result is saved and kept for later games; Reset P1 aim / Reset P2 aim go back to default aim. Generally not needed: aiming devices are calibrated by their own software and drivers.\nTest menu: GAME ASSIGNMENTS > CALIBRATION.
 de: Zeigt den Kalibrierungsbildschirm des Spiels, wenn ein Spiel startet: auf die Mitte des Ziels schießen (Start überspringt ihn). Das Ergebnis wird gespeichert und für spätere Spiele behalten; P1-Zielen zurücksetzen / P2-Zielen zurücksetzen kehren zum Standard-Zielen zurück. Meist nicht nötig: Zielgeräte werden von ihrer eigenen Software und ihren Treibern kalibriert.\nTestmenü: GAME ASSIGNMENTS > CALIBRATION.
@@ -1410,6 +1984,9 @@ fr: Affiche l'écran de calibrage de la visée du jeu au début d'une partie : t
 es: Muestra la pantalla de calibración de puntería del juego al empezar una partida: dispara al centro de la diana (Start la salta). El resultado se guarda para próximas partidas; Restablecer puntería J1 / Restablecer puntería J2 vuelven a la puntería predeterminada. Normalmente no hace falta: los dispositivos de puntería se calibran con su propio software y drivers.\nMenú de test: GAME ASSIGNMENTS > CALIBRATION.
 it: Mostra la schermata di calibrazione della mira del gioco all'inizio di una partita: spara al centro del bersaglio (Start la salta). Il risultato viene salvato e mantenuto per le partite successive; Azzera mira P1 / Azzera mira P2 tornano alla mira predefinita. Di solito non serve: i dispositivi di mira sono calibrati dal loro software e dai loro driver.\nMenu di test: GAME ASSIGNMENTS > CALIBRATION.
 ja: ゲーム開始時にゲームの照準キャリブレーション画面を表示します: ターゲットの中心を撃ってください (スタートでスキップ)。結果は保存され、以降のゲームでも使われます。「P1の照準をリセット」/「P2の照準をリセット」で既定の照準に戻ります。通常は不要です: 照準デバイスはそれぞれのソフトウェアやドライバーでキャリブレーションされます。\nテストメニュー: GAME ASSIGNMENTS > CALIBRATION。
+ko: 게임을 시작할 때 게임의 조준 보정 화면을 표시합니다: 표적 중앙을 쏘세요 (Start로 건너뜀). 결과는 저장되어 이후 게임에도 유지됩니다. 'P1 조준 초기화' / 'P2 조준 초기화'로 기본 조준으로 되돌립니다. 보통은 필요 없습니다: 조준 장치는 자체 소프트웨어와 드라이버로 보정됩니다.\n테스트 메뉴: GAME ASSIGNMENTS > CALIBRATION.
+ru: Показывает экран калибровки прицела игры при начале игры: стреляйте в центр мишени (Start пропускает). Результат сохраняется для следующих игр; «Сбросить прицел P1» / «Сбросить прицел P2» возвращают прицел по умолчанию. Обычно не нужно: устройства наведения калибруются собственными программами и драйверами.\nТестовое меню: GAME ASSIGNMENTS > CALIBRATION.
+zh: 开始游戏时显示游戏的瞄准校准画面：射击靶子中心（按 Start 跳过）。结果会保存并在之后的游戏中保留；“重置 P1 瞄准” / “重置 P2 瞄准”恢复默认瞄准。通常不需要：瞄准设备由其自身的软件和驱动校准。\n测试菜单：GAME ASSIGNMENTS > CALIBRATION。
 
 = No
 de: Nein
@@ -1417,6 +1994,9 @@ fr: Non
 es: No
 it: No
 ja: いいえ
+ko: 아니요
+ru: Нет
+zh: 否
 
 = Yes
 de: Ja
@@ -1424,6 +2004,9 @@ fr: Oui
 es: Sí
 it: Sì
 ja: はい
+ko: 예
+ru: Да
+zh: 是
 
 = Recoil / force feedback
 de: Rückstoß / Force Feedback
@@ -1431,6 +2014,9 @@ fr: Recul / retour de force
 es: Retroceso / respuesta de fuerza
 it: Rinculo / force feedback
 ja: 反動 / フォースフィードバック
+ko: 반동 / 포스 피드백
+ru: Отдача / обратная связь
+zh: 后坐力 / 力反馈
 
 = MAME outputs (MAMEHooker, ...)
 de: MAME-Ausgänge (MAMEHooker, ...)
@@ -1438,6 +2024,9 @@ fr: Sorties MAME (MAMEHooker, ...)
 es: Salidas MAME (MAMEHooker, ...)
 it: Uscite MAME (MAMEHooker, ...)
 ja: MAME 出力 (MAMEHooker など)
+ko: MAME 출력 (MAMEHooker, ...)
+ru: Выходы MAME (MAMEHooker, ...)
+zh: MAME 输出（MAMEHooker 等）
 
 = Gun recoil, rumble and lamps from the game.\nAuto: both below. MAMEHooker, QMamehook and similar tools get the outputs; RS3 Reaper guns picked as a player's aiming device are driven directly, except a gun such a tool already drives (it keeps it).\nMAME outputs: the game's outputs the way MAME sends them (game name \"ghostsqu\"): P1/P2_CtmRecoil at each shot, _Ammo, _Clip, _Life, _Damaged when hit, _LmpStart. Windows: MAME's window messages; all systems: TCP port 8000, reachable from this PC only.\nRS3 Reaper: Retro Shooter RS3 Reaper guns only, over their own port: recoil, the side LEDs (rounds left), the slide (locked back when empty, home at a reload) and rumble when hit; a gun picked as a player's aiming device, back to its own control when the game closes. Linux: be in the group of /dev/ttyACM* (uucp or dialout).
 de: Rückstoß, Rumpeln und Lampen aus dem Spiel.\nAuto: beides unten. MAMEHooker, QMamehook und ähnliche Tools erhalten die Ausgänge; RS3-Reaper-Lightguns, die als Zielgerät eines Spielers gewählt sind, werden direkt angesteuert, außer eine Lightgun, die ein solches Tool bereits steuert (es behält sie).\nMAME-Ausgänge: die Ausgänge des Spiels so, wie MAME sie sendet (Spielname \"ghostsqu\"): P1/P2_CtmRecoil bei jedem Schuss, _Ammo, _Clip, _Life, _Damaged bei einem Treffer, _LmpStart. Windows: MAMEs Fensternachrichten; alle Systeme: TCP-Port 8000, nur von diesem PC aus erreichbar.\nRS3 Reaper: nur Retro Shooter RS3 Reaper Lightguns, über ihren eigenen Port: Rückstoß, die seitlichen LEDs (verbleibende Munition), der Schlitten (bei leerem Magazin hinten arretiert, beim Nachladen wieder vorn) und Rumpeln bei Treffern; nur eine als Zielgerät eines Spielers gewählte Lightgun; sie kehrt beim Schließen des Spiels zu ihrer eigenen Steuerung zurück. Linux: Mitglied der Gruppe von /dev/ttyACM* sein (uucp oder dialout).
@@ -1445,6 +2034,9 @@ fr: Recul, vibrations et lampes du jeu.\nAuto : les deux ci-dessous. MAMEHooker,
 es: Retroceso, vibración y luces del juego.\nAuto: las dos de abajo. MAMEHooker, QMamehook y herramientas similares reciben las salidas; las pistolas RS3 Reaper elegidas como dispositivo de puntería de un jugador se controlan directamente, salvo una pistola que ya controle una de esas herramientas (se la queda).\nSalidas MAME: las salidas del juego tal como las envía MAME (nombre del juego \"ghostsqu\"): P1/P2_CtmRecoil en cada disparo, _Ammo, _Clip, _Life, _Damaged cuando te alcanzan, _LmpStart. Windows: los mensajes de ventana de MAME; todos los sistemas: puerto TCP 8000, accesible solo desde este PC.\nRS3 Reaper: solo pistolas Retro Shooter RS3 Reaper, por su propio puerto: retroceso, LED laterales (balas que quedan), corredera (bloqueada atrás con el cargador vacío, de vuelta al recargar) y vibración cuando te alcanzan; solo una pistola elegida como dispositivo de puntería de un jugador; vuelve a su propio control al cerrar el juego. Linux: debes estar en el grupo de /dev/ttyACM* (uucp o dialout).
 it: Rinculo, vibrazione e luci dal gioco.\nAuto: entrambe le opzioni sotto. MAMEHooker, QMamehook e strumenti simili ricevono le uscite; le pistole RS3 Reaper scelte come dispositivo di mira di un giocatore vengono comandate direttamente, tranne una pistola che uno di questi strumenti comanda già (la tiene lui).\nUscite MAME: le uscite del gioco come le invia MAME (nome del gioco \"ghostsqu\"): P1/P2_CtmRecoil a ogni colpo, _Ammo, _Clip, _Life, _Damaged quando vieni colpito, _LmpStart. Windows: i messaggi di finestra di MAME; tutti i sistemi: porta TCP 8000, raggiungibile solo da questo PC.\nRS3 Reaper: solo pistole Retro Shooter RS3 Reaper, tramite la loro porta: rinculo, LED laterali (colpi rimasti), carrello (bloccato indietro a caricatore vuoto, di nuovo avanti alla ricarica) e vibrazione quando vieni colpito; solo una pistola scelta come dispositivo di mira di un giocatore; torna al suo controllo quando il gioco si chiude. Linux: devi essere nel gruppo di /dev/ttyACM* (uucp o dialout).
 ja: ゲームからの反動、振動、ランプです。\n自動: 下の両方です。MAMEHooker、QMamehook などのツールが出力を受け取ります。プレイヤーの照準デバイスとして選ばれた RS3 Reaper ガンはゲームが直接制御します。ただし、そのようなツールがすでに制御しているガンはツールに任せます。\nMAME 出力: MAME と同じ形式のゲーム出力です (ゲーム名 \"ghostsqu\"): 発砲ごとの P1/P2_CtmRecoil、_Ammo、_Clip、_Life、被弾時の _Damaged、_LmpStart。Windows: MAME のウィンドウメッセージ。全システム: TCP ポート 8000 (この PC からのみ接続可能)。\nRS3 Reaper: Retro Shooter RS3 Reaper ガンのみ、ガン自身のポート経由: 反動、側面の LED (残弾数)、スライド (弾切れで後退して固定、リロードで戻る)、被弾時の振動。プレイヤーの照準デバイスとして選ばれたガンのみが対象で、ゲームを閉じると本体の制御に戻ります。Linux: /dev/ttyACM* のグループ (uucp または dialout) に所属している必要があります。
+ko: 게임의 건 반동, 진동, 램프.\n자동: 아래 두 가지 모두. MAMEHooker, QMamehook 같은 도구가 출력을 받고, 플레이어의 조준 장치로 고른 RS3 Reaper 건은 직접 구동됩니다 (그런 도구가 이미 구동하는 건은 제외, 그 도구가 계속 제어).\nMAME 출력: MAME와 같은 방식의 게임 출력 (게임 이름 "ghostsqu"): 발사마다 P1/P2_CtmRecoil, _Ammo, _Clip, _Life, 피격 시 _Damaged, _LmpStart. Windows: MAME의 창 메시지. 모든 시스템: TCP 포트 8000, 이 PC에서만 접속 가능.\nRS3 Reaper: Retro Shooter RS3 Reaper 건 전용, 자체 포트 사용: 반동, 측면 LED (남은 탄수), 슬라이드 (탄이 비면 후퇴 고정, 재장전 시 복귀), 피격 시 진동. 플레이어의 조준 장치로 고른 건이며, 게임을 닫으면 건 자체 제어로 돌아갑니다. Linux: /dev/ttyACM*의 그룹 (uucp 또는 dialout)에 속해 있어야 합니다.
+ru: Отдача, вибрация и лампы пистолета от игры.\nАвто: оба варианта ниже. MAMEHooker, QMamehook и подобные программы получают выходы; пистолеты RS3 Reaper, выбранные устройством наведения игрока, управляются напрямую, кроме пистолета, которым уже управляет такая программа (он остаётся за ней).\nВыходы MAME: выходы игры так, как их отправляет MAME (имя игры "ghostsqu"): P1/P2_CtmRecoil при каждом выстреле, _Ammo, _Clip, _Life, _Damaged при попадании, _LmpStart. Windows: оконные сообщения MAME; все системы: TCP-порт 8000, доступный только с этого ПК.\nRS3 Reaper: только пистолеты Retro Shooter RS3 Reaper, через их собственный порт: отдача, боковые светодиоды (оставшиеся патроны), затвор (заблокирован сзади, когда пусто, возвращается при перезарядке) и вибрация при попадании; пистолет, выбранный устройством наведения игрока, возвращается к собственному управлению при закрытии игры. Linux: нужно быть в группе /dev/ttyACM* (uucp или dialout).
+zh: 来自游戏的光枪后坐力、震动和灯光。\n自动：以下两者。MAMEHooker、QMamehook 等工具接收输出；被选为玩家瞄准设备的 RS3 Reaper 光枪由本程序直接驱动，但已由此类工具驱动的光枪除外（仍由该工具控制）。\nMAME 输出：按 MAME 的方式发送游戏输出（游戏名 "ghostsqu"）：每次射击 P1/P2_CtmRecoil、_Ammo、_Clip、_Life、被命中时 _Damaged、_LmpStart。Windows：MAME 的窗口消息；所有系统：TCP 端口 8000，仅本机可访问。\nRS3 Reaper：仅限 Retro Shooter RS3 Reaper 光枪，通过其自身端口：后坐力、侧面 LED（剩余弹数）、套筒（打空时锁定在后、换弹时复位）以及被命中时震动；被选为玩家瞄准设备的光枪，在游戏关闭时恢复其自身控制。Linux：需要属于 /dev/ttyACM* 的用户组（uucp 或 dialout）。
 
 = RS3 Reaper
 all: =
@@ -1455,6 +2047,9 @@ fr: Durée de l'impulsion de recul
 es: Duración del pulso de retroceso
 it: Durata impulso rinculo
 ja: リコイルパルスの長さ
+ko: 반동 펄스 길이
+ru: Длина импульса отдачи
+zh: 后坐脉冲长度
 
 = How long P1/P2_CtmRecoil stays on at each shot (the outputs above). Longer suits rumble motors or a weak solenoid; shorter, a strong solenoid. With a machine gun a new shot can come sooner: each shot still gets its own pulse. (Steps of a game frame, 1/60 s.)
 de: Wie lange P1/P2_CtmRecoil bei jedem Schuss an bleibt (die Ausgänge oben). Länger passt zu Vibrationsmotoren oder einem schwachen Solenoid; kürzer zu einem starken Solenoid. Mit einem Maschinengewehr kann ein neuer Schuss früher kommen: Jeder Schuss bekommt trotzdem seinen eigenen Impuls. (In Schritten von einem Spielframe, 1/60 s.)
@@ -1462,6 +2057,9 @@ fr: Durée pendant laquelle P1/P2_CtmRecoil reste actif à chaque tir (sorties c
 es: Cuánto tiempo sigue activo P1/P2_CtmRecoil en cada disparo (las salidas de arriba). Más largo va mejor con motores de vibración o un solenoide débil; más corto, con un solenoide fuerte. Con una ametralladora un disparo nuevo puede llegar antes: cada disparo tiene igualmente su propio pulso. (En pasos de un fotograma del juego, 1/60 s.)
 it: Quanto resta attivo P1/P2_CtmRecoil a ogni colpo (le uscite sopra). Più lungo va bene per motori di vibrazione o un solenoide debole; più corto, per un solenoide forte. Con una mitragliatrice un nuovo colpo può arrivare prima: ogni colpo ha comunque il suo impulso. (Passi di un frame di gioco, 1/60 s.)
 ja: 撃つたびにP1/P2_CtmRecoilがオンになる時間 (上の出力)。振動モーターや弱いソレノイドには長め、強いソレノイドには短めが適しています。マシンガンでは次の弾がより早く来ることがありますが、各弾にそれぞれパルスが出ます。(1ゲームフレーム = 1/60秒 単位。)
+ko: 사격할 때마다 P1/P2_CtmRecoil이 켜져 있는 시간입니다 (위의 출력). 진동 모터나 약한 솔레노이드에는 길게, 강한 솔레노이드에는 짧게 하세요. 기관총은 다음 사격이 더 빨리 올 수 있지만, 사격마다 각각의 펄스가 나갑니다. (게임 프레임 단위, 1/60초.)
+ru: Как долго P1/P2_CtmRecoil включён при каждом выстреле (выходы выше). Длиннее — для вибромоторов или слабого соленоида; короче — для сильного соленоида. У пулемёта новый выстрел может прийти раньше: каждый выстрел всё равно получает свой импульс. (Шагами по кадру игры, 1/60 с.)
+zh: 每次射击时 P1/P2_CtmRecoil 保持开启的时长（上述输出）。震动马达或较弱的电磁铁宜长，较强的电磁铁宜短。机枪的下一发可能更早到来：每一发仍有自己的脉冲。（以游戏帧为单位，1/60 秒。）
 
 = 17 ms (1 frame)
 de: 17 ms (1 Frame)
@@ -1469,6 +2067,9 @@ fr: 17 ms (1 image)
 es: 17 ms (1 fotograma)
 it: 17 ms (1 frame)
 ja: 17 ms (1フレーム)
+ko: 17 ms (1프레임)
+ru: 17 мс (1 кадр)
+zh: 17 ms（1 帧）
 
 = 33 ms
 de: 33 ms
@@ -1476,6 +2077,9 @@ fr: 33 ms
 es: 33 ms
 it: 33 ms
 ja: 33 ms
+ko: 33 ms
+ru: 33 ms
+zh: 33 ms
 
 = 50 ms (default)
 de: 50 ms (Standard)
@@ -1483,6 +2087,9 @@ fr: 50 ms (défaut)
 es: 50 ms (predet.)
 it: 50 ms (predefinito)
 ja: 50 ms (既定)
+ko: 50 ms (기본값)
+ru: 50 мс (по умолчанию)
+zh: 50 ms（默认）
 
 = 67 ms
 de: 67 ms
@@ -1490,6 +2097,9 @@ fr: 67 ms
 es: 67 ms
 it: 67 ms
 ja: 67 ms
+ko: 67 ms
+ru: 67 ms
+zh: 67 ms
 
 = 83 ms
 de: 83 ms
@@ -1497,6 +2107,9 @@ fr: 83 ms
 es: 83 ms
 it: 83 ms
 ja: 83 ms
+ko: 83 ms
+ru: 83 ms
+zh: 83 ms
 
 = 100 ms
 de: 100 ms
@@ -1504,6 +2117,9 @@ fr: 100 ms
 es: 100 ms
 it: 100 ms
 ja: 100 ms
+ko: 100 ms
+ru: 100 ms
+zh: 100 ms
 
 = 150 ms
 de: 150 ms
@@ -1511,6 +2127,9 @@ fr: 150 ms
 es: 150 ms
 it: 150 ms
 ja: 150 ms
+ko: 150 ms
+ru: 150 ms
+zh: 150 ms
 
 = 200 ms
 de: 200 ms
@@ -1518,6 +2137,9 @@ fr: 200 ms
 es: 200 ms
 it: 200 ms
 ja: 200 ms
+ko: 200 ms
+ru: 200 ms
+zh: 200 ms
 
 = Damage pulse length
 de: Treffer-Impulsdauer
@@ -1525,6 +2147,9 @@ fr: Durée de l'impulsion de dégâts
 es: Duración del pulso de daño
 it: Durata impulso danno
 ja: ダメージパルスの長さ
+ko: 피격 펄스 길이
+ru: Длина импульса попадания
+zh: 受击脉冲长度
 
 = How long P1/P2_Damaged stays on when you're hit (the outputs above): for rumble, lights or effects that need a longer or shorter signal.
 de: Wie lange P1/P2_Damaged an bleibt, wenn du getroffen wirst (die Ausgänge oben): für Vibration, Lichter oder Effekte, die ein längeres oder kürzeres Signal brauchen.
@@ -1532,6 +2157,9 @@ fr: Durée pendant laquelle P1/P2_Damaged reste actif quand vous êtes touché (
 es: Cuánto tiempo sigue activo P1/P2_Damaged al recibir un impacto (las salidas de arriba): para vibración, luces o efectos que necesiten una señal más larga o más corta.
 it: Quanto resta attivo P1/P2_Damaged quando vieni colpito (le uscite sopra): per vibrazione, luci o effetti che richiedono un segnale più lungo o più corto.
 ja: 被弾時にP1/P2_Damagedがオンになる時間 (上の出力): 長めや短めの信号が必要な振動、ライト、エフェクト用。
+ko: 공격을 받았을 때 P1/P2_Damaged가 켜져 있는 시간입니다 (위의 출력). 더 길거나 짧은 신호가 필요한 진동, 조명, 효과용입니다.
+ru: Как долго P1/P2_Damaged включён при попадании в вас (выходы выше): для вибрации, света или эффектов, которым нужен более длинный или короткий сигнал.
+zh: 你被击中时 P1/P2_Damaged 保持开启的时长（上述输出）：用于需要更长或更短信号的震动、灯光或效果。
 
 = 167 ms
 de: 167 ms
@@ -1539,6 +2167,9 @@ fr: 167 ms
 es: 167 ms
 it: 167 ms
 ja: 167 ms
+ko: 167 ms
+ru: 167 ms
+zh: 167 ms
 
 = 250 ms (default)
 de: 250 ms (Standard)
@@ -1546,6 +2177,9 @@ fr: 250 ms (défaut)
 es: 250 ms (predet.)
 it: 250 ms (predefinito)
 ja: 250 ms (既定)
+ko: 250 ms (기본값)
+ru: 250 мс (по умолчанию)
+zh: 250 ms（默认）
 
 = 500 ms
 de: 500 ms
@@ -1553,6 +2187,9 @@ fr: 500 ms
 es: 500 ms
 it: 500 ms
 ja: 500 ms
+ko: 500 ms
+ru: 500 ms
+zh: 500 ms
 
 = 750 ms
 de: 750 ms
@@ -1560,6 +2197,9 @@ fr: 750 ms
 es: 750 ms
 it: 750 ms
 ja: 750 ms
+ko: 750 ms
+ru: 750 ms
+zh: 750 ms
 
 = 1 s
 de: 1 s
@@ -1567,6 +2207,9 @@ fr: 1 s
 es: 1 s
 it: 1 s
 ja: 1秒
+ko: 1 s
+ru: 1 s
+zh: 1 s
 
 = 1.5 s
 de: 1.5 s
@@ -1574,6 +2217,9 @@ fr: 1.5 s
 es: 1.5 s
 it: 1.5 s
 ja: 1.5秒
+ko: 1.5 s
+ru: 1.5 s
+zh: 1.5 s
 
 = 2 s
 de: 2 s
@@ -1581,6 +2227,9 @@ fr: 2 s
 es: 2 s
 it: 2 s
 ja: 2秒
+ko: 2 s
+ru: 2 s
+zh: 2 s
 
 = Files
 de: Dateien
@@ -1588,6 +2237,9 @@ fr: Fichiers
 es: Archivos
 it: File
 ja: ファイル
+ko: 파일
+ru: Файлы
+zh: 文件
 
 = Launcher
 de: Launcher
@@ -1595,6 +2247,9 @@ fr: Lanceur
 es: Lanzador
 it: Launcher
 ja: ランチャー
+ko: 런처
+ru: Лаунчер
+zh: 启动器
 
 = Launcher at start
 de: Launcher beim Start
@@ -1602,6 +2257,9 @@ fr: Lanceur au démarrage
 es: Lanzador al iniciar
 it: Launcher all'avvio
 ja: 起動時のランチャー
+ko: 시작 시 런처
+ru: Лаунчер при запуске
+zh: 启动时显示启动器
 
 = Skip it: the game starts straight away. Turn it back on in the pause menu's Options, or start the program with --launcher.
 de: Überspringen: Das Spiel startet sofort. In den Optionen des Pausenmenüs wieder einschalten oder das Programm mit --launcher starten.
@@ -1609,6 +2267,9 @@ fr: Passer : le jeu démarre directement. Réactivez-le dans les Options du menu
 es: Omitir: el juego empieza directamente. Vuelve a activarlo en Opciones del menú de pausa, o inicia el programa con --launcher.
 it: Saltalo: il gioco parte subito. Riattivalo nelle Opzioni del menu di pausa, o avvia il programma con --launcher.
 ja: スキップ: ゲームがすぐに始まります。ポーズメニューの「オプション」か、--launcher を付けてプログラムを起動すると元に戻せます。
+ko: 건너뛰기: 게임이 바로 시작됩니다. 일시정지 메뉴의 옵션에서 다시 켜거나, --launcher로 프로그램을 시작하세요.
+ru: Пропускать: игра запускается сразу. Включить снова можно в «Опциях» меню паузы или запустив программу с --launcher.
+zh: 跳过：游戏直接开始。可在暂停菜单的“选项”中重新开启，或用 --launcher 启动程序。
 
 = Show
 de: Anzeigen
@@ -1616,6 +2277,9 @@ fr: Afficher
 es: Mostrar
 it: Mostra
 ja: 表示
+ko: 표시
+ru: Показывать
+zh: 显示
 
 = Skip it
 de: Überspringen
@@ -1623,20 +2287,9 @@ fr: Passer
 es: Omitir
 it: Saltalo
 ja: スキップ
-
-= Menu language
-de: Menüsprache
-fr: Langue des menus
-es: Idioma del menú
-it: Lingua del menu
-ja: メニューの言語
-
-= The language of the launcher and the pause menu (the game's own text stays in English). System: the computer's language when it is one of these, else English.
-de: Die Sprache des Launchers und des Pausenmenüs (der Text des Spiels selbst bleibt Englisch). System: die Sprache des Computers, wenn sie eine dieser ist, sonst Englisch.
-fr: La langue du lanceur et du menu pause (les textes du jeu restent en anglais). Système : la langue de l'ordinateur si elle en fait partie, sinon l'anglais.
-es: El idioma del lanzador y del menú de pausa (el texto del propio juego sigue en inglés). Sistema: el idioma del ordenador si es uno de estos; si no, inglés.
-it: La lingua del launcher e del menu di pausa (i testi del gioco restano in inglese). Sistema: la lingua del computer se è una di queste, altrimenti l'inglese.
-ja: ランチャーとポーズメニューの言語 (ゲーム自体の文字は英語のままです)。システム: コンピューターの言語がこの中にあればその言語、なければ英語。
+ko: 건너뛰기
+ru: Пропускать
+zh: 跳过
 
 = System
 de: System
@@ -1644,6 +2297,9 @@ fr: Système
 es: Sistema
 it: Sistema
 ja: システム
+ko: 시스템
+ru: Системный
+zh: 系统
 
 = Checking 
 de: Prüfe 
@@ -1651,6 +2307,9 @@ fr: Vérification
 es: Comprobando 
 it: Controllo 
 ja: 確認中 
+ko: 확인 중 
+ru: Проверка 
+zh: 正在检查 
 
 = Building the game (
 de: Spiel wird erstellt (
@@ -1658,6 +2317,9 @@ fr: Construction du jeu (
 es: Creando el juego (
 it: Creazione del gioco (
 ja: ゲームを構築中 (
+ko: 게임 빌드 중 (
+ru: Сборка игры (
+zh: 正在构建游戏（
 
 = Unpacking files
 de: Dateien werden entpackt
@@ -1665,6 +2327,9 @@ fr: Extraction des fichiers
 es: Desempaquetando archivos
 it: Estrazione dei file
 ja: ファイルを展開中
+ko: 파일 압축 해제 중
+ru: Распаковка файлов
+zh: 正在解压文件
 
 = Verifying
 de: Überprüfung
@@ -1672,6 +2337,9 @@ fr: Vérification
 es: Verificando
 it: Verifica
 ja: 検証中
+ko: 확인 중
+ru: Проверка
+zh: 正在校验
 
 = Game files installed
 de: Spieldateien installiert
@@ -1679,6 +2347,9 @@ fr: Fichiers du jeu installés
 es: Archivos del juego instalados
 it: File di gioco installati
 ja: ゲームファイルをインストールしました
+ko: 게임 파일 설치됨
+ru: Файлы игры установлены
+zh: 游戏文件已安装
 
 = Press a key, mouse or gamepad button (cancels in %d s)
 de: Taste, Maus- oder Gamepad-Knopf drücken (Abbruch in %d s)
@@ -1686,6 +2357,9 @@ fr: Appuyez sur une touche, un bouton de souris ou de manette (annulation dans %
 es: Pulsa una tecla, botón del ratón o del mando (se cancela en %d s)
 it: Premi un tasto, il mouse o un pulsante del gamepad (annulla tra %d s)
 ja: キー、マウス、またはゲームパッドのボタンを押してください (%d 秒でキャンセル)
+ko: 키, 마우스 또는 게임패드 버튼을 누르세요 (%d초 후 취소)
+ru: Нажмите клавишу, кнопку мыши или геймпада (отмена через %d с)
+zh: 请按下按键、鼠标或手柄按钮（%d 秒后取消）
 
 = Nunchuk 
 de: Nunchuk 
@@ -1693,6 +2367,9 @@ fr: Nunchuk
 es: Nunchuk 
 it: Nunchuk 
 ja: Nunchuk 
+ko: Nunchuk 
+ru: Nunchuk 
+zh: Nunchuk 
 
 = up
 de: oben
@@ -1700,6 +2377,9 @@ fr: haut
 es: arriba
 it: su
 ja: 上
+ko: 위
+ru: вверх
+zh: 上
 
 = down
 de: unten
@@ -1707,6 +2387,9 @@ fr: bas
 es: abajo
 it: giù
 ja: 下
+ko: 아래
+ru: вниз
+zh: 下
 
 = left
 de: links
@@ -1714,6 +2397,9 @@ fr: gauche
 es: izquierda
 it: sinistra
 ja: 左
+ko: 왼쪽
+ru: влево
+zh: 左
 
 = right
 de: rechts
@@ -1721,6 +2407,9 @@ fr: droite
 es: derecha
 it: destra
 ja: 右
+ko: 오른쪽
+ru: вправо
+zh: 右
 
 = Nunchuk stick 
 de: Nunchuk-Stick 
@@ -1728,6 +2417,9 @@ fr: Stick Nunchuk
 es: Stick del Nunchuk 
 it: Levetta Nunchuk 
 ja: Nunchuk スティック 
+ko: Nunchuk 스틱 
+ru: Стик Nunchuk 
+zh: Nunchuk 摇杆 
 
 = Mouse 
 de: Maus 
@@ -1735,6 +2427,9 @@ fr: Souris
 es: Ratón 
 it: Mouse 
 ja: マウス 
+ko: 마우스 
+ru: Мышь 
+zh: 鼠标 
 
 = Pad 
 de: Pad 
@@ -1742,6 +2437,9 @@ fr: Manette
 es: Mando 
 it: Pad 
 ja: パッド 
+ko: 패드 
+ru: Геймпад 
+zh: 手柄 
 
 = (none)
 de: (keine)
@@ -1749,6 +2447,9 @@ fr: (aucun)
 es: (ninguno)
 it: (nessuno)
 ja: (なし)
+ko: (없음)
+ru: (нет)
+zh: （无）
 
 = Reset P2 aim
 de: P2-Zielen zurücksetzen
@@ -1756,6 +2457,9 @@ fr: Réinit. visée J2
 es: Restablecer puntería J2
 it: Azzera mira P2
 ja: P2の照準をリセット
+ko: P2 조준 초기화
+ru: Сбросить прицел P2
+zh: 重置 P2 瞄准
 
 = Reset P1 aim
 de: P1-Zielen zurücksetzen
@@ -1763,6 +2467,9 @@ fr: Réinit. visée J1
 es: Restablecer puntería J1
 it: Azzera mira P1
 ja: P1の照準をリセット
+ko: P1 조준 초기화
+ru: Сбросить прицел P1
+zh: 重置 P1 瞄准
 
 = Player %d: %s
 de: Spieler %d: %s
@@ -1770,6 +2477,9 @@ fr: Joueur %d : %s
 es: Jugador %d: %s
 it: Giocatore %d: %s
 ja: プレイヤー%d: %s
+ko: 플레이어 %d: %s
+ru: Игрок %d: %s
+zh: 玩家 %d：%s
 
 = forgets the calibration saved from the calibration screen: aiming goes back to default (the test menu's GUN ADJUSTMENT).
 de: verwirft die auf dem Kalibrierungsbildschirm gespeicherte Kalibrierung: Das Zielen kehrt zum Standard zurück (GUN ADJUSTMENT im Testmenü).
@@ -1777,6 +2487,9 @@ fr: oublie le calibrage enregistré par l'écran de calibrage : la visée revien
 es: olvida la calibración guardada en la pantalla de calibración: la puntería vuelve a la predeterminada (GUN ADJUSTMENT del menú de test).
 it: dimentica la calibrazione salvata dalla schermata di calibrazione: la mira torna a quella predefinita (GUN ADJUSTMENT del menu di test).
 ja: キャリブレーション画面で保存したキャリブレーションを消去します: 照準は既定 (テストメニューのGUN ADJUSTMENT) に戻ります。
+ko: 조준 보정 화면에서 저장한 보정을 지웁니다: 조준이 기본값으로 돌아갑니다 (테스트 메뉴의 GUN ADJUSTMENT).
+ru: удаляет калибровку, сохранённую на экране калибровки: прицел возвращается к значению по умолчанию (GUN ADJUSTMENT тестового меню).
+zh: 清除在校准画面中保存的校准：瞄准恢复为默认（测试菜单的 GUN ADJUSTMENT）。
 
 = no calibration saved: aiming is default (the test menu's GUN ADJUSTMENT).
 de: keine Kalibrierung gespeichert: Zielen ist Standard (GUN ADJUSTMENT im Testmenü).
@@ -1784,6 +2497,9 @@ fr: aucun calibrage enregistré : visée par défaut (GUN ADJUSTMENT du menu tes
 es: no hay calibración guardada: la puntería es la predeterminada (GUN ADJUSTMENT del menú de test).
 it: nessuna calibrazione salvata: la mira è quella predefinita (GUN ADJUSTMENT del menu di test).
 ja: キャリブレーションは保存されていません: 照準は既定 (テストメニューのGUN ADJUSTMENT) です。
+ko: 저장된 보정 없음: 조준은 기본값입니다 (테스트 메뉴의 GUN ADJUSTMENT).
+ru: калибровка не сохранена: прицел по умолчанию (GUN ADJUSTMENT тестового меню).
+zh: 未保存校准：瞄准为默认（测试菜单的 GUN ADJUSTMENT）。
 
 = calibrated
 de: kalibriert
@@ -1791,6 +2507,9 @@ fr: calibré
 es: calibrado
 it: calibrato
 ja: キャリブレーション済み
+ko: 보정됨
+ru: откалиброван
+zh: 已校准
 
 = not calibrated
 de: nicht kalibriert
@@ -1798,6 +2517,9 @@ fr: non calibré
 es: sin calibrar
 it: non calibrato
 ja: 未キャリブレーション
+ko: 보정되지 않음
+ru: не откалиброван
+zh: 未校准
 
 = Your controls (netplay)
 de: Deine Steuerung (Netplay)
@@ -1805,6 +2527,9 @@ fr: Vos commandes (netplay)
 es: Tus controles (juego en red)
 it: I tuoi controlli (netplay)
 ja: あなたの操作 (ネットプレイ)
+ko: 내 조작 (넷플레이)
+ru: Ваше управление (сетевая игра)
+zh: 你的操作（联机）
 
 = Player 1
 de: Spieler 1
@@ -1812,6 +2537,9 @@ fr: Joueur 1
 es: Jugador 1
 it: Giocatore 1
 ja: プレイヤー1
+ko: 플레이어 1
+ru: Игрок 1
+zh: 玩家 1
 
 = Player 2
 de: Spieler 2
@@ -1819,6 +2547,9 @@ fr: Joueur 2
 es: Jugador 2
 it: Giocatore 2
 ja: プレイヤー2
+ko: 플레이어 2
+ru: Игрок 2
+zh: 玩家 2
 
 = Aiming device
 de: Zielgerät
@@ -1826,6 +2557,9 @@ fr: Appareil de visée
 es: Dispositivo de puntería
 it: Dispositivo di mira
 ja: 照準デバイス
+ko: 조준 장치
+ru: Устройство прицеливания
+zh: 瞄准设备
 
 = This player is off: no aiming and no buttons.
 de: Dieser Spieler ist aus: kein Zielen und keine Tasten.
@@ -1833,6 +2567,9 @@ fr: Ce joueur est désactivé : ni visée ni boutons.
 es: Este jugador está desactivado: sin puntería ni botones.
 it: Questo giocatore è disattivato: niente mira e niente pulsanti.
 ja: このプレイヤーはオフです: 照準もボタンも使えません。
+ko: 이 플레이어는 꺼져 있습니다: 조준과 버튼이 없습니다.
+ru: Этот игрок выключен: ни прицела, ни кнопок.
+zh: 此玩家已关闭：没有瞄准也没有按键。
 
 = Gamepad 
 de: Gamepad 
@@ -1840,6 +2577,9 @@ fr: Manette
 es: Mando 
 it: Gamepad 
 ja: ゲームパッド 
+ko: 게임패드 
+ru: Геймпад 
+zh: 手柄 
 
 =  (not connected)
 de:  (nicht verbunden)
@@ -1847,6 +2587,9 @@ fr:  (non connectée)
 es:  (no conectado)
 it:  (non collegato)
 ja:  (未接続)
+ko:  (연결되지 않음)
+ru:  (не подключён)
+zh:  （未连接）
 
 = Gamepad
 de: Gamepad
@@ -1854,6 +2597,9 @@ fr: Manette
 es: Mando
 it: Gamepad
 ja: ゲームパッド
+ko: 게임패드
+ru: Геймпад
+zh: 手柄
 
 = This gamepad is also selected for player 2.
 de: Dieses Gamepad ist auch für Spieler 2 gewählt.
@@ -1861,6 +2607,9 @@ fr: Cette manette est aussi choisie pour le joueur 2.
 es: Este mando también está seleccionado para el jugador 2.
 it: Questo gamepad è selezionato anche per il giocatore 2.
 ja: このゲームパッドはプレイヤー2にも選択されています。
+ko: 이 게임패드는 플레이어 2에도 선택되어 있습니다.
+ru: Этот геймпад выбран и для игрока 2.
+zh: 此手柄也被选给了玩家 2。
 
 = This gamepad is also selected for player 1: player 1's rumble and adaptive trigger settings are used for it.
 de: Dieses Gamepad ist auch für Spieler 1 gewählt: Es gelten die Vibrations- und Adaptive-Trigger-Einstellungen von Spieler 1.
@@ -1868,6 +2617,9 @@ fr: Cette manette est aussi choisie pour le joueur 1 : les réglages de vibratio
 es: Este mando también está seleccionado para el jugador 1: se usan los ajustes de vibración y gatillos adaptativos del jugador 1.
 it: Questo gamepad è selezionato anche per il giocatore 1: per esso valgono le impostazioni di vibrazione e grilletti adattivi del giocatore 1.
 ja: このゲームパッドはプレイヤー1にも選択されています: プレイヤー1の振動とアダプティブトリガーの設定が使われます。
+ko: 이 게임패드는 플레이어 1에도 선택되어 있습니다: 플레이어 1의 진동 및 적응형 트리거 설정이 사용됩니다.
+ru: Этот геймпад выбран и для игрока 1: для него используются настройки вибрации и адаптивных триггеров игрока 1.
+zh: 此手柄也被选给了玩家 1：它使用玩家 1 的震动和自适应扳机设置。
 
 = Clear
 de: Löschen
@@ -1875,6 +2627,9 @@ fr: Effacer
 es: Borrar
 it: Cancella
 ja: クリア
+ko: 지우기
+ru: Очистить
+zh: 清除
 
 = Set
 de: Belegen
@@ -1882,6 +2637,9 @@ fr: Définir
 es: Asignar
 it: Imposta
 ja: 設定
+ko: 설정
+ru: Задать
+zh: 设置
 
 = Reset to defaults
 de: Auf Standard zurücksetzen
@@ -1889,6 +2647,9 @@ fr: Réinitialiser
 es: Restablecer valores
 it: Ripristina predefiniti
 ja: 初期設定に戻す
+ko: 기본값으로 초기화
+ru: Сбросить по умолчанию
+zh: 恢复默认
 
 = Cabinet
 de: Automat
@@ -1896,6 +2657,9 @@ fr: Borne
 es: Máquina
 it: Cabinato
 ja: 筐体
+ko: 기체
+ru: Автомат
+zh: 机台
 
 = Test (operator menu)
 de: Test (Betreibermenü)
@@ -1903,6 +2667,9 @@ fr: Test (menu opérateur)
 es: Test (menú del operador)
 it: Test (menu operatore)
 ja: テスト (オペレーターメニュー)
+ko: 테스트 (운영자 메뉴)
+ru: Тест (меню оператора)
+zh: 测试（运营者菜单）
 
 = Service
 de: Service
@@ -1910,6 +2677,9 @@ fr: Service
 es: Servicio
 it: Service
 ja: サービス
+ko: 서비스
+ru: Сервис
+zh: 服务
 
 = Pause menu
 de: Pausenmenü
@@ -1917,6 +2687,9 @@ fr: Menu pause
 es: Menú de pausa
 it: Menu di pausa
 ja: ポーズメニュー
+ko: 일시정지 메뉴
+ru: Меню паузы
+zh: 暂停菜单
 
 = Exit game
 de: Spiel beenden
@@ -1924,6 +2697,9 @@ fr: Quitter le jeu
 es: Salir del juego
 it: Esci dal gioco
 ja: ゲーム終了
+ko: 게임 종료
+ru: Выйти из игры
+zh: 退出游戏
 
 = Default
 de: Standard
@@ -1931,6 +2707,9 @@ fr: Défaut
 es: Predeterminado
 it: Predefinito
 ja: 既定
+ko: 기본값
+ru: По умолчанию
+zh: 默认
 
 = Closes the game at once, without a menu (handy with frontends). A key or gamepad button; none by default.
 de: Schließt das Spiel sofort, ohne Menü (praktisch mit Frontends). Eine Taste oder ein Gamepad-Knopf; standardmäßig keine.
@@ -1938,6 +2717,9 @@ fr: Ferme le jeu immédiatement, sans menu (pratique avec les frontends). Une to
 es: Cierra el juego al instante, sin menú (útil con frontends). Una tecla o botón del mando; ninguno por defecto.
 it: Chiude subito il gioco, senza menu (utile con i frontend). Un tasto o un pulsante del gamepad; nessuno di default.
 ja: メニューを出さずにすぐにゲームを閉じます (フロントエンドで便利)。キーまたはゲームパッドのボタン。既定ではなし。
+ko: 메뉴 없이 게임을 바로 닫습니다 (프런트엔드와 함께 쓰기 편리). 키 또는 게임패드 버튼이며, 기본값은 없음입니다.
+ru: Сразу закрывает игру, без меню (удобно с фронтендами). Клавиша или кнопка геймпада; по умолчанию не задана.
+zh: 立即关闭游戏，不显示菜单（便于配合前端）。按键或手柄按钮；默认无。
 
 = Mouse buttons are the buttons of the player's aim device (the system mouse, or the chosen mouse / lightgun / Wiimote: Set, then press the Wiimote's or its Nunchuk's button). Pad buttons are the player's gamepad. F2 / F3: test / service. Pause menu: Esc or the gamepad's guide button by default (any gamepad). Exit game: closes the game at once (none by default).
 de: Maustasten sind die Tasten des Zielgeräts des Spielers (die Systemmaus oder die gewählte Maus / Lightgun / Wiimote: Belegen, dann die Taste der Wiimote oder ihres Nunchuks drücken). Pad-Tasten sind die des Gamepads des Spielers. F2 / F3: Test / Service. Pausenmenü: standardmäßig Esc oder die Guide-Taste des Gamepads (jedes Gamepad). Spiel beenden: schließt das Spiel sofort (standardmäßig keine).
@@ -1945,6 +2727,9 @@ fr: Les boutons souris sont ceux de l'appareil de visée du joueur (la souris sy
 es: Los botones de ratón son los botones del dispositivo de puntería del jugador (el ratón del sistema, o el ratón / pistola de luz / Wiimote elegido: Asignar, y luego pulsa el botón del Wiimote o de su Nunchuk). Los botones de mando son los del mando del jugador. F2 / F3: test / servicio. Menú de pausa: Esc o el botón guía del mando por defecto (cualquier mando). Salir del juego: cierra el juego al instante (ninguno por defecto).
 it: I pulsanti Mouse sono i pulsanti del dispositivo di mira del giocatore (il mouse di sistema, o il mouse / light gun / Wiimote scelto: Imposta, poi premi il pulsante del Wiimote o del suo Nunchuk). I pulsanti Pad sono quelli del gamepad del giocatore. F2 / F3: test / service. Menu di pausa: Esc o il tasto guida del gamepad di default (qualsiasi gamepad). Esci dal gioco: chiude subito il gioco (nessuno di default).
 ja: マウスのボタンはプレイヤーの照準デバイスのボタンです (システムマウス、または選んだマウス / ライトガン / Wiimote: 「設定」を押してから、WiimoteまたはそのNunchukのボタンを押します)。パッドのボタンはプレイヤーのゲームパッドです。F2 / F3: テスト / サービス。ポーズメニュー: 既定ではEscまたはゲームパッドのガイドボタン (どのゲームパッドでも)。ゲーム終了: すぐにゲームを閉じます (既定ではなし)。
+ko: 마우스 버튼은 플레이어 조준 장치의 버튼입니다 (시스템 마우스, 또는 선택한 마우스 / 라이트건 / Wiimote: '설정'을 누른 뒤 Wiimote나 눈차크의 버튼을 누르세요). 패드 버튼은 플레이어의 게임패드입니다. F2 / F3: 테스트 / 서비스. 일시정지 메뉴: 기본값은 Esc 또는 게임패드의 가이드 버튼 (모든 게임패드). 게임 종료: 게임을 바로 닫습니다 (기본값은 없음).
+ru: Кнопки мыши — это кнопки устройства прицеливания игрока (системная мышь или выбранные мышь / световой пистолет / Wiimote: «Задать», затем нажмите кнопку Wiimote или его Nunchuk). Кнопки пада — геймпад игрока. F2 / F3: тест / сервис. Меню паузы: по умолчанию Esc или кнопка guide геймпада (любого). Выйти из игры: сразу закрывает игру (по умолчанию не задано).
+zh: 鼠标按钮是玩家瞄准设备的按钮（系统鼠标，或所选的鼠标 / 光枪 / Wiimote：点“设置”，然后按 Wiimote 或其 Nunchuk 的按钮）。手柄按钮是玩家的手柄。F2 / F3：测试 / 服务。暂停菜单：默认为 Esc 或手柄的 guide 键（任意手柄）。退出游戏：立即关闭游戏（默认无）。
 
 = Separate mice, lightguns and Wiimotes: Windows moves its cursor with every mouse, so give each player their own device instead of pairing one with \"System mouse\". Wiimote support on Windows is experimental: pair them with Windows over Bluetooth first.
 de: Getrennte Mäuse, Lightguns und Wiimotes: Windows bewegt seinen Cursor mit jeder Maus, daher jedem Spieler ein eigenes Gerät geben, statt eines mit \"Systemmaus\" zu kombinieren. Wiimote-Unterstützung unter Windows ist experimentell: Wiimotes zuerst per Bluetooth mit Windows koppeln.
@@ -1952,6 +2737,9 @@ fr: Souris, pistolets optiques et Wiimotes séparés : Windows déplace son curs
 es: Ratones, pistolas de luz y Wiimotes separados: Windows mueve su cursor con cada ratón, así que da a cada jugador su propio dispositivo en vez de combinar uno con \"Ratón del sistema\". El soporte de Wiimote en Windows es experimental: emparéjalos antes con Windows por Bluetooth.
 it: Mouse, light gun e Wiimote separati: Windows muove il suo cursore con ogni mouse, quindi dai a ogni giocatore il proprio dispositivo invece di abbinarne uno a \"Mouse di sistema\". Il supporto Wiimote su Windows è sperimentale: prima abbinali a Windows via Bluetooth.
 ja: マウス、ライトガン、Wiimoteを個別に使う場合: Windowsはどのマウスでもカーソルを動かすため、\"システムマウス\"と組み合わせず、各プレイヤーに専用のデバイスを割り当ててください。WindowsでのWiimote対応は実験的です: 先にBluetoothでWindowsとペアリングしてください。
+ko: 마우스, 라이트건, Wiimote를 따로 쓰는 경우: Windows는 모든 마우스로 커서를 움직이므로, 하나를 "시스템 마우스"와 짝짓지 말고 플레이어마다 각자의 장치를 지정하세요. Windows에서 Wiimote 지원은 실험적입니다: 먼저 Bluetooth로 Windows와 페어링하세요.
+ru: Отдельные мыши, световые пистолеты и Wiimote: Windows двигает свой курсор каждой мышью, поэтому дайте каждому игроку своё устройство вместо пары с «Системной мышью». Поддержка Wiimote в Windows экспериментальная: сначала соедините их с Windows по Bluetooth.
+zh: 分别使用鼠标、光枪和 Wiimote：Windows 会让每个鼠标都移动其光标，所以请给每位玩家分配各自的设备，而不是与“系统鼠标”搭配。Windows 上的 Wiimote 支持为实验性：请先通过蓝牙将其与 Windows 配对。
 
 = Can't open: %s. Add yourself to the 'input' group (sudo usermod -aG input $USER), then log out and back in.
 de: Kann nicht geöffnet werden: %s. Füge dich der Gruppe 'input' hinzu (sudo usermod -aG input $USER), dann ab- und wieder anmelden.
@@ -1959,6 +2747,9 @@ fr: Impossible d'ouvrir : %s. Ajoutez-vous au groupe 'input' (sudo usermod -aG i
 es: No se puede abrir: %s. Añádete al grupo 'input' (sudo usermod -aG input $USER) y cierra sesión y vuelve a entrar.
 it: Impossibile aprire: %s. Aggiungiti al gruppo 'input' (sudo usermod -aG input $USER), poi esci e rientra nella sessione.
 ja: 開けません: %s。自分を'input'グループに追加し (sudo usermod -aG input $USER)、ログアウトして再ログインしてください。
+ko: 열 수 없음: %s. 'input' 그룹에 자신을 추가한 뒤(sudo usermod -aG input $USER) 로그아웃했다가 다시 로그인하세요.
+ru: Не удаётся открыть: %s. Добавьте себя в группу 'input' (sudo usermod -aG input $USER), затем выйдите из системы и войдите снова.
+zh: 无法打开：%s。请将自己加入 'input' 用户组（sudo usermod -aG input $USER），然后注销并重新登录。
 
 = Individual mice and lightguns can't be read: add yourself to the 'input' group\n(sudo usermod -aG input $USER), then log out and back in.
 de: Einzelne Mäuse und Lightguns können nicht gelesen werden: Füge dich der Gruppe 'input' hinzu\n(sudo usermod -aG input $USER), dann ab- und wieder anmelden.
@@ -1966,6 +2757,9 @@ fr: Les souris et pistolets optiques individuels ne peuvent pas être lus : ajou
 es: No se pueden leer ratones y pistolas de luz individuales: añádete al grupo 'input'\n(sudo usermod -aG input $USER) y cierra sesión y vuelve a entrar.
 it: Impossibile leggere singoli mouse e light gun: aggiungiti al gruppo 'input'\n(sudo usermod -aG input $USER), poi esci e rientra nella sessione.
 ja: 個別のマウスやライトガンを読み取れません: 自分を'input'グループに追加し\n(sudo usermod -aG input $USER)、ログアウトして再ログインしてください。
+ko: 개별 마우스와 라이트건을 읽을 수 없습니다: 'input' 그룹에 자신을 추가한 뒤\n(sudo usermod -aG input $USER) 로그아웃했다가 다시 로그인하세요.
+ru: Отдельные мыши и световые пистолеты не читаются: добавьте себя в группу 'input'\n(sudo usermod -aG input $USER), затем выйдите из системы и войдите снова.
+zh: 无法读取单独的鼠标和光枪：请将自己加入 'input' 用户组\n（sudo usermod -aG input $USER），然后注销并重新登录。
 
 = Card (player 1)
 de: Karte (Spieler 1)
@@ -1973,6 +2767,9 @@ fr: Carte (joueur 1)
 es: Tarjeta (jugador 1)
 it: Tessera (giocatore 1)
 ja: カード (プレイヤー1)
+ko: 카드 (플레이어 1)
+ru: Карта (игрок 1)
+zh: 卡片（玩家 1）
 
 = Card (player 2)
 de: Karte (Spieler 2)
@@ -1980,6 +2777,9 @@ fr: Carte (joueur 2)
 es: Tarjeta (jugador 2)
 it: Tessera (giocatore 2)
 ja: カード (プレイヤー2)
+ko: 카드 (플레이어 2)
+ru: Карта (игрок 2)
+zh: 卡片（玩家 2）
 
 = Delete
 de: Löschen
@@ -1987,6 +2787,9 @@ fr: Supprimer
 es: Eliminar
 it: Elimina
 ja: 削除
+ko: 삭제
+ru: Удалить
+zh: 删除
 
 = The card in this player's reader. New card: a blank card, made when the game first looks for it (the game then asks for the player's name); after that it's in this list. The cards are files in the data folder's work/cards folder.
 de: Die Karte im Leser dieses Spielers. Neue Karte: eine leere Karte, erstellt, wenn das Spiel zum ersten Mal danach sucht (das Spiel fragt dann nach dem Namen des Spielers); danach steht sie in dieser Liste. Die Karten sind Dateien im Ordner work/cards des Datenordners.
@@ -1994,6 +2797,9 @@ fr: La carte dans le lecteur de ce joueur. Nouvelle carte : une carte vierge, cr
 es: La tarjeta del lector de este jugador. Tarjeta nueva: una tarjeta en blanco, creada cuando el juego la busca por primera vez (el juego pide entonces el nombre del jugador); después aparece en esta lista. Las tarjetas son archivos en la carpeta work/cards de la carpeta de datos.
 it: La tessera nel lettore di questo giocatore. Nuova tessera: una tessera vuota, creata quando il gioco la cerca per la prima volta (il gioco chiede poi il nome del giocatore); dopo compare in questo elenco. Le tessere sono file nella cartella work/cards della cartella dati.
 ja: このプレイヤーのリーダーに入っているカード。新しいカード: 空のカードで、ゲームが最初に読み取るときに作成されます (その後ゲームがプレイヤーの名前を尋ねます)。以降はこの一覧に表示されます。カードはデータフォルダーのwork/cardsフォルダー内のファイルです。
+ko: 이 플레이어의 리더에 꽂힌 카드. 새 카드: 게임이 처음 카드를 찾을 때 만들어지는 빈 카드 (그 후 게임이 플레이어의 이름을 묻습니다). 그 다음부터는 이 목록에 있습니다. 카드는 데이터 폴더의 work/cards 폴더에 있는 파일입니다.
+ru: Карта в считывателе этого игрока. Новая карта: пустая карта, создаётся, когда игра впервые её ищет (затем игра спрашивает имя игрока); после этого она есть в этом списке. Карты — это файлы в папке work/cards папки данных.
+zh: 插在该玩家读卡器中的卡片。新卡：一张空白卡，在游戏第一次查找它时创建（随后游戏会询问玩家的名字）；之后它就会出现在此列表中。卡片是数据文件夹中 work/cards 文件夹里的文件。
 
 = Delete card?
 de: Karte löschen?
@@ -2001,6 +2807,9 @@ fr: Supprimer la carte ?
 es: ¿Eliminar tarjeta?
 it: Eliminare la tessera?
 ja: カードを削除しますか?
+ko: 카드를 삭제할까요?
+ru: Удалить карту?
+zh: 删除卡片？
 
 = Deletes this card for good: its name, rank, progress and records.
 de: Löscht diese Karte endgültig: Name, Rang, Fortschritt und Rekorde.
@@ -2008,6 +2817,9 @@ fr: Supprime définitivement cette carte : son nom, son grade, sa progression et
 es: Elimina esta tarjeta para siempre: su nombre, rango, progreso y récords.
 it: Elimina questa tessera per sempre: nome, grado, progressi e record.
 ja: このカードを完全に削除します: 名前、階級、進行状況、記録が消えます。
+ko: 이 카드를 완전히 삭제합니다: 이름, 계급, 진행 상황, 기록.
+ru: Удаляет эту карту навсегда: её имя, звание, прогресс и рекорды.
+zh: 永久删除这张卡片：其名字、军衔、进度和记录。
 
 = Delete the card \"%s\" for good?
 de: Die Karte \"%s\" endgültig löschen?
@@ -2015,6 +2827,9 @@ fr: Supprimer définitivement la carte \"%s\" ?
 es: ¿Eliminar para siempre la tarjeta \"%s\"?
 it: Eliminare per sempre la tessera \"%s\"?
 ja: カード\"%s\"を完全に削除しますか?
+ko: 카드 "%s"을(를) 완전히 삭제할까요?
+ru: Удалить карту "%s" навсегда?
+zh: 永久删除卡片 "%s"？
 
 = Its name, rank, progress and records are lost.
 de: Name, Rang, Fortschritt und Rekorde gehen verloren.
@@ -2022,6 +2837,9 @@ fr: Son nom, son grade, sa progression et ses records seront perdus.
 es: Se pierden su nombre, rango, progreso y récords.
 it: Nome, grado, progressi e record andranno persi.
 ja: 名前、階級、進行状況、記録は失われます。
+ko: 이름, 계급, 진행 상황, 기록이 사라집니다.
+ru: Её имя, звание, прогресс и рекорды будут потеряны.
+zh: 其名字、军衔、进度和记录将会丢失。
 
 = Delete card
 de: Karte löschen
@@ -2029,6 +2847,9 @@ fr: Supprimer la carte
 es: Eliminar tarjeta
 it: Elimina tessera
 ja: カードを削除
+ko: 카드 삭제
+ru: Удалить карту
+zh: 删除卡片
 
 = Cancel
 de: Abbrechen
@@ -2036,6 +2857,9 @@ fr: Annuler
 es: Cancelar
 it: Annulla
 ja: キャンセル
+ko: 취소
+ru: Отмена
+zh: 取消
 
 = Crosshair image P%d
 de: Fadenkreuzbild P%d
@@ -2043,6 +2867,9 @@ fr: Image du viseur J%d
 es: Imagen de punto de mira J%d
 it: Immagine mirino P%d
 ja: クロスヘア画像 P%d
+ko: 크로스헤어 이미지 P%d
+ru: Изображение прицела P%d
+zh: 准星图像 P%d
 
 = An image (PNG, BMP, TGA, JPG or GIF) drawn as this player's crosshair, centred on the aim. One larger than the crosshair size is scaled down to fit (Crosshair size sets how big); a smaller one is drawn pixel for pixel. Transparent parts stay see-through. None: the standard crosshair (in this player's crosshair colour).
 de: Ein Bild (PNG, BMP, TGA, JPG oder GIF) als Fadenkreuz dieses Spielers, mittig auf dem Zielpunkt. Ist es größer als die Fadenkreuzgröße, wird es passend verkleinert (Fadenkreuzgröße legt fest, wie groß); ein kleineres wird Pixel für Pixel gezeichnet. Transparente Teile bleiben durchsichtig. Keins: das Standard-Fadenkreuz (in der Fadenkreuzfarbe dieses Spielers).
@@ -2050,6 +2877,9 @@ fr: Une image (PNG, BMP, TGA, JPG ou GIF) affichée comme viseur de ce joueur, c
 es: Una imagen (PNG, BMP, TGA, JPG o GIF) dibujada como punto de mira de este jugador, centrada en el punto de puntería. Si es mayor que el tamaño del punto de mira se reduce para que quepa (Tamaño del punto de mira ajusta cuánto); si es menor se dibuja píxel a píxel. Las partes transparentes siguen transparentes. Ninguna: el punto de mira estándar (en el color de punto de mira de este jugador).
 it: Un'immagine (PNG, BMP, TGA, JPG o GIF) disegnata come mirino di questo giocatore, centrata sul punto di mira. Se è più grande del mirino viene ridotta per starci (Dimensione mirino ne decide la grandezza); se è più piccola viene disegnata pixel per pixel. Le parti trasparenti restano trasparenti. Nessuna: il mirino standard (nel colore mirino di questo giocatore).
 ja: このプレイヤーのクロスヘアとして照準の中心に描く画像 (PNG、BMP、TGA、JPG、GIF)。クロスヘアのサイズより大きい画像は収まるよう縮小され (大きさは「クロスヘアのサイズ」で設定)、小さい画像は等倍で描かれます。透明な部分は透けたままです。なし: 標準のクロスヘア (このプレイヤーのクロスヘアの色)。
+ko: 이 플레이어의 크로스헤어로 조준점 중앙에 그려지는 이미지 (PNG, BMP, TGA, JPG, GIF). 크로스헤어 크기보다 크면 맞게 축소되고 ('크로스헤어 크기'로 크기 설정), 작으면 픽셀 그대로 그려집니다. 투명한 부분은 비쳐 보입니다. 없음: 표준 크로스헤어 (이 플레이어의 크로스헤어 색).
+ru: Изображение (PNG, BMP, TGA, JPG или GIF), рисуемое как прицел этого игрока, по центру точки прицеливания. Изображение больше размера прицела уменьшается до него (размер задаёт «Размер прицела»); меньшее рисуется пиксель в пиксель. Прозрачные части остаются прозрачными. Нет: стандартный прицел (цвета прицела этого игрока).
+zh: 作为该玩家准星绘制的图片（PNG、BMP、TGA、JPG 或 GIF），居中于瞄准点。大于准星尺寸的图片会缩小以适应（由“准星大小”设置）；较小的图片按像素原样绘制。透明部分保持透明。无：标准准星（该玩家的准星颜色）。
 
 = Browse...
 de: Durchsuchen...
@@ -2057,6 +2887,9 @@ fr: Parcourir...
 es: Examinar...
 it: Sfoglia...
 ja: 参照...
+ko: 찾아보기...
+ru: Обзор...
+zh: 浏览...
 
 = (none: the standard crosshair)
 de: (keins: das Standard-Fadenkreuz)
@@ -2064,6 +2897,9 @@ fr: (aucune : le viseur standard)
 es: (ninguna: el punto de mira estándar)
 it: (nessuna: il mirino standard)
 ja: (なし: 標準のクロスヘア)
+ko: (없음: 표준 크로스헤어)
+ru: (нет: стандартный прицел)
+zh: （无：标准准星）
 
 =  (can't be read: the standard crosshair is used)
 de:  (nicht lesbar: das Standard-Fadenkreuz wird verwendet)
@@ -2071,6 +2907,9 @@ fr:  (illisible : le viseur standard est utilisé)
 es:  (no se puede leer: se usa el punto de mira estándar)
 it:  (illeggibile: si usa il mirino standard)
 ja:  (読み取れません: 標準のクロスヘアを使用)
+ko:  (읽을 수 없음: 표준 크로스헤어 사용)
+ru:  (не читается: используется стандартный прицел)
+zh:  （无法读取：使用标准准星）
 
 = Ghost Squad for Wii (optional)
 de: Ghost Squad für Wii (optional)
@@ -2078,6 +2917,9 @@ fr: Ghost Squad pour Wii (facultatif)
 es: Ghost Squad para Wii (opcional)
 it: Ghost Squad per Wii (facoltativo)
 ja: Wii版Ghost Squad (任意)
+ko: Wii용 Ghost Squad (선택 사항)
+ru: Ghost Squad для Wii (необязательно)
+zh: Wii 版 Ghost Squad（可选）
 
 = Not imported.
 de: Nicht importiert.
@@ -2085,6 +2927,9 @@ fr: Non importé.
 es: No importado.
 it: Non importato.
 ja: インポートされていません。
+ko: 가져오지 않음.
+ru: Не импортировано.
+zh: 未导入。
 
 = The Wii version's extra content from your own copy, for its Training, Ninja and Paradise modes (Game page > Game mode). Extract the disc with Dolphin (right-click the game > Properties > Filesystem > Extract Entire Disc) and pick that folder. Disc images can't be read directly: they are encrypted.
 de: Die Zusatzinhalte der Wii-Version aus deiner eigenen Kopie, für ihren Trainings-, Ninja- und Paradise-Modus (Seite Spiel > Spielmodus). Die Disc mit Dolphin extrahieren (Rechtsklick auf das Spiel > Eigenschaften > Dateisystem > Gesamte Disc extrahieren) und diesen Ordner wählen. Disc-Images können nicht direkt gelesen werden: Sie sind verschlüsselt.
@@ -2092,6 +2937,9 @@ fr: Le contenu en plus de la version Wii depuis votre propre copie, pour ses mod
 es: El contenido extra de la versión de Wii de tu propia copia, para sus modos Entrenamiento, Ninja y Paradise (página Juego > Modo de juego). Extrae el disco con Dolphin (clic derecho en el juego > Propiedades > Sistema de archivos > Extraer disco completo) y elige esa carpeta. Las imágenes de disco no se pueden leer directamente: están cifradas.
 it: I contenuti extra della versione Wii dalla tua copia, per le sue modalità Allenamento, Ninja e Paradise (pagina Gioco > Modalità di gioco). Estrai il disco con Dolphin (clic destro sul gioco > Proprietà > Filesystem > Estrai intero disco) e scegli quella cartella. Le immagini disco non si possono leggere direttamente: sono criptate.
 ja: 自分のWii版から追加コンテンツを取り込み、トレーニング・忍者・パラダイスの各モードで使います (「ゲーム」ページ > ゲームモード)。Dolphinでディスクを展開し (ゲームを右クリック > プロパティ > ファイルシステム > ディスク全体を展開)、そのフォルダーを選んでください。ディスクイメージは暗号化されているため直接は読めません。
+ko: 본인 소유본에서 가져오는 Wii판의 추가 콘텐츠로, 트레이닝, 닌자, 파라다이스 모드에 쓰입니다 (게임 페이지 > 게임 모드). Dolphin으로 디스크를 추출하고 (게임 우클릭 > 속성 > 파일 시스템 > 디스크 전체 추출) 그 폴더를 고르세요. 디스크 이미지는 암호화되어 있어 직접 읽을 수 없습니다.
+ru: Дополнительное содержимое версии для Wii из вашей собственной копии, для её режимов Тренировка, Ниндзя и Рай (страница «Игра» > «Режим игры»). Извлеките диск с помощью Dolphin (правый щелчок по игре > Свойства > Файловая система > Извлечь весь диск) и выберите эту папку. Образы дисков нельзя прочитать напрямую: они зашифрованы.
+zh: 来自你自己拥有的副本的 Wii 版额外内容，用于其训练、忍者和天堂模式（“游戏”页面 > 游戏模式）。用 Dolphin 提取光盘（右键点击游戏 > 属性 > 文件系统 > 提取整张光盘），然后选择该文件夹。光盘镜像无法直接读取：它们是加密的。
 
 = Extracted Wii disc
 de: Extrahierte Wii-Disc
@@ -2099,6 +2947,9 @@ fr: Disque Wii extrait
 es: Disco de Wii extraído
 it: Disco Wii estratto
 ja: 展開したWiiディスク
+ko: 추출한 Wii 디스크
+ru: Извлечённый диск Wii
+zh: 已提取的 Wii 光盘
 
 = Import
 de: Importieren
@@ -2106,6 +2957,9 @@ fr: Importer
 es: Importar
 it: Importa
 ja: インポート
+ko: 가져오기
+ru: Импорт
+zh: 导入
 
 = Browse...##wii
 de: Durchsuchen...##wii
@@ -2113,6 +2967,9 @@ fr: Parcourir...##wii
 es: Examinar...##wii
 it: Sfoglia...##wii
 ja: 参照...##wii
+ko: 찾아보기...##wii
+ru: Обзор...##wii
+zh: 浏览...##wii
 
 = Done
 de: Fertig
@@ -2120,6 +2977,9 @@ fr: Terminé
 es: Hecho
 it: Fatto
 ja: 完了
+ko: 완료
+ru: Готово
+zh: 完成
 
 = Failed
 de: Fehlgeschlagen
@@ -2127,6 +2987,9 @@ fr: Échec
 es: Error
 it: Non riuscito
 ja: 失敗
+ko: 실패
+ru: Ошибка
+zh: 失败
 
 = Game files installed and verified.
 de: Spieldateien installiert und geprüft.
@@ -2134,6 +2997,9 @@ fr: Fichiers du jeu installés et vérifiés.
 es: Archivos del juego instalados y verificados.
 it: File di gioco installati e verificati.
 ja: ゲームファイルのインストールと検証が完了しました。
+ko: 게임 파일이 설치되고 확인되었습니다.
+ru: Файлы игры установлены и проверены.
+zh: 游戏文件已安装并校验。
 
 = Installing
 de: Installation
@@ -2141,6 +3007,9 @@ fr: Installation
 es: Instalando
 it: Installazione
 ja: インストール中
+ko: 설치 중
+ru: Установка
+zh: 正在安装
 
 = Ghost Squad needs a dump of the game you legally own: the ghostsqu zip with the security chip data (317-0398-com.pic) and the GD-ROM image gdx-0012a.chd. They are checked by SHA-1, then the game is built and unpacked (about 500 MB).
 de: Ghost Squad braucht einen Dump des Spiels, das du legal besitzt: das ghostsqu-Zip mit den Daten des Sicherheitschips (317-0398-com.pic) und das GD-ROM-Image gdx-0012a.chd. Sie werden per SHA-1 geprüft, dann wird das Spiel erstellt und entpackt (etwa 500 MB).
@@ -2148,6 +3017,9 @@ fr: Ghost Squad nécessite un dump du jeu que vous possédez légalement : le zi
 es: Ghost Squad necesita un volcado del juego que posees legalmente: el zip ghostsqu con los datos del chip de seguridad (317-0398-com.pic) y la imagen GD-ROM gdx-0012a.chd. Se comprueban por SHA-1, y luego el juego se crea y se desempaqueta (unos 500 MB).
 it: Ghost Squad richiede un dump del gioco che possiedi legalmente: lo zip ghostsqu con i dati del chip di sicurezza (317-0398-com.pic) e l'immagine GD-ROM gdx-0012a.chd. Vengono controllati tramite SHA-1, poi il gioco viene creato ed estratto (circa 500 MB).
 ja: Ghost Squadには、正規に所有しているゲームのダンプが必要です: セキュリティチップのデータ (317-0398-com.pic) を含むghostsqu zipと、GD-ROMイメージgdx-0012a.chd。SHA-1で確認した後、ゲームを構築して展開します (約500 MB)。
+ko: Ghost Squad에는 합법적으로 소유한 게임의 덤프가 필요합니다: 보안 칩 데이터 (317-0398-com.pic)가 든 ghostsqu zip과 GD-ROM 이미지 gdx-0012a.chd. SHA-1로 확인한 뒤 게임을 빌드하고 압축을 풉니다 (약 500 MB).
+ru: Для Ghost Squad нужен дамп игры, которой вы законно владеете: zip ghostsqu с данными защитного чипа (317-0398-com.pic) и образ GD-ROM gdx-0012a.chd. Они проверяются по SHA-1, затем игра собирается и распаковывается (около 500 МБ).
+zh: Ghost Squad 需要你合法拥有的游戏的转储：包含安全芯片数据（317-0398-com.pic）的 ghostsqu zip 和 GD-ROM 镜像 gdx-0012a.chd。它们会通过 SHA-1 校验，然后构建并解包游戏（约 500 MB）。
 
 = Pick them below:
 de: Unten auswählen:
@@ -2155,6 +3027,9 @@ fr: Choisissez-les ci-dessous :
 es: Elígelos abajo:
 it: Selezionali qui sotto:
 ja: 下で選んでください:
+ko: 아래에서 선택하세요:
+ru: Выберите их ниже:
+zh: 请在下方选择：
 
 = Look again
 de: Erneut suchen
@@ -2162,6 +3037,9 @@ fr: Rechercher
 es: Buscar de nuevo
 it: Cerca di nuovo
 ja: 再検索
+ko: 다시 찾기
+ru: Искать снова
+zh: 重新查找
 
 = Fill in the files if they are in the program's folder.
 de: Trägt die Dateien ein, wenn sie im Programmordner liegen.
@@ -2169,6 +3047,9 @@ fr: Remplit les fichiers s'ils sont dans le dossier du programme.
 es: Rellena los archivos si están en la carpeta del programa.
 it: Compila i file se si trovano nella cartella del programma.
 ja: プログラムのフォルダーにファイルがあれば自動で入力します。
+ko: 프로그램 폴더에 있으면 파일을 채워 넣습니다.
+ru: Подставить файлы, если они в папке программы.
+zh: 如果文件在程序文件夹中，则自动填入。
 
 = Install to
 de: Installieren nach
@@ -2176,6 +3057,9 @@ fr: Installer dans
 es: Instalar en
 it: Installa in
 ja: インストール先
+ko: 설치 위치
+ru: Установить в
+zh: 安装到
 
 = Where everything goes: the game files (about 500 MB, with saves and shader caches),\nsettings.ini and ghostsquad.log. A folder of your own keeps it all together (portable);\nDefault is the per-user data folder. After changing it, press INSTALL (or move the\nwork folder over).
 de: Wohin alles kommt: die Spieldateien (etwa 500 MB, mit Spielständen und Shader-Caches),\nsettings.ini und ghostsquad.log. Ein eigener Ordner hält alles zusammen (portabel);\nStandard ist der Datenordner des Benutzers. Nach einer Änderung INSTALLIEREN drücken (oder den\nOrdner work dorthin verschieben).
@@ -2183,6 +3067,9 @@ fr: L'emplacement de tout : les fichiers du jeu (environ 500 Mo, avec sauvegarde
 es: Dónde va todo: los archivos del juego (unos 500 MB, con partidas guardadas y cachés de shaders),\nsettings.ini y ghostsquad.log. Una carpeta propia lo mantiene todo junto (portátil);\nPredeterminado es la carpeta de datos del usuario. Tras cambiarla, pulsa INSTALAR (o mueve\nla carpeta work).
 it: Dove va tutto: i file di gioco (circa 500 MB, con salvataggi e cache shader),\nsettings.ini e ghostsquad.log. Una cartella tua tiene tutto insieme (portatile);\nPredefinito è la cartella dati dell'utente. Dopo averla cambiata, premi INSTALLA (o sposta\nla cartella work).
 ja: すべての保存先: ゲームファイル (約500 MB、セーブとシェーダーキャッシュを含む)、\nsettings.iniとghostsquad.log。自分で選んだフォルダーにすべてまとめられます (ポータブル)。\n「既定」はユーザーごとのデータフォルダーです。変更後は「インストール」を押してください (または\nworkフォルダーを移動してください)。
+ko: 모든 것이 저장되는 곳: 게임 파일 (세이브와 셰이더 캐시 포함 약 500 MB),\nsettings.ini와 ghostsquad.log. 직접 고른 폴더에 모두 함께 둘 수 있습니다 (포터블).\n기본값은 사용자별 데이터 폴더입니다. 변경한 후에는 INSTALL을 누르세요 (또는\nwork 폴더를 옮기세요).
+ru: Куда всё сохраняется: файлы игры (около 500 МБ, с сохранениями и кэшем шейдеров),\nsettings.ini и ghostsquad.log. Своя папка держит всё вместе (портативно);\nПо умолчанию — папка данных пользователя. После изменения нажмите INSTALL (или перенесите\nпапку work).
+zh: 所有内容的存放位置：游戏文件（约 500 MB，含存档和着色器缓存）、\nsettings.ini 和 ghostsquad.log。使用你自己的文件夹可将它们放在一起（便携）；\n默认为每个用户的数据文件夹。更改后请按 INSTALL（或将\nwork 文件夹移过去）。
 
 = Browse...##loc
 de: Durchsuchen...##loc
@@ -2190,6 +3077,9 @@ fr: Parcourir...##loc
 es: Examinar...##loc
 it: Sfoglia...##loc
 ja: 参照...##loc
+ko: 찾아보기...##loc
+ru: Обзор...##loc
+zh: 浏览...##loc
 
 = Can't write to that folder: pick one you can write to.
 de: In diesen Ordner kann nicht geschrieben werden: einen beschreibbaren wählen.
@@ -2197,6 +3087,9 @@ fr: Impossible d'écrire dans ce dossier : choisissez-en un accessible en écrit
 es: No se puede escribir en esa carpeta: elige una en la que puedas escribir.
 it: Impossibile scrivere in quella cartella: scegline una scrivibile.
 ja: そのフォルダーには書き込めません: 書き込み可能なフォルダーを選んでください。
+ko: 그 폴더에 쓸 수 없습니다: 쓸 수 있는 폴더를 고르세요.
+ru: В эту папку нельзя записывать: выберите ту, в которую можно.
+zh: 无法写入该文件夹：请选择可以写入的文件夹。
 
 = Reinstall
 de: Neu installieren
@@ -2204,6 +3097,9 @@ fr: Réinstaller
 es: Reinstalar
 it: Reinstalla
 ja: 再インストール
+ko: 다시 설치
+ru: Переустановить
+zh: 重新安装
 
 = Install the game files again from the zip and CHD above.
 de: Die Spieldateien erneut aus Zip und CHD oben installieren.
@@ -2211,6 +3107,9 @@ fr: Réinstaller les fichiers du jeu depuis le zip et le CHD ci-dessus.
 es: Instala de nuevo los archivos del juego desde el zip y el CHD de arriba.
 it: Installa di nuovo i file di gioco dallo zip e dal CHD sopra.
 ja: 上のzipとCHDからゲームファイルを再インストールします。
+ko: 위의 zip과 CHD에서 게임 파일을 다시 설치합니다.
+ru: Установить файлы игры заново из zip и CHD выше.
+zh: 从上面的 zip 和 CHD 重新安装游戏文件。
 
 = Pick both files, then press INSTALL.
 de: Beide Dateien wählen, dann INSTALLIEREN drücken.
@@ -2218,6 +3117,9 @@ fr: Choisissez les deux fichiers, puis appuyez sur INSTALLER.
 es: Elige ambos archivos y pulsa INSTALAR.
 it: Scegli entrambi i file, poi premi INSTALLA.
 ja: 両方のファイルを選んでから「インストール」を押してください。
+ko: 두 파일을 고른 뒤 INSTALL을 누르세요.
+ru: Выберите оба файла, затем нажмите INSTALL.
+zh: 选好两个文件后按 INSTALL。
 
 = Press INSTALL below.
 de: Unten INSTALLIEREN drücken.
@@ -2225,6 +3127,9 @@ fr: Appuyez sur INSTALLER ci-dessous.
 es: Pulsa INSTALAR abajo.
 it: Premi INSTALLA qui sotto.
 ja: 下の「インストール」を押してください。
+ko: 아래의 INSTALL을 누르세요.
+ru: Нажмите INSTALL ниже.
+zh: 请按下方的 INSTALL。
 
 = Hosting for
 de: Host für
@@ -2232,6 +3137,9 @@ fr: Hôte pour
 es: Anfitrión para
 it: Ospiti per
 ja: ホスト中
+ko: 호스팅 중:
+ru: Хост для
+zh: 正在主持：
 
 = Connected to
 de: Verbunden mit
@@ -2239,6 +3147,9 @@ fr: Connecté à
 es: Conectado a
 it: Connesso a
 ja: 接続先
+ko: 연결됨:
+ru: Подключено к
+zh: 已连接到：
 
 =   round trip %d ms
 de:   Umlaufzeit %d ms
@@ -2246,6 +3157,9 @@ fr:   aller-retour %d ms
 es:   ida y vuelta %d ms
 it:   andata e ritorno %d ms
 ja:   往復 %d ms
+ko:   왕복 %d ms
+ru:   туда и обратно %d мс
+zh:   往返 %d ms
 
 =   measuring the connection...
 de:   Verbindung wird gemessen...
@@ -2253,6 +3167,9 @@ fr:   mesure de la connexion...
 es:   midiendo la conexión...
 it:   misurazione della connessione...
 ja:   接続を測定中...
+ko:   연결 측정 중...
+ru:   измерение соединения...
+zh:   正在测量连接...
 
 = You choose the settings for both games. When you're both ready, press Start.
 de: Du wählst die Einstellungen für beide Spiele. Wenn ihr beide bereit seid, Start drücken.
@@ -2260,6 +3177,9 @@ fr: Vous choisissez les réglages des deux parties. Quand vous êtes prêts tous
 es: Tú eliges los ajustes de ambas partidas. Cuando los dos estéis listos, pulsa Empezar.
 it: Scegli tu le impostazioni per entrambe le partite. Quando siete pronti, premi Avvia.
 ja: 両方のゲームの設定はあなたが決めます。2人とも準備ができたら「スタート」を押してください。
+ko: 두 게임의 설정을 내가 정합니다. 둘 다 준비되면 Start를 누르세요.
+ru: Вы выбираете настройки для обеих игр. Когда оба готовы, нажмите «Старт».
+zh: 由你为两边的游戏选择设置。双方都准备好后，按“开始”。
 
 = The host chooses the settings for both games. Press Ready when you are.
 de: Der Host wählt die Einstellungen für beide Spiele. Bereit drücken, wenn du so weit bist.
@@ -2267,6 +3187,9 @@ fr: L'hôte choisit les réglages des deux parties. Appuyez sur Prêt quand vous
 es: El anfitrión elige los ajustes de ambas partidas. Pulsa Listo cuando lo estés.
 it: L'host sceglie le impostazioni per entrambe le partite. Premi Pronto quando lo sei.
 ja: 両方のゲームの設定はホストが決めます。準備ができたら「準備完了」を押してください。
+ko: 호스트가 두 게임의 설정을 정합니다. 준비되면 Ready를 누르세요.
+ru: Хост выбирает настройки для обеих игр. Нажмите «Готов», когда будете готовы.
+zh: 由主机为两边的游戏选择设置。准备好后请按“准备”。
 
 = Players
 de: Spieler
@@ -2274,6 +3197,9 @@ fr: Joueurs
 es: Jugadores
 it: Giocatori
 ja: プレイヤー
+ko: 플레이어
+ru: Игроки
+zh: 玩家
 
 = Player 1 (left)
 de: Spieler 1 (links)
@@ -2281,6 +3207,9 @@ fr: Joueur 1 (gauche)
 es: Jugador 1 (izquierda)
 it: Giocatore 1 (sinistra)
 ja: プレイヤー1 (左)
+ko: 플레이어 1 (왼쪽)
+ru: Игрок 1 (слева)
+zh: 玩家 1（左）
 
 = Input delay
 de: Eingabeverzögerung
@@ -2288,6 +3217,9 @@ fr: Délai d'entrée
 es: Retardo de entrada
 it: Ritardo input
 ja: 入力遅延
+ko: 입력 지연
+ru: Задержка ввода
+zh: 输入延迟
 
 = Automatic (from the connection)
 de: Automatisch (aus der Verbindung)
@@ -2295,6 +3227,9 @@ fr: Automatique (selon la connexion)
 es: Automático (según la conexión)
 it: Automatico (dalla connessione)
 ja: 自動 (接続から)
+ko: 자동 (연결에 따라)
+ru: Авто (по соединению)
+zh: 自动（根据连接）
 
 = Your shots and moves take effect this many frames later, on both screens alike (one frame is 1/60 s).\nAutomatic follows the connection: more for a slower one.
 de: Deine Schüsse und Bewegungen wirken so viele Frames später, auf beiden Bildschirmen gleich (ein Frame ist 1/60 s).\nAutomatisch folgt der Verbindung: mehr bei einer langsameren.
@@ -2302,6 +3237,9 @@ fr: Vos tirs et mouvements prennent effet ce nombre d'images plus tard, sur les 
 es: Tus disparos y movimientos surten efecto este número de fotogramas después, igual en ambas pantallas (un fotograma es 1/60 s).\nAutomático sigue a la conexión: más para una más lenta.
 it: I tuoi colpi e movimenti hanno effetto questo numero di frame più tardi, su entrambi gli schermi (un frame è 1/60 s).\nAutomatico segue la connessione: di più per una più lenta.
 ja: 射撃や動きがこのフレーム数だけ遅れて、両方の画面で同じように反映されます (1フレームは1/60秒)。\n自動は接続に合わせます: 遅い接続ほど多くなります。
+ko: 내 사격과 움직임이 양쪽 화면에서 똑같이 이 프레임 수만큼 늦게 반영됩니다 (1프레임은 1/60초).\n자동은 연결에 따릅니다: 연결이 느릴수록 늘어납니다.
+ru: Ваши выстрелы и движения срабатывают на столько кадров позже, на обоих экранах одинаково (один кадр — 1/60 с).\nАвто следует за соединением: больше для более медленного.
+zh: 你的射击和动作延迟这么多帧生效，两边屏幕相同（一帧为 1/60 秒）。\n“自动”根据连接决定：连接越慢越多。
 
 = Starting...
 de: Starte...
@@ -2309,6 +3247,9 @@ fr: Démarrage...
 es: Empezando...
 it: Avvio...
 ja: 開始中...
+ko: 시작 중...
+ru: Запуск...
+zh: 正在开始...
 
 = Not ready
 de: Nicht bereit
@@ -2316,6 +3257,9 @@ fr: Pas prêt
 es: No listo
 it: Non pronto
 ja: 準備未完了
+ko: 준비 안 됨
+ru: Не готов
+zh: 未准备
 
 = Ready
 de: Bereit
@@ -2323,6 +3267,9 @@ fr: Prêt
 es: Listo
 it: Pronto
 ja: 準備完了
+ko: 준비
+ru: Готов
+zh: 准备
 
 = You're ready.
 de: Du bist bereit.
@@ -2330,6 +3277,9 @@ fr: Vous êtes prêt.
 es: Estás listo.
 it: Sei pronto.
 ja: 準備完了です。
+ko: 준비되었습니다.
+ru: Вы готовы.
+zh: 你已准备好。
 
 = You're not ready.
 de: Du bist nicht bereit.
@@ -2337,6 +3287,9 @@ fr: Vous n'êtes pas prêt.
 es: No estás listo.
 it: Non sei pronto.
 ja: 準備ができていません。
+ko: 준비되지 않았습니다.
+ru: Вы не готовы.
+zh: 你尚未准备好。
 
 = %s %s ready.
 de: %s %s bereit.
@@ -2344,6 +3297,9 @@ fr: %s %s prêt.
 es: %s %s listo.
 it: %s %s pronto.
 ja: %s: %s
+ko: %s: %s
+ru: %s: %s
+zh: %s：%s
 
 = is
 de: ist
@@ -2351,6 +3307,9 @@ fr: est
 es: está
 it: è
 ja: 準備完了
+ko: 준비 완료
+ru: готов
+zh: 已准备
 
 = isn't
 de: ist nicht
@@ -2358,6 +3317,9 @@ fr: n'est pas
 es: no está
 it: non è
 ja: 準備中
+ko: 준비 중
+ru: не готов
+zh: 未准备
 
 = Start
 de: Start
@@ -2365,6 +3327,9 @@ fr: Commencer
 es: Empezar
 it: Avvia
 ja: スタート
+ko: 시작
+ru: Старт
+zh: 开始
 
 = Leave
 de: Verlassen
@@ -2372,6 +3337,9 @@ fr: Quitter
 es: Salir
 it: Esci
 ja: 退出
+ko: 나가기
+ru: Выйти
+zh: 离开
 
 = Play together over a home network or the internet. One player hosts, the other joins with the host's address. Both need the same version of this program.
 de: Gemeinsam über ein Heimnetz oder das Internet spielen. Ein Spieler hostet, der andere tritt mit der Adresse des Hosts bei. Beide brauchen dieselbe Version dieses Programms.
@@ -2379,6 +3347,9 @@ fr: Jouez ensemble sur un réseau local ou par Internet. Un joueur héberge, l'a
 es: Jugad juntos por una red local o por internet. Un jugador es el anfitrión y el otro se une con la dirección del anfitrión. Ambos necesitan la misma versión de este programa.
 it: Gioca insieme su una rete domestica o su internet. Un giocatore ospita, l'altro si unisce con l'indirizzo dell'host. Entrambi devono avere la stessa versione di questo programma.
 ja: 家庭内ネットワークやインターネットで一緒にプレイします。1人がホストになり、もう1人はホストのアドレスで参加します。両方とも同じバージョンのこのプログラムが必要です。
+ko: 홈 네트워크나 인터넷으로 함께 플레이합니다. 한 플레이어가 호스트가 되고, 다른 플레이어는 호스트의 주소로 참가합니다. 둘 다 이 프로그램의 같은 버전이 필요합니다.
+ru: Играйте вместе по домашней сети или через интернет. Один игрок — хост, другой подключается по адресу хоста. Обоим нужна одна и та же версия этой программы.
+zh: 通过家庭网络或互联网一起玩。一位玩家主持，另一位用主机的地址加入。双方都需要此程序的相同版本。
 
 = Experimental. Netplay needs more from your PC than playing alone: both PCs run the whole game in step, so the slower one sets the pace for both.
 de: Experimentell. Netplay verlangt dem PC mehr ab als allein zu spielen: Beide PCs führen das ganze Spiel im Gleichschritt aus, der langsamere bestimmt also das Tempo für beide.
@@ -2386,6 +3357,9 @@ fr: Expérimental. Le netplay demande plus à votre PC que le jeu en solo : les 
 es: Experimental. El juego en red exige más a tu PC que jugar solo: ambos PC ejecutan el juego entero sincronizados, así que el más lento marca el ritmo de los dos.
 it: Sperimentale. Il netplay chiede al PC più che giocare da soli: entrambi i PC eseguono l'intero gioco in sincronia, quindi il più lento detta il ritmo a entrambi.
 ja: 実験的機能です。ネットプレイは1人でのプレイよりPCの負荷が高くなります: 両方のPCがゲーム全体を同期して動かすため、遅い方のPCが両方のペースを決めます。
+ko: 실험적 기능. 넷플레이는 혼자 플레이할 때보다 PC 성능이 더 필요합니다: 두 PC가 게임 전체를 보조를 맞춰 실행하므로 느린 쪽이 둘의 속도를 정합니다.
+ru: Экспериментально. Сетевой игре нужно от ПК больше, чем одиночной: оба ПК идут по всей игре синхронно, поэтому более медленный задаёт темп обоим.
+zh: 实验性功能。联机对电脑的要求比单人游玩更高：两台电脑同步运行整个游戏，所以较慢的一台决定双方的速度。
 
 = Keyboard
 de: Tastatur
@@ -2393,6 +3367,9 @@ fr: Clavier
 es: Teclado
 it: Tastiera
 ja: キーボード
+ko: 키보드
+ru: Клавиатура
+zh: 键盘
 
 = Your name
 de: Dein Name
@@ -2400,6 +3377,9 @@ fr: Votre nom
 es: Tu nombre
 it: Il tuo nome
 ja: あなたの名前
+ko: 내 이름
+ru: Ваше имя
+zh: 你的名字
 
 = shown to the other player
 de: wird dem anderen Spieler gezeigt
@@ -2407,6 +3387,9 @@ fr: visible par l'autre joueur
 es: visible para el otro jugador
 it: visibile all'altro giocatore
 ja: 相手のプレイヤーに表示されます
+ko: 상대 플레이어에게 표시됨
+ru: видно другому игроку
+zh: 显示给另一位玩家
 
 = Hide##nk
 de: Verbergen##nk
@@ -2414,6 +3397,9 @@ fr: Masquer##nk
 es: Ocultar##nk
 it: Nascondi##nk
 ja: 隠す##nk
+ko: 숨기기##nk
+ru: Скрыть##nk
+zh: 隐藏##nk
 
 = Keyboard##nk
 de: Tastatur##nk
@@ -2421,6 +3407,9 @@ fr: Clavier##nk
 es: Teclado##nk
 it: Tastiera##nk
 ja: キーボード##nk
+ko: 키보드##nk
+ru: Клавиатура##nk
+zh: 键盘##nk
 
 = Host a game
 de: Spiel hosten
@@ -2428,6 +3417,9 @@ fr: Héberger une partie
 es: Crear partida
 it: Ospita una partita
 ja: ゲームをホスト
+ko: 게임 호스팅
+ru: Создать игру
+zh: 主持游戏
 
 = Port (UDP)
 de: Port (UDP)
@@ -2435,6 +3427,9 @@ fr: Port (UDP)
 es: Puerto (UDP)
 it: Porta (UDP)
 ja: ポート (UDP)
+ko: 포트 (UDP)
+ru: Порт (UDP)
+zh: 端口（UDP）
 
 = Hide##pk
 de: Verbergen##pk
@@ -2442,6 +3437,9 @@ fr: Masquer##pk
 es: Ocultar##pk
 it: Nascondi##pk
 ja: 隠す##pk
+ko: 숨기기##pk
+ru: Скрыть##pk
+zh: 隐藏##pk
 
 = Keyboard##pk
 de: Tastatur##pk
@@ -2449,6 +3447,9 @@ fr: Clavier##pk
 es: Teclado##pk
 it: Tastiera##pk
 ja: キーボード##pk
+ko: 키보드##pk
+ru: Клавиатура##pk
+zh: 键盘##pk
 
 = Host
 de: Hosten
@@ -2456,6 +3457,9 @@ fr: Héberger
 es: Crear
 it: Ospita
 ja: ホスト
+ko: 호스트
+ru: Создать
+zh: 主持
 
 = This PC on your network: %s (for a player on the same network). Over the internet, the other player needs your public IP address, and UDP port %d forwarded to this PC on your router.
 de: Dieser PC in deinem Netzwerk: %s (für einen Spieler im selben Netzwerk). Über das Internet braucht der andere Spieler deine öffentliche IP-Adresse, und UDP-Port %d muss im Router an diesen PC weitergeleitet sein.
@@ -2463,6 +3467,9 @@ fr: Ce PC sur votre réseau : %s (pour un joueur du même réseau). Par Internet
 es: Este PC en tu red: %s (para un jugador en la misma red). Por internet, el otro jugador necesita tu IP pública, y el puerto UDP %d redirigido a este PC en tu router.
 it: Questo PC sulla tua rete: %s (per un giocatore sulla stessa rete). Via internet, l'altro giocatore ha bisogno del tuo indirizzo IP pubblico, e della porta UDP %d inoltrata a questo PC sul tuo router.
 ja: ネットワーク上のこのPC: %s (同じネットワークのプレイヤー用)。インターネット経由では、相手のプレイヤーにあなたのグローバルIPアドレスが必要で、ルーターでUDPポート%dをこのPCに転送する必要があります。
+ko: 같은 네트워크에서 이 PC: %s (같은 네트워크의 플레이어용). 인터넷으로 하려면 상대 플레이어가 당신의 공인 IP 주소를 알아야 하고, 공유기에서 UDP 포트 %d를 이 PC로 포워딩해야 합니다.
+ru: Этот ПК в вашей сети: %s (для игрока в той же сети). Через интернет другому игроку нужен ваш внешний IP-адрес, а на роутере UDP-порт %d должен быть перенаправлен на этот ПК.
+zh: 本机在你的网络中的地址：%s（供同一网络中的玩家使用）。通过互联网时，对方玩家需要你的公网 IP 地址，并且需要在路由器上将 UDP 端口 %d 转发到本机。
 
 = Over the internet, the other player needs your public IP address, and UDP port %d forwarded to this PC on your router.
 de: Über das Internet braucht der andere Spieler deine öffentliche IP-Adresse, und UDP-Port %d muss im Router an diesen PC weitergeleitet sein.
@@ -2470,6 +3477,9 @@ fr: Par Internet, l'autre joueur a besoin de votre adresse IP publique, et le po
 es: Por internet, el otro jugador necesita tu IP pública, y el puerto UDP %d redirigido a este PC en tu router.
 it: Via internet, l'altro giocatore ha bisogno del tuo indirizzo IP pubblico, e della porta UDP %d inoltrata a questo PC sul tuo router.
 ja: インターネット経由では、相手のプレイヤーにあなたのグローバルIPアドレスが必要で、ルーターでUDPポート%dをこのPCに転送する必要があります。
+ko: 인터넷을 통할 경우 상대 플레이어에게 공인 IP 주소가 필요하며, 라우터에서 UDP 포트 %d을(를) 이 PC로 포워딩해야 합니다.
+ru: Через интернет другому игроку нужен ваш публичный IP-адрес и проброшенный на этот ПК UDP-порт %d на роутере.
+zh: 通过互联网时，另一位玩家需要你的公网 IP 地址，并且需要在路由器上将 UDP 端口 %d 转发到此电脑。
 
 = Join a game
 de: Spiel beitreten
@@ -2477,6 +3487,9 @@ fr: Rejoindre une partie
 es: Unirse a una partida
 it: Unisciti a una partita
 ja: ゲームに参加
+ko: 게임 참가
+ru: Подключиться к игре
+zh: 加入游戏
 
 = Host's address
 de: Adresse des Hosts
@@ -2484,6 +3497,9 @@ fr: Adresse de l'hôte
 es: Dirección del anfitrión
 it: Indirizzo dell'host
 ja: ホストのアドレス
+ko: 호스트 주소
+ru: Адрес хоста
+zh: 主机地址
 
 = IP, or IP:port
 de: IP oder IP:Port
@@ -2491,6 +3507,9 @@ fr: IP, ou IP:port
 es: IP, o IP:puerto
 it: IP, o IP:porta
 ja: IP または IP:ポート
+ko: IP 또는 IP:포트
+ru: IP или IP:порт
+zh: IP 或 IP:端口
 
 = Hide##ak
 de: Verbergen##ak
@@ -2498,6 +3517,9 @@ fr: Masquer##ak
 es: Ocultar##ak
 it: Nascondi##ak
 ja: 隠す##ak
+ko: 숨기기##ak
+ru: Скрыть##ak
+zh: 隐藏##ak
 
 = Keyboard##ak
 de: Tastatur##ak
@@ -2505,6 +3527,9 @@ fr: Clavier##ak
 es: Teclado##ak
 it: Tastiera##ak
 ja: キーボード##ak
+ko: 키보드##ak
+ru: Клавиатура##ak
+zh: 键盘##ak
 
 = Join
 de: Beitreten
@@ -2512,6 +3537,9 @@ fr: Rejoindre
 es: Unirse
 it: Unisciti
 ja: 参加
+ko: 참가
+ru: Подключиться
+zh: 加入
 
 = Stop hosting
 de: Hosten beenden
@@ -2519,6 +3547,9 @@ fr: Arrêter d'héberger
 es: Dejar de ser anfitrión
 it: Smetti di ospitare
 ja: ホストを停止
+ko: 호스팅 중지
+ru: Прекратить
+zh: 停止主持
 
 = Update available
 de: Update verfügbar
@@ -2526,6 +3557,9 @@ fr: Mise à jour disponible
 es: Actualización disponible
 it: Aggiornamento disponibile
 ja: アップデートがあります
+ko: 업데이트 있음
+ru: Доступно обновление
+zh: 有可用更新
 
 = Version %s is available (you have %s).
 de: Version %s ist verfügbar (du hast %s).
@@ -2533,6 +3567,9 @@ fr: La version %s est disponible (vous avez la %s).
 es: La versión %s está disponible (tienes la %s).
 it: È disponibile la versione %s (hai la %s).
 ja: バージョン%sが利用可能です (現在のバージョン: %s)。
+ko: 버전 %s을(를) 사용할 수 있습니다 (현재 %s).
+ru: Доступна версия %s (у вас %s).
+zh: 版本 %s 可用（你的版本为 %s）。
 
 = What's new:
 de: Neuerungen:
@@ -2540,6 +3577,9 @@ fr: Nouveautés :
 es: Novedades:
 it: Novità:
 ja: 更新内容:
+ko: 새로운 점:
+ru: Что нового:
+zh: 更新内容：
 
 = Not now
 de: Nicht jetzt
@@ -2547,6 +3587,9 @@ fr: Plus tard
 es: Ahora no
 it: Non ora
 ja: 今はしない
+ko: 나중에
+ru: Не сейчас
+zh: 以后再说
 
 = Open the download page
 de: Downloadseite öffnen
@@ -2554,6 +3597,9 @@ fr: Ouvrir la page de téléchargement
 es: Abrir la página de descarga
 it: Apri la pagina di download
 ja: ダウンロードページを開く
+ko: 다운로드 페이지 열기
+ru: Открыть страницу загрузки
+zh: 打开下载页面
 
 = Only the program is replaced: the installed game, settings and saves stay.
 de: Nur das Programm wird ersetzt: installiertes Spiel, Einstellungen und Spielstände bleiben.
@@ -2561,6 +3607,9 @@ fr: Seul le programme est remplacé : le jeu installé, les réglages et les sau
 es: Solo se sustituye el programa: el juego instalado, los ajustes y las partidas guardadas se mantienen.
 it: Viene sostituito solo il programma: il gioco installato, le impostazioni e i salvataggi restano.
 ja: 置き換わるのはプログラムのみです: インストール済みのゲーム、設定、セーブはそのままです。
+ko: 프로그램만 교체됩니다: 설치된 게임, 설정, 세이브는 그대로 남습니다.
+ru: Заменяется только программа: установленная игра, настройки и сохранения остаются.
+zh: 只替换程序：已安装的游戏、设置和存档保持不变。
 
 = Update now
 de: Jetzt aktualisieren
@@ -2568,6 +3617,9 @@ fr: Mettre à jour
 es: Actualizar ahora
 it: Aggiorna ora
 ja: 今すぐアップデート
+ko: 지금 업데이트
+ru: Обновить сейчас
+zh: 立即更新
 
 = This copy can't update itself (its folder can't be written, or it isn't a release build): download the new version from the release page.
 de: Diese Kopie kann sich nicht selbst aktualisieren (ihr Ordner ist nicht beschreibbar oder es ist kein Release-Build): Lade die neue Version von der Release-Seite herunter.
@@ -2575,6 +3627,9 @@ fr: Cette copie ne peut pas se mettre à jour (son dossier n'est pas accessible 
 es: Esta copia no puede actualizarse sola (no se puede escribir en su carpeta, o no es una versión publicada): descarga la nueva versión desde la página de versiones.
 it: Questa copia non può aggiornarsi da sola (la sua cartella non è scrivibile, o non è una build di rilascio): scarica la nuova versione dalla pagina della release.
 ja: このコピーは自動アップデートできません (フォルダーに書き込めないか、リリースビルドではありません): リリースページから新しいバージョンをダウンロードしてください。
+ko: 이 사본은 스스로 업데이트할 수 없습니다 (폴더에 쓸 수 없거나 릴리스 빌드가 아닙니다): 릴리스 페이지에서 새 버전을 다운로드하세요.
+ru: Эта копия не может обновиться сама (её папка недоступна для записи или это не релизная сборка): скачайте новую версию со страницы выпуска.
+zh: 此副本无法自行更新（其文件夹不可写，或不是发布版本）：请从发布页面下载新版本。
 
 = Downloading and checking the new version...
 de: Neue Version wird heruntergeladen und geprüft...
@@ -2582,6 +3637,9 @@ fr: Téléchargement et vérification de la nouvelle version...
 es: Descargando y comprobando la nueva versión...
 it: Download e verifica della nuova versione...
 ja: 新しいバージョンをダウンロードして確認中...
+ko: 새 버전을 다운로드하고 확인하는 중...
+ru: Загрузка и проверка новой версии...
+zh: 正在下载并校验新版本...
 
 = Updated. Restarting...
 de: Aktualisiert. Neustart...
@@ -2589,6 +3647,9 @@ fr: Mis à jour. Redémarrage...
 es: Actualizado. Reiniciando...
 it: Aggiornato. Riavvio...
 ja: アップデートしました。再起動中...
+ko: 업데이트되었습니다. 다시 시작하는 중...
+ru: Обновлено. Перезапуск...
+zh: 已更新。正在重新启动...
 
 = %s Nothing was changed.
 de: %s Es wurde nichts geändert.
@@ -2596,6 +3657,9 @@ fr: %s Rien n'a été modifié.
 es: %s No se ha cambiado nada.
 it: %s Non è stato cambiato nulla.
 ja: %s 何も変更されていません。
+ko: %s 아무것도 변경되지 않았습니다.
+ru: %s Ничего не изменено.
+zh: %s 未做任何更改。
 
 = Try again
 de: Erneut versuchen
@@ -2603,6 +3667,9 @@ fr: Réessayer
 es: Reintentar
 it: Riprova
 ja: 再試行
+ko: 다시 시도
+ru: Повторить
+zh: 重试
 
 = GHOST SQUAD
 de: GHOST SQUAD
@@ -2610,6 +3677,9 @@ fr: GHOST SQUAD
 es: GHOST SQUAD
 it: GHOST SQUAD
 ja: GHOST SQUAD
+ko: GHOST SQUAD
+ru: GHOST SQUAD
+zh: GHOST SQUAD
 
 = Version 
 de: Version 
@@ -2617,6 +3687,9 @@ fr: Version
 es: Versión 
 it: Versione 
 ja: バージョン 
+ko: 버전 
+ru: Версия 
+zh: 版本 
 
 = Set by %s=%s in the environment
 de: Gesetzt durch %s=%s in der Umgebung
@@ -2624,6 +3697,9 @@ fr: Défini par %s=%s dans l'environnement
 es: Definido por %s=%s en el entorno
 it: Impostato da %s=%s nell'ambiente
 ja: 環境変数 %s=%s で設定されています
+ko: 환경 변수 %s=%s(으)로 설정됨
+ru: Задано %s=%s в окружении
+zh: 由环境变量 %s=%s 设置
 
 = Hold: 
 de: Halten: 
@@ -2631,6 +3707,9 @@ fr: Maintenir :
 es: Mantener: 
 it: Tieni: 
 ja: 長押し: 
+ko: 누르기: 
+ru: Держать: 
+zh: 按住： 
 
 = The key or button to hold for fast-forward. Click, then press it.
 de: Die Taste oder der Knopf, die für den Schnellvorlauf gehalten wird. Klicken, dann drücken.
@@ -2638,6 +3717,9 @@ fr: La touche ou le bouton à maintenir pour l'avance rapide. Cliquez, puis appu
 es: La tecla o botón que mantener para el avance rápido. Haz clic y púlsalo.
 it: Il tasto o pulsante da tenere premuto per l'avanti veloce. Clicca, poi premilo.
 ja: 早送りで押し続けるキーまたはボタン。クリックしてから押してください。
+ko: 빨리 감기를 위해 누르고 있을 키 또는 버튼입니다. 클릭한 뒤 누르세요.
+ru: Клавиша или кнопка, которую держать для ускорения. Щёлкните, затем нажмите её.
+zh: 快进时要按住的按键或按钮。点击后按下它。
 
 = Default##ffkey
 de: Standard##ffkey
@@ -2645,6 +3727,9 @@ fr: Défaut##ffkey
 es: Predeterminado##ffkey
 it: Predefinito##ffkey
 ja: 既定##ffkey
+ko: 기본값##ffkey
+ru: По умолчанию##ffkey
+zh: 默认##ffkey
 
 = Turbo button (player 1)
 de: Turbo-Taste (Spieler 1)
@@ -2652,6 +3737,9 @@ fr: Bouton turbo (joueur 1)
 es: Botón turbo (jugador 1)
 it: Pulsante turbo (giocatore 1)
 ja: 連射ボタン (プレイヤー1)
+ko: 연사 버튼 (플레이어 1)
+ru: Кнопка автоогня (игрок 1)
+zh: 连射按钮（玩家 1）
 
 = Turbo button (player 2)
 de: Turbo-Taste (Spieler 2)
@@ -2659,6 +3747,9 @@ fr: Bouton turbo (joueur 2)
 es: Botón turbo (jugador 2)
 it: Pulsante turbo (giocatore 2)
 ja: 連射ボタン (プレイヤー2)
+ko: 연사 버튼 (플레이어 2)
+ru: Кнопка автоогня (игрок 2)
+zh: 连射按钮（玩家 2）
 
 = Hold it to keep firing (the guns that fire once per pull). Set: press the key or button.
 de: Halten für Dauerfeuer (bei Waffen, die einmal pro Abzug feuern). Belegen: Taste oder Knopf drücken.
@@ -2666,6 +3757,9 @@ fr: Maintenez-le pour continuer à tirer (armes qui tirent une fois par pression
 es: Mantenlo para seguir disparando (las armas que disparan una vez por pulsación). Asignar: pulsa la tecla o el botón.
 it: Tienilo premuto per continuare a sparare (con le armi che sparano un colpo per pressione). Imposta: premi il tasto o il pulsante.
 ja: 押し続けると撃ち続けます (1回引くごとに1発撃つ銃)。「設定」: キーまたはボタンを押します。
+ko: 누르고 있으면 계속 발사합니다 (한 번에 한 발씩 쏘는 총). 설정: 키나 버튼을 누르세요.
+ru: Держите её, чтобы стрелять непрерывно (оружие, стреляющее раз за нажатие). Задать: нажмите клавишу или кнопку.
+zh: 按住即可持续射击（扣一次扳机只开一枪的枪）。设置：按下按键或按钮。
 
 = Warning: with the shader cache off the game will stutter whenever something new appears, every time you play.
 de: Warnung: Mit ausgeschaltetem Shader-Cache ruckelt das Spiel jedes Mal, wenn etwas Neues erscheint, bei jedem Spielen.
@@ -2673,6 +3767,9 @@ fr: Attention : sans le cache des shaders, le jeu saccadera à chaque nouvel él
 es: Aviso: con la caché de shaders desactivada el juego dará tirones cada vez que aparezca algo nuevo, en cada partida.
 it: Attenzione: con la cache shader disattivata il gioco andrà a scatti ogni volta che compare qualcosa di nuovo, a ogni partita.
 ja: 警告: シェーダーキャッシュがオフの場合、プレイするたびに、新しいものが表示されるたびにゲームがカクつきます。
+ko: 경고: 셰이더 캐시를 끄면 플레이할 때마다 새로운 것이 나올 때마다 게임이 끊깁니다.
+ru: Внимание: с выключенным кэшем шейдеров игра будет подтормаживать при каждом появлении чего-то нового, при каждой игре.
+zh: 警告：关闭着色器缓存后，每次游玩时只要出现新内容，游戏就会卡顿。
 
 = Netplay
 de: Netplay
@@ -2680,6 +3777,9 @@ fr: Netplay
 es: Juego en red
 it: Netplay
 ja: ネットプレイ
+ko: 넷플레이
+ru: Сетевая игра
+zh: 联机
 
 = Game files
 de: Spieldateien
@@ -2687,6 +3787,9 @@ fr: Fichiers du jeu
 es: Archivos del juego
 it: File di gioco
 ja: ゲームファイル
+ko: 게임 파일
+ru: Файлы игры
+zh: 游戏文件
 
 = PLAY (netplay: the host starts)
 de: SPIELEN (Netplay: Host startet)
@@ -2694,6 +3797,9 @@ fr: JOUER (netplay : l'hôte lance)
 es: JUGAR (en red: empieza el anfitrión)
 it: GIOCA (netplay: avvia l'host)
 ja: プレイ (ネットプレイ: ホストが開始)
+ko: PLAY (넷플레이: 호스트가 시작)
+ru: PLAY (сетевая игра: начинает хост)
+zh: PLAY（联机：由主机开始）
 
 = PLAY
 de: SPIELEN
@@ -2701,6 +3807,9 @@ fr: JOUER
 es: JUGAR
 it: GIOCA
 ja: プレイ
+ko: PLAY
+ru: PLAY
+zh: PLAY
 
 = Installing... %d%%
 de: Installiere... %d%%
@@ -2708,6 +3817,9 @@ fr: Installation... %d%%
 es: Instalando... %d%%
 it: Installazione... %d%%
 ja: インストール中... %d%%
+ko: 설치 중... %d%%
+ru: Установка... %d%%
+zh: 正在安装... %d%%
 
 = INSTALL
 de: INSTALLIEREN
@@ -2715,6 +3827,9 @@ fr: INSTALLER
 es: INSTALAR
 it: INSTALLA
 ja: インストール
+ko: INSTALL
+ru: INSTALL
+zh: INSTALL
 
 = PLAY (pick your game files first)
 de: SPIELEN (erst Spieldateien wählen)
@@ -2722,6 +3837,9 @@ fr: JOUER (choisissez d'abord vos fichiers)
 es: JUGAR (elige antes los archivos del juego)
 it: GIOCA (prima scegli i file di gioco)
 ja: プレイ (先にゲームファイルを選択)
+ko: PLAY (먼저 게임 파일을 고르세요)
+ru: PLAY (сначала выберите файлы игры)
+zh: PLAY（请先选择游戏文件）
 
 = Quit
 de: Beenden
@@ -2729,6 +3847,9 @@ fr: Quitter
 es: Salir
 it: Esci
 ja: 終了
+ko: 종료
+ru: Выход
+zh: 退出
 
 = Installed. Check the settings, then press PLAY.
 de: Installiert. Einstellungen prüfen, dann SPIELEN drücken.
@@ -2736,6 +3857,9 @@ fr: Installé. Vérifiez les réglages, puis appuyez sur JOUER.
 es: Instalado. Revisa los ajustes y pulsa JUGAR.
 it: Installato. Controlla le impostazioni, poi premi GIOCA.
 ja: インストールしました。設定を確認してから「プレイ」を押してください。
+ko: 설치되었습니다. 설정을 확인한 뒤 PLAY를 누르세요.
+ru: Установлено. Проверьте настройки и нажмите PLAY.
+zh: 已安装。请检查设置，然后按 PLAY。
 
 = Open log folder
 de: Log-Ordner öffnen
@@ -2743,6 +3867,9 @@ fr: Ouvrir le dossier du log
 es: Abrir carpeta del log
 it: Apri cartella log
 ja: ログフォルダーを開く
+ko: 로그 폴더 열기
+ru: Открыть папку журнала
+zh: 打开日志文件夹
 
 = ghostsquad.log describes your system, settings and any problems (no names or folder paths).\nAttach it when reporting a problem.
 de: ghostsquad.log beschreibt dein System, deine Einstellungen und etwaige Probleme (ohne Namen oder Ordnerpfade).\nBeim Melden eines Problems anhängen.
@@ -2750,6 +3877,9 @@ fr: ghostsquad.log décrit votre système, vos réglages et les éventuels probl
 es: ghostsquad.log describe tu sistema, tus ajustes y cualquier problema (sin nombres ni rutas de carpetas).\nAdjúntalo al informar de un problema.
 it: ghostsquad.log descrive il sistema, le impostazioni e gli eventuali problemi (senza nomi né percorsi).\nAllegalo quando segnali un problema.
 ja: ghostsquad.logにはシステム、設定、発生した問題が記録されます (名前やフォルダーのパスは含みません)。\n問題を報告するときに添付してください。
+ko: ghostsquad.log에는 시스템, 설정, 발생한 문제가 기록됩니다 (이름이나 폴더 경로는 없음).\n문제를 신고할 때 첨부해 주세요.
+ru: ghostsquad.log описывает вашу систему, настройки и возникшие проблемы (без имён и путей к папкам).\nПриложите его, сообщая о проблеме.
+zh: ghostsquad.log 描述你的系统、设置和遇到的问题（不含名字或文件夹路径）。\n报告问题时请附上它。
 
 = Settings: %s
 de: Einstellungen: %s
@@ -2757,6 +3887,9 @@ fr: Réglages : %s
 es: Ajustes: %s
 it: Impostazioni: %s
 ja: 設定: %s
+ko: 설정: %s
+ru: Настройки: %s
+zh: 设置：%s
 
 = Update to 
 de: Update auf 
@@ -2764,6 +3897,9 @@ fr: Mettre à jour vers
 es: Actualizar a 
 it: Aggiorna a 
 ja: アップデート: 
+ko: 업데이트: 
+ru: Обновить до 
+zh: 更新到 
 
 = PAUSED
 de: PAUSE
@@ -2771,6 +3907,9 @@ fr: EN PAUSE
 es: EN PAUSA
 it: IN PAUSA
 ja: ポーズ
+ko: 일시정지
+ru: ПАУЗА
+zh: 暂停
 
 = OPTIONS
 de: OPTIONEN
@@ -2778,6 +3917,9 @@ fr: OPTIONS
 es: OPCIONES
 it: OPZIONI
 ja: オプション
+ko: 옵션
+ru: ОПЦИИ
+zh: 选项
 
 = by %s
 de: von %s
@@ -2785,6 +3927,9 @@ fr: par %s
 es: por %s
 it: di %s
 ja: %s による
+ko: %s 님
+ru: от %s
+zh: %s 制作
 
 = Resume
 de: Fortsetzen
@@ -2792,6 +3937,9 @@ fr: Reprendre
 es: Continuar
 it: Riprendi
 ja: 再開
+ko: 계속하기
+ru: Продолжить
+zh: 继续
 
 = Options
 de: Optionen
@@ -2799,6 +3947,9 @@ fr: Options
 es: Opciones
 it: Opzioni
 ja: オプション
+ko: 옵션
+ru: Опции
+zh: 选项
 
 = Exit to launcher
 de: Zurück zum Launcher
@@ -2806,6 +3957,9 @@ fr: Retour au lanceur
 es: Salir al lanzador
 it: Torna al launcher
 ja: ランチャーに戻る
+ko: 런처로 나가기
+ru: Выйти в лаунчер
+zh: 退出到启动器
 
 = Exit to desktop
 de: Zurück zum Desktop
@@ -2813,6 +3967,9 @@ fr: Retour au bureau
 es: Salir al escritorio
 it: Esci al desktop
 ja: デスクトップに戻る
+ko: 바탕화면으로 나가기
+ru: Выйти на рабочий стол
+zh: 退出到桌面
 
 = Back
 de: Zurück
@@ -2820,6 +3977,9 @@ fr: Retour
 es: Atrás
 it: Indietro
 ja: 戻る
+ko: 뒤로
+ru: Назад
+zh: 返回
 
 = System mouse
 de: Systemmaus
@@ -2827,6 +3987,9 @@ fr: Souris système
 es: Ratón del sistema
 it: Mouse di sistema
 ja: システムマウス
+ko: 시스템 마우스
+ru: Системная мышь
+zh: 系统鼠标
 
 = Gamepad (left stick)
 de: Gamepad (linker Stick)
@@ -2834,6 +3997,9 @@ fr: Manette (stick gauche)
 es: Mando (stick izquierdo)
 it: Gamepad (levetta sinistra)
 ja: ゲームパッド (左スティック)
+ko: 게임패드 (왼쪽 스틱)
+ru: Геймпад (левый стик)
+zh: 手柄（左摇杆）
 
 = Gamepad (right stick)
 de: Gamepad (rechter Stick)
@@ -2841,6 +4007,9 @@ fr: Manette (stick droit)
 es: Mando (stick derecho)
 it: Gamepad (levetta destra)
 ja: ゲームパッド (右スティック)
+ko: 게임패드 (오른쪽 스틱)
+ru: Геймпад (правый стик)
+zh: 手柄（右摇杆）
 
 = Keyboard / buttons
 de: Tastatur / Tasten
@@ -2848,6 +4017,9 @@ fr: Clavier / boutons
 es: Teclado / botones
 it: Tastiera / pulsanti
 ja: キーボード / ボタン
+ko: 키보드 / 버튼
+ru: Клавиатура / кнопки
+zh: 键盘 / 按钮
 
 =  (joystick)
 de:  (Joystick)
@@ -2855,6 +4027,9 @@ fr:  (joystick)
 es:  (joystick)
 it:  (joystick)
 ja:  (ジョイスティック)
+ko:  (조이스틱)
+ru:  (джойстик)
+zh:  （摇杆）
 
 = None (player off)
 de: Keins (Spieler aus)
@@ -2862,6 +4037,9 @@ fr: Aucun (joueur désactivé)
 es: Ninguno (jugador desactivado)
 it: Nessuno (giocatore off)
 ja: なし (プレイヤーオフ)
+ko: 없음 (플레이어 꺼짐)
+ru: Нет (игрок выключен)
+zh: 无（玩家关闭）
 
 = New card
 de: Neue Karte
@@ -2869,6 +4047,9 @@ fr: Nouvelle carte
 es: Tarjeta nueva
 it: Nuova tessera
 ja: 新しいカード
+ko: 새 카드
+ru: Новая карта
+zh: 新卡
 
 =  (missing)
 de:  (fehlt)
@@ -2876,6 +4057,9 @@ fr:  (manquante)
 es:  (falta)
 it:  (mancante)
 ja:  (見つかりません)
+ko:  (없음)
+ru:  (отсутствует)
+zh:  （缺失）
 
 = Trigger
 de: Abzug
@@ -2883,6 +4067,9 @@ fr: Gâchette
 es: Gatillo
 it: Grilletto
 ja: トリガー
+ko: 방아쇠
+ru: Спуск
+zh: 扳机
 
 = Reload
 de: Nachladen
@@ -2890,6 +4077,9 @@ fr: Recharger
 es: Recargar
 it: Ricarica
 ja: リロード
+ko: 재장전
+ru: Перезарядка
+zh: 装弹
 
 = Change (shot selector)
 de: Change (Feuermodus-Wahl)
@@ -2897,6 +4087,9 @@ fr: Change (sélecteur de tir)
 es: Change (selector de disparo)
 it: Change (selettore di tiro)
 ja: チェンジ (セレクター)
+ko: 체인지 (사격 모드 선택)
+ru: Смена (переводчик огня)
+zh: 切换（射击模式选择）
 
 = Action
 de: Aktion
@@ -2904,6 +4097,9 @@ fr: Action
 es: Acción
 it: Azione
 ja: アクション
+ko: 액션
+ru: Действие
+zh: 动作
 
 = Insert coin
 de: Münze einwerfen
@@ -2911,6 +4107,9 @@ fr: Insérer une pièce
 es: Insertar moneda
 it: Inserisci moneta
 ja: コイン投入
+ko: 코인 투입
+ru: Вставить монету
+zh: 投币
 
 = Aim up
 de: Zielen hoch
@@ -2918,6 +4117,9 @@ fr: Viser en haut
 es: Apuntar arriba
 it: Mira su
 ja: 照準 上
+ko: 조준 위
+ru: Прицел вверх
+zh: 瞄准上
 
 = Aim down
 de: Zielen runter
@@ -2925,6 +4127,9 @@ fr: Viser en bas
 es: Apuntar abajo
 it: Mira giù
 ja: 照準 下
+ko: 조준 아래
+ru: Прицел вниз
+zh: 瞄准下
 
 = Aim left
 de: Zielen links
@@ -2932,6 +4137,9 @@ fr: Viser à gauche
 es: Apuntar a la izquierda
 it: Mira a sinistra
 ja: 照準 左
+ko: 조준 왼쪽
+ru: Прицел влево
+zh: 瞄准左
 
 = Aim right
 de: Zielen rechts
@@ -2939,6 +4147,9 @@ fr: Viser à droite
 es: Apuntar a la derecha
 it: Mira a destra
 ja: 照準 右
+ko: 조준 오른쪽
+ru: Прицел вправо
+zh: 瞄准右
 
 = Recenter (gyro)
 de: Zentrieren (Gyro)
@@ -2946,6 +4157,9 @@ fr: Recentrer (gyroscope)
 es: Recentrar (giroscopio)
 it: Ricentra (giroscopio)
 ja: 中央に戻す (ジャイロ)
+ko: 중앙 재설정 (자이로)
+ru: Центрировать (гиро)
+zh: 重新居中（体感）
 
 = Keyboard / buttons (Aim up/down/left/right)
 de: Tastatur / Tasten (Zielen hoch/runter/links/rechts)
@@ -2953,6 +4167,9 @@ fr: Clavier / boutons (Viser en haut/bas/à gauche/à droite)
 es: Teclado / botones (Apuntar arriba/abajo/izquierda/derecha)
 it: Tastiera / pulsanti (Mira su/giù/sinistra/destra)
 ja: キーボード / ボタン (照準 上/下/左/右)
+ko: 키보드 / 버튼 (조준 위/아래/왼쪽/오른쪽)
+ru: Клавиатура / кнопки (прицел вверх/вниз/влево/вправо)
+zh: 键盘 / 按钮（瞄准上/下/左/右）
 
 =  (raw)
 de:  (direkt)
@@ -2960,6 +4177,9 @@ fr:  (direct)
 es:  (directo)
 it:  (diretto)
 ja:  (直接入力)
+ko:  (직접 입력)
+ru:  (напрямую)
+zh:  （直接输入）
 
 =  (joystick, absolute)
 de:  (Joystick, absolut)
@@ -2967,6 +4187,9 @@ fr:  (joystick, absolu)
 es:  (joystick, absoluto)
 it:  (joystick, assoluto)
 ja:  (ジョイスティック、絶対)
+ko:  (조이스틱, 절대)
+ru:  (джойстик, абсолютный)
+zh:  （摇杆，绝对）
 
 =  (IR pointer, sensor bar)
 de:  (IR-Zeiger, Sensorleiste)
@@ -2974,6 +4197,9 @@ fr:  (pointeur IR, sensor bar)
 es:  (puntero IR, barra sensora)
 it:  (puntatore IR, sensor bar)
 ja:  (IRポインター、センサーバー)
+ko:  (IR 포인터, 센서 바)
+ru:  (ИК-указатель, сенсорная панель)
+zh:  （红外指针，感应条）
 
 =  (IR pointer, sensor bar; experimental)
 de:  (IR-Zeiger, Sensorleiste; experimentell)
@@ -2981,6 +4207,9 @@ fr:  (pointeur IR, sensor bar; expérimental)
 es:  (puntero IR, barra sensora; experimental)
 it:  (puntatore IR, sensor bar; sperimentale)
 ja:  (IRポインター、センサーバー、実験的)
+ko:  (IR 포인터, 센서 바, 실험적)
+ru:  (ИК-указатель, сенсорная панель; экспериментально)
+zh:  （红外指针，感应条；实验性）
 
 = Input mode
 de: Eingabemodus
@@ -2988,6 +4217,9 @@ fr: Mode d'entrée
 es: Modo de entrada
 it: Modalità di input
 ja: 入力モード
+ko: 입력 모드
+ru: Режим ввода
+zh: 输入模式
 
 = Fair Input Delay
 de: Faire Eingabeverzögerung
@@ -2995,6 +4227,9 @@ fr: Délai d'entrée équitable
 es: Retraso de entrada justo
 it: Ritardo di input equo
 ja: 公平な入力遅延
+ko: 공정 입력 지연
+ru: Честная задержка ввода
+zh: 公平输入延迟
 
 = Host Input Authority
 de: Eingabevorrang des Hosts
@@ -3002,6 +4237,9 @@ fr: Priorité d'entrée à l'hôte
 es: Prioridad de entrada del anfitrión
 it: Autorità di input dell'host
 ja: ホスト優先の入力
+ko: 호스트 입력 우선
+ru: Приоритет ввода хоста
+zh: 主机输入优先
 
 = Synced pause
 de: Synchrone Pause
@@ -3009,6 +4247,9 @@ fr: Pause synchronisée
 es: Pausa sincronizada
 it: Pausa sincronizzata
 ja: 同期ポーズ
+ko: 동기화 일시정지
+ru: Общая пауза
+zh: 同步暂停
 
 = Fair Input Delay: both players' shots take effect a few frames later, the same for both.\nHost Input Authority: the host plays with no delay; the other player's shots take effect after the whole round trip. For when one player should have no delay, or the input delay feels too long.
 de: Faire Eingabeverzögerung: Die Schüsse beider Spieler wirken ein paar Frames später, für beide gleich.\nEingabevorrang des Hosts: Der Host spielt ohne Verzögerung; die Schüsse des anderen Spielers wirken erst nach der ganzen Hin- und Rücklaufzeit. Für den Fall, dass ein Spieler keine Verzögerung haben soll oder sich die Eingabeverzögerung zu lang anfühlt.
@@ -3016,6 +4257,9 @@ fr: Délai d'entrée équitable : les tirs des deux joueurs prennent effet quelq
 es: Retraso de entrada justo: los disparos de ambos jugadores surten efecto unos fotogramas después, igual para los dos.\nPrioridad de entrada del anfitrión: el anfitrión juega sin retraso; los disparos del otro jugador surten efecto tras el viaje de ida y vuelta completo. Para cuando un jugador no deba tener retraso o el retraso de entrada se sienta demasiado largo.
 it: Ritardo di input equo: i colpi di entrambi i giocatori hanno effetto qualche fotogramma dopo, uguale per tutti e due.\nAutorità di input dell'host: l'host gioca senza ritardo; i colpi dell'altro giocatore hanno effetto dopo l'intero tempo di andata e ritorno. Per quando un giocatore non deve avere ritardo, o il ritardo di input sembra troppo lungo.
 ja: 公平な入力遅延：両プレイヤーの射撃が数フレーム後に反映されます（両者とも同じ）。\nホスト優先の入力：ホストは遅延なしでプレイし、相手プレイヤーの射撃は往復時間の分だけ遅れて反映されます。片方のプレイヤーを遅延なしにしたいときや、入力遅延が長すぎると感じるときに。
+ko: 공정 입력 지연: 두 플레이어의 사격이 똑같이 몇 프레임 늦게 반영됩니다.\n호스트 입력 우선: 호스트는 지연 없이 플레이하고, 상대 플레이어의 사격은 왕복 시간 전체가 지난 뒤 반영됩니다. 한 플레이어가 지연 없이 플레이해야 하거나 입력 지연이 너무 길게 느껴질 때 사용합니다.
+ru: Честная задержка ввода: выстрелы обоих игроков срабатывают на несколько кадров позже, одинаково для обоих.\nПриоритет ввода хоста: хост играет без задержки; выстрелы другого игрока срабатывают после полного пути туда и обратно. Когда одному игроку задержка не нужна или задержка ввода кажется слишком долгой.
+zh: 公平输入延迟：两位玩家的射击都延迟几帧生效，双方相同。\n主机输入优先：主机没有延迟；另一位玩家的射击在整个往返时间后生效。适用于某位玩家需要无延迟，或输入延迟感觉太长时。
 
 = On: either player's pause menu freezes both games until both resume.\nOff: the pause menu opens over the game, which goes on for both players.
 de: An: Das Pausenmenü eines Spielers hält beide Spiele an, bis beide weitermachen.\nAus: Das Pausenmenü öffnet sich über dem Spiel, das für beide Spieler weiterläuft.
@@ -3023,6 +4267,9 @@ fr: Activée : le menu de pause d'un joueur fige les deux parties jusqu'à ce qu
 es: Activada: el menú de pausa de cualquier jugador congela ambas partidas hasta que los dos continúen.\nDesactivada: el menú de pausa se abre sobre la partida, que sigue para ambos jugadores.
 it: Attiva: il menu di pausa di uno dei giocatori blocca entrambe le partite finché entrambi non riprendono.\nDisattiva: il menu di pausa si apre sopra la partita, che continua per entrambi i giocatori.
 ja: オン：どちらかのプレイヤーのポーズメニューで両方のゲームが止まり、両者が再開するまで続きます。\nオフ：ポーズメニューはゲームの上に開き、ゲームは両プレイヤーとも進み続けます。
+ko: 켬: 어느 플레이어든 일시정지 메뉴를 열면 둘 다 재개할 때까지 두 게임이 멈춥니다.\n끔: 일시정지 메뉴가 게임 위에 열리고, 게임은 두 플레이어 모두 계속 진행됩니다.
+ru: Вкл.: меню паузы любого игрока замораживает обе игры, пока оба не продолжат.\nВыкл.: меню паузы открывается поверх игры, которая идёт дальше для обоих игроков.
+zh: 开：任一玩家打开暂停菜单都会冻结两边的游戏，直到双方都继续。\n关：暂停菜单打开在游戏上方，游戏对两位玩家继续进行。
 
 = Ninja and Paradise: the Wii version's modes (see the Game page). Training can't be played online.
 de: Ninja und Paradise: die Modi der Wii-Version (siehe Seite Spiel). Training kann nicht online gespielt werden.
@@ -3030,6 +4277,9 @@ fr: Ninja et Paradise : les modes de la version Wii (voir la page Jeu). L'entra�
 es: Ninja y Paradise: los modos de la versión de Wii (ver la página Juego). El entrenamiento no se puede jugar en línea.
 it: Ninja e Paradise: le modalità della versione Wii (vedi la pagina Gioco). L'allenamento non si può giocare online.
 ja: Ninja と Paradise：Wii版のモードです（ゲームのページを参照）。トレーニングはオンラインでは遊べません。
+ko: 닌자와 파라다이스: Wii판의 모드 (게임 페이지 참고). 트레이닝은 온라인으로 플레이할 수 없습니다.
+ru: Ниндзя и Рай: режимы версии для Wii (см. страницу «Игра»). Тренировку нельзя играть по сети.
+zh: 忍者和天堂：Wii 版的模式（见“游戏”页面）。训练无法联机游玩。
 
 = Ninja and Paradise need the Wii files imported on both PCs (Game files page). Training can't be played online.
 de: Ninja und Paradise brauchen die importierten Wii-Dateien auf beiden PCs (Seite Spieldateien). Training kann nicht online gespielt werden.
@@ -3037,3 +4287,136 @@ fr: Ninja et Paradise nécessitent les fichiers Wii importés sur les deux PC (p
 es: Ninja y Paradise necesitan los archivos de Wii importados en ambos PC (página Archivos del juego). El entrenamiento no se puede jugar en línea.
 it: Ninja e Paradise richiedono i file Wii importati su entrambi i PC (pagina File di gioco). L'allenamento non si può giocare online.
 ja: Ninja と Paradise には、両方のPCでWiiファイルのインポートが必要です（ゲームファイルのページ）。トレーニングはオンラインでは遊べません。
+ko: 닌자와 파라다이스는 두 PC 모두에 Wii 파일을 가져와야 합니다 (게임 파일 페이지). 트레이닝은 온라인으로 플레이할 수 없습니다.
+ru: Для режимов Ниндзя и Рай файлы Wii должны быть импортированы на обоих ПК (страница «Файлы игры»). Тренировку нельзя играть по сети.
+zh: 忍者和天堂需要两台电脑都导入 Wii 文件（“游戏文件”页面）。训练无法联机游玩。
+
+
+= 한국어
+all: =
+
+= Русский
+all: =
+
+= 简体中文
+all: =
+
+= Downloading the language pack...
+de: Sprachpaket wird heruntergeladen ...
+fr: Téléchargement du pack de langue...
+es: Descargando el paquete de idioma...
+it: Download del pacchetto lingua...
+ja: 言語パックをダウンロード中...
+ko: 언어 팩 다운로드 중...
+ru: Загрузка языкового пакета...
+zh: 正在下载语言包...
+
+= %s language pack: update available
+de: Sprachpaket %s: Aktualisierung verfügbar
+fr: Pack de langue %s : mise à jour disponible
+es: Paquete de idioma %s: actualización disponible
+it: Pacchetto lingua %s: aggiornamento disponibile
+ja: %s 言語パック: 更新があります
+ko: %s 언어 팩: 업데이트 있음
+ru: Языковой пакет %s: доступно обновление
+zh: %s 语言包：有可用更新
+
+= Update
+de: Aktualisieren
+fr: Mettre à jour
+es: Actualizar
+it: Aggiorna
+ja: 更新
+ko: 업데이트
+ru: Обновить
+zh: 更新
+
+= %s language pack: installed
+de: Sprachpaket %s: installiert
+fr: Pack de langue %s : installé
+es: Paquete de idioma %s: instalado
+it: Pacchetto lingua %s: installato
+ja: %s 言語パック: インストール済み
+ko: %s 언어 팩: 설치됨
+ru: Языковой пакет %s: установлен
+zh: %s 语言包：已安装
+
+= Remove
+de: Entfernen
+fr: Supprimer
+es: Quitar
+it: Rimuovi
+ja: 削除
+ko: 제거
+ru: Удалить
+zh: 移除
+
+= Download
+de: Herunterladen
+fr: Télécharger
+es: Descargar
+it: Scarica
+ja: ダウンロード
+ko: 다운로드
+ru: Скачать
+zh: 下载
+
+= %s language pack: not installed. The game runs in English without it.
+de: Sprachpaket %s: nicht installiert. Ohne Sprachpaket läuft das Spiel auf Englisch.
+fr: Pack de langue %s : non installé. Sans lui, le jeu est en anglais.
+es: Paquete de idioma %s: no instalado. Sin él, el juego se muestra en inglés.
+it: Pacchetto lingua %s: non installato. Senza di esso, il gioco è in inglese.
+ja: %s 言語パック: 未インストール。インストールしない場合、ゲームは英語で表示されます。
+ko: %s 언어 팩: 설치되지 않음. 설치하지 않으면 게임은 영어로 표시됩니다.
+ru: Языковой пакет %s: не установлен. Без него игра идёт на английском.
+zh: %s 语言包：未安装。未安装时，游戏以英文显示。
+
+= The language pack could not be downloaded. Please check your internet connection and try again.
+de: Das Sprachpaket konnte nicht heruntergeladen werden. Bitte prüfe deine Internetverbindung und versuche es erneut.
+fr: Le pack de langue n'a pas pu être téléchargé. Veuillez vérifier votre connexion Internet et réessayer.
+es: No se pudo descargar el paquete de idioma. Comprueba tu conexión a Internet y vuelve a intentarlo.
+it: Impossibile scaricare il pacchetto lingua. Controlla la connessione a Internet e riprova.
+ja: 言語パックをダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。
+ko: 언어 팩을 다운로드할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.
+ru: Не удалось загрузить языковой пакет. Проверьте подключение к интернету и попробуйте снова.
+zh: 无法下载语言包。请检查网络连接后重试。
+
+= The language of the launcher, the pause menu and the game. The game's subtitles need the language pack shown below; without it, they remain in English. Japanese uses the original Japanese version of the game (in netplay only when both players choose Japanese; otherwise both games use the English version, each player with their own language pack). System: the language your system is set to.
+de: Die Sprache des Launchers, des Pausenmenüs und des Spiels. Für die Untertitel des Spiels ist das unten angezeigte Sprachpaket nötig; ohne es bleiben sie auf Englisch. Japanisch verwendet die originale japanische Version des Spiels (bei Netplay nur, wenn beide Spieler Japanisch wählen; sonst verwenden beide Spiele die englische Version, jeder Spieler mit seinem eigenen Sprachpaket). System: die Sprache, auf die dein System eingestellt ist.
+fr: La langue du lanceur, du menu pause et du jeu. Les sous-titres du jeu nécessitent le pack de langue affiché ci-dessous ; sans lui, ils restent en anglais. Le japonais utilise la version japonaise originale du jeu (en netplay seulement si les deux joueurs choisissent le japonais ; sinon les deux jeux utilisent la version anglaise, chaque joueur avec son propre pack de langue). Système : la langue de votre système.
+es: El idioma del lanzador, del menú de pausa y del juego. Los subtítulos del juego necesitan el paquete de idioma que se muestra abajo; sin él, siguen en inglés. El japonés usa la versión japonesa original del juego (en netplay solo si ambos jugadores eligen japonés; si no, ambas partidas usan la versión inglesa, cada jugador con su propio paquete de idioma). Sistema: el idioma configurado en tu sistema.
+it: La lingua del launcher, del menu di pausa e del gioco. I sottotitoli del gioco richiedono il pacchetto lingua mostrato sotto; senza di esso restano in inglese. Il giapponese usa la versione giapponese originale del gioco (nel netplay solo se entrambi i giocatori scelgono il giapponese; altrimenti entrambe le partite usano la versione inglese, ogni giocatore con il proprio pacchetto lingua). Sistema: la lingua impostata nel sistema.
+ja: ランチャー、ポーズメニュー、およびゲームの言語です。ゲームの字幕には、下に表示される言語パックが必要です。ない場合は英語のままです。日本語ではゲーム本来の日本版が使われます (ネットプレイでは両方のプレイヤーが日本語を選んだ場合のみ。それ以外は両方とも英語版になり、各プレイヤーには自分の言語パックが使われます)。システム: システムで設定されている言語。
+ko: 런처, 일시정지 메뉴, 그리고 게임의 언어입니다. 게임의 자막에는 아래에 표시된 언어 팩이 필요하며, 없으면 영어로 남습니다. 일본어는 게임 본래의 일본판을 사용합니다 (넷플레이에서는 두 플레이어 모두 일본어를 고른 경우에만. 그 외에는 두 게임 모두 영어판을 사용하며 각 플레이어에게는 자신의 언어 팩이 적용됩니다). 시스템: 시스템에 설정된 언어.
+ru: Язык лаунчера, меню паузы и игры. Для субтитров игры нужен языковой пакет, показанный ниже; без него они остаются на английском. Для японского используется оригинальная японская версия игры (в сетевой игре — только если оба игрока выбрали японский; иначе обе игры используют английскую версию, у каждого игрока свой языковой пакет). Системный: язык, установленный в вашей системе.
+zh: 启动器、暂停菜单以及游戏的语言。游戏的字幕需要下方显示的语言包；没有语言包时保持英文。日语使用游戏原版的日本版（联机时仅当双方都选择日语时；否则两边都使用英文版，各玩家使用自己的语言包）。系统：你的系统所设置的语言。
+
+= Language packs translate the game's subtitles. Without one, the game runs in English; Japanese uses the original Japanese version of the game. The translations were made for this program (%s, licensed CC BY-NC 4.0).
+de: Sprachpakete übersetzen die Untertitel des Spiels. Ohne Sprachpaket läuft das Spiel auf Englisch; Japanisch verwendet die originale japanische Version des Spiels. Die Übersetzungen wurden für dieses Programm erstellt (%s, Lizenz CC BY-NC 4.0).
+fr: Les packs de langue traduisent les sous-titres du jeu. Sans pack, le jeu est en anglais ; le japonais utilise la version japonaise originale du jeu. Les traductions ont été réalisées pour ce programme (%s, licence CC BY-NC 4.0).
+es: Los paquetes de idioma traducen los subtítulos del juego. Sin paquete, el juego se muestra en inglés; el japonés usa la versión japonesa original del juego. Las traducciones se hicieron para este programa (%s, licencia CC BY-NC 4.0).
+it: I pacchetti lingua traducono i sottotitoli del gioco. Senza pacchetto, il gioco è in inglese; il giapponese usa la versione giapponese originale del gioco. Le traduzioni sono state realizzate per questo programma (%s, licenza CC BY-NC 4.0).
+ja: 言語パックはゲームの字幕を翻訳します。パックがない場合、ゲームは英語で表示されます。日本語ではゲーム本来の日本版が使われます。翻訳はこのプログラムのために作成されました (%s、ライセンス CC BY-NC 4.0)。
+ko: 언어 팩은 게임의 자막을 번역합니다. 팩이 없으면 게임은 영어로 표시됩니다. 일본어는 게임 본래의 일본판을 사용합니다. 번역은 이 프로그램을 위해 제작되었습니다 (%s, 라이선스 CC BY-NC 4.0).
+ru: Языковые пакеты переводят субтитры игры. Без пакета игра идёт на английском; для японского используется оригинальная японская версия игры. Переводы сделаны для этой программы (%s, лицензия CC BY-NC 4.0).
+zh: 语言包用于翻译游戏的字幕。没有语言包时，游戏以英文显示；日语使用游戏原版的日本版。这些翻译是为此程序制作的（%s，许可证 CC BY-NC 4.0）。
+
+= %s version (%s) imported.
+de: %s-Version (%s) importiert.
+fr: Version %s (%s) importée.
+es: Versión %s (%s) importada.
+it: Versione %s (%s) importata.
+ja: %s版 (%s) をインポートしました。
+ko: %s판 (%s)을(를) 가져왔습니다.
+ru: Версия %s (%s) импортирована.
+zh: 已导入%s版（%s）。
+
+= USA
+de: USA
+fr: américaine
+es: estadounidense
+it: USA
+ja: 北米
+ko: 북미
+ru: для США
+zh: 美国

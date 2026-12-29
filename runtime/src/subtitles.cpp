@@ -336,7 +336,8 @@ std::string game_text_code() {
     if (const char* env = std::getenv("GSQUAD_GAME_TEXT"); env && *env && std::strcmp(env, "auto")) return env;
     i18n::set_language(settings::get("language"));  // (before the menus have run: from the setting)
     const std::string l = i18n::language();
-    static const char* const kMap[][2] = {{"german", "de"}, {"french", "fr"}, {"spanish", "es"}, {"italian", "it"}, {"japanese", "ja"}};
+    static const char* const kMap[][2] = {{"german", "de"}, {"french", "fr"}, {"spanish", "es"}, {"italian", "it"}, {"japanese", "ja"},
+                                                 {"korean", "ko"}, {"russian", "ru"}, {"chinese", "zh"}};
     for (const auto& m : kMap)
         if (l == m[0]) return m[1];
     return "en";

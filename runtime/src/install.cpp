@@ -692,10 +692,10 @@ bool installed(std::string* what) {
     std::ifstream f("work/wiidata/import.txt");
     std::string id, sha, name;
     if (!(f >> id >> sha >> name)) {
-        if (what) *what = "Not imported";
+        if (what) what->clear();
         return false;
     }
-    if (what) *what = name + " version (" + id + ") imported";
+    if (what) *what = name + " " + id;  // ("USA RGSE8P": the launcher words it)
     return true;
 }
 

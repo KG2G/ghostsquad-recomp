@@ -50,7 +50,7 @@ bool run(const Files& f);
 // files folder; sys/boot.bin must name the game (RGS...) and sys/main.dol is checked by SHA-1 (USA version known).
 // Copied into work/wiidata (the mode sets of mdl/ tex/ snd/ and sys/main.dol), recorded in work/wiidata/import.txt.
 namespace wii {
-bool installed(std::string* what = nullptr);  // what: the version imported, or why not
+bool installed(std::string* what = nullptr);  // what: the version imported, region and disc id ("USA RGSE8P")
 Progress& progress();
 void start(const std::string& folder);
 bool run(const std::string& folder);

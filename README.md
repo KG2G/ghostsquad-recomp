@@ -40,9 +40,12 @@ recompiled from.
 - **Cheats**: infinite ammo (firing modes included) and life, all mission levels, all weapons, all costumes, turbo
   fire, fast-forward.
 - **The cabinet**: free play, coins, the full test menu (settings kept like the cabinet's battery-backed memory),
-  difficulty presets, English or Japanese.
-- **Launcher** with game file install, settings and an update check; a pause menu in the game. Both in English,
-  German, French, Spanish, Italian or Japanese.
+  difficulty presets.
+- **Languages**: the launcher, the pause menu and the game's subtitles in English, German, French, Spanish, Italian,
+  Korean, Russian or Simplified Chinese (the subtitles through an optional language pack, downloaded from
+  [ghostsquad-recomp-translations](https://github.com/KG2G/ghostsquad-recomp-translations)); Japanese plays the game's
+  own Japanese version.
+- **Launcher** with game file install, settings and an update check; a pause menu in the game.
 
 ## System requirements
 
@@ -104,9 +107,11 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
   game's own cursor or a custom image per player; size, colours), Sinden lightgun border.
 - **Sound**: sound on / off, master volume, music volume and sound effects volume.
 - **Game**: game mode (Arcade; Training, Ninja and Paradise once the Wii files are imported), free play, a difficulty preset (Very easy to Very hard, or Custom: the test menu's enemy (Easy / Normal /
-  Hard) and life (1-7 blocks, one per normal hit) settings), attract mode sound, language (English / Japanese); they apply while playing and leave the test menu's
-  own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier). Menu language:
-  the launcher's and the pause menu's (System: the computer's; English, Deutsch, Français, Español, Italiano, 日本語).
+  Hard) and life (1-7 blocks, one per normal hit) settings), attract mode sound; they apply while playing and leave the test menu's
+  own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier).
+- **Game files**: Language: the launcher's, the pause menu's and the game's (System: the computer's; English, Deutsch,
+  Français, Español, Italiano, 日本語, 한국어, Русский, 简体中文), with its language pack for the subtitles (Download /
+  Update / Remove). Japanese plays the game's Japanese version.
 - **Cheats**: infinite ammo (the earned firing modes' rounds too), infinite life, all mission levels (Lv. 1-16),
   all weapons, all costumes (a card keeps only what its player really earned), turbo fire (hold the trigger, or a
   Turbo button), fast-forward while a key is held (Tab by default).
@@ -128,7 +133,7 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
   (Fair Input Delay: both players' shots a few frames late alike, the input delay automatic from the connection or 1-10
   frames; Host Input Authority: no delay for the host, the other player's shots a round trip late), Synced pause (on:
   either player's pause menu freezes both games; off: it opens over the running game) and the game settings for both:
-  difficulty, language, game mode (Arcade, or Ninja / Paradise when both PCs have imported the Wii files; Training
+  difficulty, game mode (Arcade, or Ninja / Paradise when both PCs have imported the Wii files; Training
   can't be played online), Display weapon and cheats. A netplay game is always free play, without IC cards or the
   calibration screen, and
   saves to its own folder (your own saves are left alone). Both PCs run the whole game in step, so the slower one sets
@@ -187,7 +192,7 @@ step 2 done).
 * **Claude (Anthropic)**: the recompiler, the runtime and most of the code
 * **Sega**: the original game. Please support official releases.
 * **Libraries**: SDL3, libepoxy, shaderc, Zydis, Dear ImGui, miniz, libchdr, volk, stb_image and SMAA
-* **Font**: Noto Sans CJK JP (Google / Adobe; SIL Open Font License 1.1, [third_party/fonts/OFL.txt](third_party/fonts/OFL.txt)), cut down to the Japanese menus' characters
+* **Fonts**: Noto Sans and Noto Sans CJK JP / KR / SC (Google / Adobe; SIL Open Font License 1.1, [third_party/fonts/OFL.txt](third_party/fonts/OFL.txt)), cut down to the characters the menus and the subtitles use
 
 ## License
 
