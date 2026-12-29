@@ -1670,7 +1670,7 @@ void frame(SDL_Window* win) {
     // GSQUAD_TRACE_WORDS_SEQ=KEYPREFIX:step (testing): window pictures every step frames while a word whose key starts with
     // KEYPREFIX shows (words that keep moving, e.g. the big MISSION START banner).
     if (static const char* sq = std::getenv("GSQUAD_TRACE_WORDS_SEQ"); sq && std::strchr(sq, ':')) {
-        static const std::string pre(sq, std::strchr(sq, ':'));
+        static const std::string pre(sq, size_t(std::strchr(sq, ':') - sq));
         static const int step = std::max(1, std::atoi(std::strchr(sq, ':') + 1));
         static int n = 0, frame = 0;
         bool on = false;
