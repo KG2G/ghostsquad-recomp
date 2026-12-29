@@ -556,6 +556,12 @@ void wii_loadout() {
     if (!on) return;
     const WiiWeapon& ww = wii_weapon();
     if (!ww.id) return;
+    if (static const bool tm = std::getenv("GSQUAD_TRACE_FIRE_MODE") != nullptr; tm) {  // (testing: player 1's rounds a pull)
+        static int last = -1;
+        const uint32_t w = player_weapon(0);
+        const int m = w && player_state(0) == 2 ? rd<int32_t>(w + 0x20) : -1;
+        if (m != last) std::fprintf(stderr, "[wii] player 1's firing mode: %d rounds a pull\n", m), last = m;
+    }
     for (int p = 0; p < kMaxPlayers; ++p) {
         if (player_state(p) == 0) continue;
         const uint32_t w = player_weapon(p);
@@ -566,7 +572,9 @@ void wii_loadout() {
         wr<uint32_t>(w + 4, ww.type);
         wr<uint32_t>(w + 8, ww.id);
         wr<int32_t>(w + 0x0C, rd<int32_t>(ww.param + 4));
-        wr<int32_t>(w + 0x20, rd<int32_t>(ww.param + 0x54));
+        // (single fire to begin with, as on the Wii: the burst / full auto in the params is the earned mode, offered
+        // by the shot selector only while the player has its rounds from the GS gauge's reward)
+        wr<int32_t>(w + 0x20, 1);
         std::fprintf(stderr, "[wii] player %d's weapon -> the mode's (Wii weapon %u)\n", p + 1, ww.id);
     }
 }
