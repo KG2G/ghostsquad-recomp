@@ -231,7 +231,7 @@ void index_pictures() {
 }
 
 // ---- Words in pictures (sprite files): which sprite says what, in which kind of lettering.
-enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint, kStamp, kNarrow };  // (kNarrow: regular, narrow)  // (kStamp: words in a tilted stamp)  // (kPrint: the printing font, tall and narrow)
+enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint, kStamp, kNarrow, kNeon, kHud };  // (kNeon: the big green words, a set look)  // (kNarrow: regular, narrow)  // (kStamp: words in a tilted stamp)  // (kPrint: the printing font, tall and narrow)
 struct Entry {
     uint8_t file;  // kSpriteFiles
     uint16_t sprite;
@@ -240,8 +240,11 @@ struct Entry {
     int8_t align = -1;  // (0 left, 1 centre, 2 right: a piece of a sentence made of pictures; -1 as measured)
 };
 constexpr const char* kSpriteFiles[] = {"spr_common.xts", "spr_game_en.xts", "spr_calibration.xts", "spr_select.xts", "spr_tutorial.xts",
-                                        "spr_card.xts"};
+                                        "spr_card.xts", "spr_anime_game.xts"};
 constexpr Entry kEntries[] = {
+    // (the big green words: MISSION over START when the player takes control, over CLEARED / ABORTED at the end)
+    {6, 80, "BIG_MISSION", kNeon}, {6, 79, "BIG_START", kNeon}, {6, 86, "BIG_CLEARED", kNeon}, {6, 87, "BIG_ABORTED", kNeon},
+    {6, 32, "MISSION_LEVEL", kHud},  // (the HUD's MISSION LEVEL, its number drawn by the game after it)
     // (the player data screen: entry, customize)
     {5, 60, "SELECT_WEAPON", kNarrow}, {5, 61, "SELECT_NAME", kNarrow}, {5, 62, "SELECT_COSTUME", kNarrow}, {5, 173, "ACCEPTING_ENTRY", kSerifUp},
     {5, 231, "PLEASE_WAIT", kSerifUp}, {5, 250, "CONFIG", kNarrow}, {5, 257, "SUBTITLES_ON", kNarrow}, {5, 258, "SUBTITLES_OFF", kNarrow},
@@ -358,6 +361,9 @@ struct Row {
     bool glow = false;  // a soft halo (see-through ink around the letters)
     float glow_col[3] = {};  // the dark ink mostly to one side: a drop shadow that way (-1, 0, 1 each), not an outline
     std::vector<std::pair<float, float>> gaps;  // wide empty runs inside the row (a number goes there)
+    bool underline = false;  // a red bar under the row, fading out to the right (the HUD's MISSION LEVEL)
+    bool inner = false;  // a thin line of its own colour between the outline and the letters
+    float inner_col[3] = {};
 };
 struct Look {
     int w = 0, h = 0;
@@ -853,6 +859,30 @@ void index_words() {
                     const float mid = (r.cap_top + r.base) / 2, half = (r.base - r.cap_top) / 2 * 0.8f;
                     r.cap_top = mid - half, r.base = mid + half;
                 }
+            if (e.style == kNeon)  // (light rim, a thin dark line inside it, the fill bright green down to near black: set, as
+                for (Row& r : s.look.rows) {  //  measuring takes the light rim for the letters)
+                    Seg sg{r.x0, r.x1, {40, 250, 130}, {0, 90, 30}};
+                    r.segs.assign(1, sg);
+                    r.outline = r.ring = true;
+                    const float rim[3] = {150, 208, 150}, line[3] = {6, 42, 20};
+                    std::copy(rim, rim + 3, r.outline_col), std::copy(rim, rim + 3, r.glow_col), std::copy(line, line + 3, r.inner_col);
+                    r.shadow[0] = r.shadow[1] = 0;
+                    r.glow = r.inner = true;
+                    r.outline_w = (r.base - r.cap_top) * 0.075f;
+                    r.gaps.clear();
+                }
+            if (e.style == kHud)  // (cream letters, a dark shadow down-right, the red bar under them: set, as measuring
+                for (Row& r : s.look.rows) {  //  takes the bar for an outline)
+                    Seg sg{r.x0, r.x1, {238, 228, 190}, {214, 210, 172}};
+                    r.segs.assign(1, sg);
+                    r.outline = true, r.ring = false, r.glow = false, r.inner = false;
+                    const float dark[3] = {17, 19, 30};
+                    std::copy(dark, dark + 3, r.outline_col);
+                    r.shadow[0] = r.shadow[1] = 1;
+                    r.outline_w = (r.base - r.cap_top) * 0.12f;
+                    r.underline = true;
+                    r.gaps.clear();
+                }
             if (s.look.rows.empty()) continue;
             if (static const bool tl = std::getenv("GSQUAD_TRACE_WORDS_LAYOUT") != nullptr; tl)
                 for (const Row& rw : s.look.rows)
@@ -1263,11 +1293,11 @@ ImFont* g_font[5] = {};  // regular (subtitles), bold, black, serif bold, serif 
 // lines a heavy condensed one, the mission orders a bold italic serif (upright on the tactic panel), the logos heavy
 // and slanted.
 ImFont* style_font(Style s) {
-    ImFont* f = s == kHeavy || s == kLogo || s == kStamp ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint ? g_font[1] : g_font[0];
+    ImFont* f = s == kHeavy || s == kLogo || s == kStamp || s == kNeon ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint || s == kHud ? g_font[1] : g_font[0];
     return f ? f : g_font[0];
 }
 // Narrower than Noto (the game's faces are condensed): its letters' width.
-float style_width(Style s) { return s == kHeavy || s == kLogo || s == kStamp ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : s == kNarrow ? 0.8f : 1.0f; }
+float style_width(Style s) { return s == kNeon ? 0.8f : s == kHud ? 0.92f : s == kHeavy || s == kLogo || s == kStamp ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : s == kNarrow ? 0.8f : 1.0f; }
 
 // The subtitle line (picture pixels -> the game's 640x480 -> the window).
 void draw_subtitle(ImDrawList* dl, const Cur& cur, const std::string& text, float gx, float gy, float gh) {
@@ -1459,7 +1489,8 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
                 const float spare = 0.0f;  // (the game fills its pictures to the edge: no more room past them)
                 if (L.align == 1) how[k] = 1, anchor[k] = (pr.x0 + pr.x1) / 2,
                                   room[k] = 2 * std::min(anchor[k], float(L.w) - anchor[k]) + 2 * spare;
-                else if (L.align == 0) how[k] = 0, anchor[k] = pr.x0, room[k] = float(L.w) - pr.x0 + spare;
+                else if (L.align == 0) how[k] = 0, anchor[k] = pr.x0,
+                                       room[k] = a.s->style == kHud ? pr.x1 - pr.x0 : float(L.w) - pr.x0 + spare;  // (kHud: the game's number follows)
                 else how[k] = 2, anchor[k] = pr.x1, room[k] = pr.x1 + spare;
             } else if (k == 0) {
                 how[k] = 2, anchor[k] = hi, room[k] = hi - std::min(lo, pr.x0);
@@ -1478,6 +1509,16 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
         const float ow = pr.outline_w > 0 ? std::clamp(pr.outline_w * row_cap / std::max(1.0f, pr.base - pr.cap_top), std::max(0.7f, row_cap * (pr.ring ? 0.07f : 0.1f)), row_cap * 0.2f)
                                           : std::max(0.7f, row_cap * 0.12f);
         const int v_row = dl->VtxBuffer.Size;
+        if (pr.underline) {  // (bright under the words' start, gone by the picture's right end or the text's, whichever is further)
+            const float x0 = pr.x0 - row_cap * 0.15f, x1 = std::max(float(L.w), pr.x0 + width(size, pieces[0]) * sq + row_cap),
+                        y0 = base - row_cap * 0.12f, y1 = base + row_cap * 0.3f;
+            const int al = int(alpha * 255.0f + 0.5f);
+            const ImU32 l = IM_COL32(int(220 * tint[0]), 0, 0, al), m = IM_COL32(int(150 * tint[0]), int(20 * tint[1]), int(30 * tint[2]), al / 2),
+                        r = IM_COL32(int(110 * tint[0]), int(30 * tint[1]), int(60 * tint[2]), 0);
+            const float xm = x0 + (x1 - x0) * 0.5f;
+            dl->AddRectFilledMultiColor(ImVec2(x0, y0), ImVec2(xm, y1), l, m, m, l);
+            dl->AddRectFilledMultiColor(ImVec2(xm, y0), ImVec2(x1, y1), m, r, r, m);
+        }
         int seg = 0;
         for (size_t k = 0; k < n; ++k) {
             const float w = width(size, pieces[k]) * sq;
@@ -1525,6 +1566,11 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
                     for (int d = 0; d < 8; ++d) {
                         static const float kDir[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {.7f, .7f}, {-.7f, .7f}, {.7f, -.7f}, {-.7f, -.7f}};
                         put(kDir[d][0] * ow, kDir[d][1] * ow, pr.outline_col, pr.outline_col);
+                    }
+                if (pr.inner)
+                    for (int d = 0; d < 8; ++d) {
+                        static const float kDir[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {.7f, .7f}, {-.7f, .7f}, {.7f, -.7f}, {-.7f, -.7f}};
+                        put(kDir[d][0] * ow * 0.4f, kDir[d][1] * ow * 0.4f, pr.inner_col, pr.inner_col);
                     }
                 put(0, 0, sg.top, sg.bot);
                 x += width(size, run) * sq;
@@ -1608,6 +1654,27 @@ void frame(SDL_Window* win) {
             gpu::request_window_shot("work/captures/" + name + ".ppm");
         }
     }
+    // GSQUAD_TRACE_WORDS_SEQ=KEYPREFIX:step (testing): window pictures every step frames while a word whose key starts with
+    // KEYPREFIX shows (words that keep moving, e.g. the big MISSION START banner).
+    if (static const char* sq = std::getenv("GSQUAD_TRACE_WORDS_SEQ"); sq && std::strchr(sq, ':')) {
+        static const std::string pre(sq, std::strchr(sq, ':'));
+        static const int step = std::max(1, std::atoi(std::strchr(sq, ':') + 1));
+        static int n = 0, frame = 0;
+        bool on = false;
+        for (const Active& a : act)  // (prefixes split by '|')
+            for (size_t i = 0; i <= pre.size();) {
+                const size_t e = std::min(pre.find('|', i), pre.size());
+                on |= e > i && !std::strncmp(a.s->key, pre.c_str() + i, e - i);
+                i = e + 1;
+            }
+        if (on && frame++ % step == 0 && n < 400) {
+            char name[96];
+            std::snprintf(name, sizeof name, "work/captures/seq_%03d.ppm", n++);
+            std::error_code ec;
+            fs::create_directories("work/captures", ec);
+            gpu::request_window_shot(name);
+        }
+    }
     if (sig == shown_sig) return;
 
     ImGuiContext* prev = ImGui::GetCurrentContext();
@@ -1642,7 +1709,38 @@ void frame(SDL_Window* win) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     if (sub) draw_subtitle(dl, cur, line->second, gx, gy, gh);
     const float shift = gpu::hud_shift_px();
+    // MISSION beside START / CLEARED / ABORTED (two pictures side by side, each copy of the banner as a pair): one line
+    // across both, centred, as a translation's words seldom fit each picture's own width.
+    std::set<const Active*> joined;
     for (const Active& a : act) {
+        if (std::strcmp(a.s->key, "BIG_MISSION") != 0) continue;
+        const Active* best = nullptr;
+        for (const Active& o : act)
+            if (!joined.count(&o) && o.q.add == a.q.add && o.q.x0 >= a.q.x0 &&
+                std::fabs((o.q.y0 + o.q.y1) - (a.q.y0 + a.q.y1)) < 0.2f * (a.q.y1 - a.q.y0) &&
+                std::fabs((o.q.y1 - o.q.y0) - (a.q.y1 - a.q.y0)) < 0.15f * (a.q.y1 - a.q.y0) && std::fabs(o.q.alpha - a.q.alpha) < 0.03f &&
+                (!std::strcmp(o.s->key, "BIG_START") || !std::strcmp(o.s->key, "BIG_CLEARED") || !std::strcmp(o.s->key, "BIG_ABORTED")) &&
+                (!best || o.q.x0 < best->q.x0))
+                best = &o;
+        const auto w1 = g_words.find(a.s->key);
+        const auto w2 = best ? g_words.find(best->s->key) : g_words.end();
+        if (!best || w1 == g_words.end() || w2 == g_words.end() || a.q.x1 - a.q.x0 < 1.0f || a.s->look.rows.empty()) continue;
+        joined.insert(&a), joined.insert(best);
+        Sprite both = *a.s;  // (MISSION's look, its picture widened to the pair at its own scale)
+        const float per_px = float(both.look.w) / (a.q.x1 - a.q.x0);
+        both.look.w = std::max(1, int(std::lround((best->q.x1 - a.q.x0) * per_px)));
+        both.look.align = 1;
+        for (Row& r : both.look.rows) {
+            r.x1 = float(both.look.w) - r.x0;
+            for (Seg& sg : r.segs) sg.x0 = r.x0, sg.x1 = r.x1;
+        }
+        Active pair = a;
+        pair.s = &both;
+        pair.q.x1 = best->q.x1;
+        draw_word(dl, pair, w1->second + " " + w2->second, gx, gy, gh / 480.0f, shift);
+    }
+    for (const Active& a : act) {
+        if (joined.count(&a)) continue;
         const auto w = g_words.find(a.s->key);
         if (w == g_words.end()) continue;
         // A layer the game adds over the word (a flash or glow: another picture of it): left out while the word itself

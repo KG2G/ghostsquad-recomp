@@ -828,7 +828,7 @@ void pack_section(float label_w) {
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {  // (the setting's help, and where the packs come from)
             char about[512];
             std::snprintf(about, sizeof about,
-                          TR("Language packs translate the game's subtitles. Without one, the game runs in English; Japanese "
+                          TR("Language packs translate the game's subtitles and on-screen words. Without one, the game runs in English; Japanese "
                              "uses the original Japanese version of the game. The translations were made for this program "
                              "(%s, licensed CC BY-NC 4.0)."),
                           "github.com/KG2G/ghostsquad-recomp-translations");
