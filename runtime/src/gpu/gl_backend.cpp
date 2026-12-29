@@ -2336,7 +2336,7 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool hud = g_cur_wide < 1.0f && !stretch && d.surf.width == 640 && d.surf.height == 480 && hud_enabled(d);
     // A translated subtitle's picture or a picture of words: left out, the translation drawn in its place (subtitles.h).
     // (A HUD piece moving out in widescreen: the translation moves with it.)
-    if (g_sub_box_on && g_draw_tex0_hash && d.tex[0].w <= 512 && d.surf.width == 640) {
+    if (g_sub_box_on && g_draw_tex0_hash && d.tex[0].w <= 1024 && d.surf.width == 640) {
         g_sub_quad.side = 0;
         g_sub_quad.add = d.blend && d.dfactor == 1;  // (GL_ONE)
         if (hud && !g_hud_sides.empty()) {
