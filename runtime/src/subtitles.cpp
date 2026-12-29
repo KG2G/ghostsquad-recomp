@@ -231,7 +231,7 @@ void index_pictures() {
 }
 
 // ---- Words in pictures (sprite files): which sprite says what, in which kind of lettering.
-enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint, kStamp, kNarrow, kNeon, kHud, kGold };  // (kGold: the entry screen's GAME START / OK)  // (kNeon: the big green words, a set look)  // (kNarrow: regular, narrow)  // (kStamp: words in a tilted stamp)  // (kPrint: the printing font, tall and narrow)
+enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint, kStamp, kNarrow, kNeon, kHud, kGold, kReload, kHollow };  // (kReload: RELOAD's gold letters; kHollow: its white outline copy)  // (kGold: the entry screen's GAME START / OK)  // (kNeon: the big green words, a set look)  // (kNarrow: regular, narrow)  // (kStamp: words in a tilted stamp)  // (kPrint: the printing font, tall and narrow)
 struct Entry {
     uint8_t file;  // kSpriteFiles
     uint16_t sprite;
@@ -246,6 +246,7 @@ constexpr Entry kEntries[] = {
     {6, 80, "BIG_MISSION", kNeon}, {6, 79, "BIG_START", kNeon}, {6, 86, "BIG_CLEARED", kNeon}, {6, 87, "BIG_ABORTED", kNeon},
     {6, 78, "TIME_UP", kNeon}, {6, 81, "YOU_GAVE_UP", kNeon}, {6, 82, "GAME_OVER", kNeon}, {6, 83, "GAME_OVER", kNeon},
     {6, 84, "CONTINUE", kNeon}, {6, 85, "CONTINUE", kNeon},
+    {6, 154, "RELOAD", kReload}, {6, 156, "RELOAD", kHollow},  // (#155 its orange glow: no letters to read, left as it is)
     {6, 32, "MISSION_LEVEL", kHud},  // (the HUD's MISSION LEVEL, its number drawn by the game after it)
     // (the player data screen: entry, customize)
     {5, 60, "SELECT_WEAPON", kNarrow}, {5, 61, "SELECT_NAME", kNarrow}, {5, 62, "SELECT_COSTUME", kNarrow}, {5, 173, "ACCEPTING_ENTRY", kSerifUp},
@@ -364,6 +365,7 @@ struct Row {
     float glow_col[3] = {};  // the dark ink mostly to one side: a drop shadow that way (-1, 0, 1 each), not an outline
     std::vector<std::pair<float, float>> gaps;  // wide empty runs inside the row (a number goes there)
     bool underline = false;  // a red bar under the row, fading out to the right (the HUD's MISSION LEVEL)
+    bool hollow = false;  // only the outline (no letters filled in)
     bool inner = false;  // a thin line of its own colour between the outline and the letters
     float inner_col[3] = {};
 };
@@ -873,6 +875,18 @@ void index_words() {
                     r.outline_w = (r.base - r.cap_top) * 0.075f;
                     r.gaps.clear();
                 }
+            if (e.style == kReload || e.style == kHollow)  // (white to gold, a dark red edge and shadow; or a white outline only)
+                for (Row& r : s.look.rows) {
+                    Seg sg{r.x0, r.x1, {255, 250, 238}, {220, 162, 22}};
+                    r.segs.assign(1, sg);
+                    r.outline = r.ring = true, r.glow = r.inner = false;
+                    const float red[3] = {104, 10, 8}, white[3] = {255, 255, 255};
+                    std::copy(e.style == kHollow ? white : red, (e.style == kHollow ? white : red) + 3, r.outline_col);
+                    r.shadow[0] = 0, r.shadow[1] = e.style == kHollow ? 0.0f : 1.0f;
+                    r.outline_w = (r.base - r.cap_top) * (e.style == kHollow ? 0.05f : 0.08f);
+                    r.hollow = e.style == kHollow;
+                    r.gaps.clear();
+                }
             if (e.style == kGold)  // (gold to orange, a dark outline, a soft light glow outside it: set)
                 for (Row& r : s.look.rows) {
                     Seg sg{r.x0, r.x1, {255, 204, 44}, {232, 148, 12}};
@@ -1306,11 +1320,11 @@ ImFont* g_font[5] = {};  // regular (subtitles), bold, black, serif bold, serif 
 // lines a heavy condensed one, the mission orders a bold italic serif (upright on the tactic panel), the logos heavy
 // and slanted.
 ImFont* style_font(Style s) {
-    ImFont* f = s == kHeavy || s == kLogo || s == kStamp || s == kNeon ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint || s == kHud || s == kGold ? g_font[1] : g_font[0];
+    ImFont* f = s == kHeavy || s == kLogo || s == kStamp || s == kNeon || s == kReload || s == kHollow ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint || s == kHud || s == kGold ? g_font[1] : g_font[0];
     return f ? f : g_font[0];
 }
 // Narrower than Noto (the game's faces are condensed): its letters' width.
-float style_width(Style s) { return s == kNeon ? 0.8f : s == kHud ? 0.92f : s == kGold ? 0.95f : s == kHeavy || s == kLogo || s == kStamp ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : s == kNarrow ? 0.8f : 1.0f; }
+float style_width(Style s) { return s == kNeon || s == kReload || s == kHollow ? 0.8f : s == kHud ? 0.92f : s == kGold ? 0.95f : s == kHeavy || s == kLogo || s == kStamp ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : s == kNarrow ? 0.8f : 1.0f; }
 
 // The subtitle line (picture pixels -> the game's 640x480 -> the window).
 void draw_subtitle(ImDrawList* dl, const Cur& cur, const std::string& text, float gx, float gy, float gh) {
@@ -1585,7 +1599,7 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
                         static const float kDir[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {.7f, .7f}, {-.7f, .7f}, {.7f, -.7f}, {-.7f, -.7f}};
                         put(kDir[d][0] * ow * 0.4f, kDir[d][1] * ow * 0.4f, pr.inner_col, pr.inner_col);
                     }
-                put(0, 0, sg.top, sg.bot);
+                if (!pr.hollow) put(0, 0, sg.top, sg.bot);
                 x += width(size, run) * sq;
                 if (e < pieces[k].size()) ++seg;
                 c = e + 1;
