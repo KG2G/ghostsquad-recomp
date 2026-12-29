@@ -237,8 +237,10 @@ struct Entry {
     const char* key;
     Style style;
 };
-constexpr const char* kSpriteFiles[] = {"spr_common.xts", "spr_game_en.xts"};
+constexpr const char* kSpriteFiles[] = {"spr_common.xts", "spr_game_en.xts", "spr_calibration.xts"};
 constexpr Entry kEntries[] = {
+    // (the aim calibration screen)
+    {2, 1, "CALIB_HINT", kSans}, {2, 2, "CALIB_TITLE", kSans}, {2, 11, "PRESS_START_TO_SKIP", kHeavy}, {2, 14, "CALIBRATION", kHeavy},
     {0, 0, "CARD_CANT_USE", kCard}, {0, 13, "CONTINUE", kHeavy}, {0, 14, "SKIP_PROMPT", kHeavy},
     {0, 15, "CARD_READING", kCard}, {0, 17, "CARD_COUNT_LOW", kCard}, {0, 19, "CARD_TAKE_WITH_YOU", kCard},
     {0, 21, "CARD_ACCEPTING", kCard}, {0, 22, "CARD_TAKE_OUT", kCard}, {0, 24, "CARD_EXPIRED", kCard},
