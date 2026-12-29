@@ -1698,7 +1698,7 @@ std::vector<float> g_draw_vx;       // each vertex's x (640x480)
 // A flat 2D piece of an atlas whose edges must not take in the texels around it (set per draw, read by setup_draw):
 // the sniper scope's surround -- its strips and ring quarters meet edge to edge, and above 1x the linear filter blended
 // the atlas's transparent neighbours into each piece's border: lighter lines at every join.
-int g_uv_clamp_on = 0;  // the draw's shape fits: 1 an edge strip, 2 a ring quarter (the texture is checked in setup_draw)
+int g_uv_clamp_on = 0;  // the draw's shape fits: 1 an edge strip, 2 a ring quarter, 3 a band tile (the texture is checked in setup_draw)
 float g_uv_clamp[4] = {};
 size_t g_draw_vertices = 0;
 int32_t g_hud_base = 0;
@@ -2463,7 +2463,8 @@ void setup_draw(const DrawState& d, dev::Program prog) {
         u.native_snap[0] = float(g_scale) * float(d.surf.scale_x);
         u.native_snap[1] = g_cur_wide < 1.0f ? float(g_cur_gw - g_cur_native_w * g_scale) / 2.0f : 0.0f;
     }
-    if ((g_uv_clamp_on == 1 && g_draw_tex0_hash == kGsLifePanel) || (g_uv_clamp_on == 2 && g_draw_tex0_hash == kGsPanelAtlas2))
+    if ((g_uv_clamp_on == 1 && g_draw_tex0_hash == kGsLifePanel) || (g_uv_clamp_on == 2 && g_draw_tex0_hash == kGsPanelAtlas2) ||
+        (g_uv_clamp_on == 3 && g_draw_tex0_hash == 0xa971cb7bc7cfd0f0ull))
         std::memcpy(u.uv_clamp, g_uv_clamp, sizeof u.uv_clamp);
     g_uv_clamp_on = 0;
     std::memcpy(u.bump_mat, &d.bump_mat[0][0], sizeof u.bump_mat);
@@ -3331,8 +3332,11 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
         // (the scope's pieces: the full-height edge strips, the ring quarters ~100-256 pixels a side)
         const bool strip = y0 <= 0.5f && y1 >= 479.5f && x1 - x0 <= 40.0f && (x1 <= 64.5f || x0 >= 575.5f);
         const bool ring = x1 - x0 >= 90.0f && y1 - y0 >= 90.0f && x1 - x0 <= 260.0f && y1 - y0 <= 300.0f;
-        if (strip || ring) {
-            g_uv_clamp_on = strip ? 1 : 2;
+        // (the mission select's red band: tiles of one atlas sprite side by side; linear filtering above 1x pulls in the
+        // atlas's clear texels at each join -> a gap in the stripes)
+        const bool band = y0 >= 380.0f && x1 - x0 <= 200.0f;
+        if (strip || ring || band) {
+            g_uv_clamp_on = strip ? 1 : ring ? 2 : 3;
             g_uv_clamp[0] = u0; g_uv_clamp[1] = v0; g_uv_clamp[2] = u1; g_uv_clamp[3] = v1;
         }
     }

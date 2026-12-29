@@ -5,6 +5,7 @@
 #include <miniz.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -230,15 +231,25 @@ void index_pictures() {
 }
 
 // ---- Words in pictures (sprite files): which sprite says what, in which kind of lettering.
-enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint };  // (kPrint: the printing font, tall and narrow)
+enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint, kStamp };  // (kStamp: words in a tilted stamp)  // (kPrint: the printing font, tall and narrow)
 struct Entry {
     uint8_t file;  // kSpriteFiles
     uint16_t sprite;
     const char* key;
     Style style;
 };
-constexpr const char* kSpriteFiles[] = {"spr_common.xts", "spr_game_en.xts", "spr_calibration.xts"};
+constexpr const char* kSpriteFiles[] = {"spr_common.xts", "spr_game_en.xts", "spr_calibration.xts", "spr_select.xts", "spr_tutorial.xts"};
 constexpr Entry kEntries[] = {
+    // (mission select)
+    {3, 10, "CHOOSE_LEVEL", kHeavy}, {3, 87, "CHOOSE_LEVEL", kHeavy}, {3, 92, "CHOOSE_LEVEL_LINE", kSans},
+    {3, 11, "MISSION_SELECT", kHeavy}, {3, 12, "CHOOSE_MISSION", kSans}, {3, 13, "MISSION_LEVEL_SELECT", kHeavy},
+    {3, 27, "MISSION_3", kHeavy}, {3, 28, "MISSION_2", kHeavy}, {3, 29, "MISSION_1", kHeavy},
+    {3, 34, "NAME_JUNGLE_BREAK", kSans}, {3, 36, "NAME_AIRFORCE_ONE", kSans}, {3, 38, "NAME_GRAND_VILLA", kSans},
+    {3, 75, "ACHIEVEMENT_RATE", kSans}, {3, 89, "NOT_AVAILABLE", kHeavy}, {3, 78, "STAMP_CLEAR", kStamp}, {3, 91, "STAMP_ABORTED", kStamp},
+    // (the tutorial)
+    {4, 10, "TUT_ACTION_BUTTON", kSans}, {4, 12, "TUT_PULL_THE", kSans}, {4, 13, "TUT_USE_ACTION", kSans},
+    {4, 15, "TUT_SHOT_MODE", kSans}, {4, 17, "TUT_GRIPS", kSans}, {4, 27, "SHOOTING_STANCE", kHeavy},
+    {4, 37, "TUT_SIGHT_STABLE", kSans}, {4, 39, "SHOT_SELECTOR", kHeavy}, {4, 44, "ACTION_BUTTON", kHeavy},
     // (the aim calibration screen)
     {2, 1, "CALIB_HINT", kSans}, {2, 2, "CALIB_TITLE", kSans}, {2, 11, "PRESS_START_TO_SKIP", kHeavy}, {2, 14, "CALIBRATION", kHeavy},
     {0, 0, "CARD_CANT_USE", kCard}, {0, 13, "CONTINUE", kHeavy}, {0, 14, "SKIP_PROMPT", kHeavy},
@@ -350,6 +361,9 @@ struct Sprite {
     float tol_u, tol_v;    // (1.5 texels)
     Look look;
     bool printed = false;  // a phrase the game prints letter by letter (its font's glyphs hidden, not a sprite)
+    // (a stamp: its frame without the words, drawn under ours; the words' tilt, radians)
+    std::shared_ptr<gpu::dev::UiTexture> frame;
+    float angle = 0;
 };
 std::unordered_map<uint64_t, std::vector<Sprite>> g_word_tex;  // by texture content hash (loader thread, then read-only)
 std::atomic<bool> g_words_ready{false};
@@ -610,6 +624,110 @@ Look analyse(const uint8_t* px, int w, int h) {
     return L;
 }
 
+// A stamp (words inside a tilted frame, see-through between): `pic` becomes its words turned upright (to measure), `frame`
+// the frame alone (a texture of its own), `angle` the tilt. The frame: the widest piece of solid ink; inside it: what
+// can't be reached from the picture's edge without crossing the frame.
+void split_stamp(std::vector<uint8_t>& pic, int w, int h, std::shared_ptr<gpu::dev::UiTexture>& frame, float& angle) {
+    const size_t n = size_t(w) * size_t(h);
+    std::vector<int> comp(n, -1);
+    std::vector<size_t> size_of, stack;
+    std::vector<std::array<int, 4>> box;  // each piece's x0, y0, x1, y1
+    auto around = [&](size_t c, auto&& f) {
+        const int x = int(c % size_t(w)), y = int(c / size_t(w));
+        if (x > 0) f(c - 1);
+        if (x + 1 < w) f(c + 1);
+        if (y > 0) f(c - size_t(w));
+        if (y + 1 < h) f(c + size_t(w));
+    };
+    for (size_t i = 0; i < n; ++i) {
+        if (comp[i] >= 0 || pic[i * 4 + 3] <= 100) continue;
+        const int id = int(size_of.size());
+        size_of.push_back(0);
+        box.push_back({w, h, -1, -1});
+        stack.push_back(i), comp[i] = id;
+        while (!stack.empty()) {
+            const size_t c = stack.back();
+            stack.pop_back();
+            ++size_of[size_t(id)];
+            std::array<int, 4>& bx = box[size_t(id)];
+            const int cx = int(c % size_t(w)), cy = int(c / size_t(w));
+            bx[0] = std::min(bx[0], cx), bx[1] = std::min(bx[1], cy), bx[2] = std::max(bx[2], cx), bx[3] = std::max(bx[3], cy);
+            around(c, [&](size_t m) {
+                if (comp[m] < 0 && pic[m * 4 + 3] > 100) comp[m] = id, stack.push_back(m);
+            });
+        }
+    }
+    if (size_of.empty()) return;
+    // (the frame: the piece spanning the most -- the words, joined by their outlines, can hold more ink than a thin frame)
+    int fr = 0;
+    for (size_t k = 1; k < box.size(); ++k) {
+        auto area = [&](size_t q) { return long(box[q][2] - box[q][0]) * long(box[q][3] - box[q][1]); };
+        if (area(k) > area(size_t(fr))) fr = int(k);
+    }
+    std::vector<uint8_t> out(n, 0);  // 1: outside the frame
+    for (int x = 0; x < w; ++x) stack.push_back(size_t(x)), stack.push_back(size_t(h - 1) * size_t(w) + size_t(x));
+    for (int y = 0; y < h; ++y) stack.push_back(size_t(y) * size_t(w)), stack.push_back(size_t(y) * size_t(w) + size_t(w - 1));
+    while (!stack.empty()) {
+        const size_t c = stack.back();
+        stack.pop_back();
+        if (out[c] || comp[c] == fr) continue;
+        out[c] = 1;
+        around(c, [&](size_t m) { if (!out[m] && comp[m] != fr) stack.push_back(m); });
+    }
+    auto inner = [&](size_t i) { return !out[i] && comp[i] != fr; };
+    // The inside's tilt: its long axis (principal axis of its pixels).
+    double sx = 0, sy = 0, cnt = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (inner(i)) sx += double(i % size_t(w)), sy += double(i / size_t(w)), ++cnt;
+    if (cnt < 50) return;
+    const double mx = sx / cnt, my = sy / cnt;
+    double xx = 0, yy = 0, xy = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (inner(i)) {
+            const double dx = double(i % size_t(w)) - mx, dy = double(i / size_t(w)) - my;
+            xx += dx * dx, yy += dy * dy, xy += dx * dy;
+        }
+    angle = float(0.5 * std::atan2(2 * xy, xx - yy));
+    auto tex = std::make_shared<gpu::dev::UiTexture>();
+    static int next_id = 1 << 21;
+    tex->id = next_id++, tex->w = w, tex->h = h, tex->version = (1ull << 41) + uint64_t(tex->id);
+    tex->px.resize(n);
+    std::vector<uint8_t> words(n * 4, 0);
+    for (size_t i = 0; i < n; ++i) {
+        const uint8_t* c = &pic[i * 4];
+        tex->px[i] = inner(i) ? 0u : uint32_t(c[0]) | uint32_t(c[1]) << 8 | uint32_t(c[2]) << 16 | uint32_t(c[3]) << 24;
+        if (inner(i)) std::memcpy(&words[i * 4], c, 4);
+    }
+    frame = std::move(tex);
+    // The words turned upright (about the picture's middle, as ours are turned back), to measure their look.
+    const float ca = std::cos(angle), sa = std::sin(angle), cx = float(w) / 2, cy = float(h) / 2;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float dx = float(x) - cx, dy = float(y) - cy;
+            const int ux = int(std::lround(cx + dx * ca - dy * sa)), uy = int(std::lround(cy + dx * sa + dy * ca));
+            uint8_t* o = &pic[(size_t(y) * size_t(w) + size_t(x)) * 4];
+            if (ux < 0 || uy < 0 || ux >= w || uy >= h) std::memset(o, 0, 4);
+            else std::memcpy(o, &words[(size_t(uy) * size_t(w) + size_t(ux)) * 4], 4);
+        }
+    // Its lines touch (outlines, shadows): cut them apart where the letters' bright ink thins out, so they measure as rows.
+    std::vector<int> bright(size_t(h), 0);
+    int ytop = h, ybot = -1;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* c = &pic[(size_t(y) * size_t(w) + size_t(x)) * 4];
+            if (c[3] > 100 && std::max({c[0], c[1], c[2]}) > 120) ++bright[size_t(y)], ytop = std::min(ytop, y), ybot = std::max(ybot, y);
+        }
+    if (ybot - ytop < 20) return;
+    int peak = 0;
+    for (int y = ytop; y <= ybot; ++y) peak = std::max(peak, bright[size_t(y)]);
+    int cut = -1;
+    for (int y = ytop + (ybot - ytop) * 3 / 10; y <= ytop + (ybot - ytop) * 7 / 10; ++y)
+        if (bright[size_t(y)] * 4 < peak && (cut < 0 || bright[size_t(y)] < bright[size_t(cut)])) cut = y;
+    if (cut >= 0)  // (analyse() parts rows at 2 empty lines or more)
+        for (int y = std::max(0, cut - 1); y <= std::min(h - 1, cut + 1); ++y)
+            for (int x = 0; x < w; ++x) pic[(size_t(y) * size_t(w) + size_t(x)) * 4 + 3] = 0;
+}
+
 // The translated sprites' pictures in the game's sprite files: each file holds textures (an XPR) and sprite records
 // {texture, 0, u0, v0, u1, v1, x0, y0, x1, y1 (u16)}; the textures hashed as the renderer will see them.
 void index_words() {
@@ -650,8 +768,38 @@ void index_words() {
             for (int y = y0; y < y1; ++y)
                 std::memcpy(&pic[size_t(y - y0) * size_t(x1 - x0) * 4], &t.rgba[(size_t(t.h - 1 - y) * size_t(t.w) + size_t(x0)) * 4],
                             size_t(x1 - x0) * 4);
+            std::shared_ptr<gpu::dev::UiTexture> frame_tex;
+            float angle = 0;
+            if (e.style == kStamp) {
+                split_stamp(pic, x1 - x0, y1 - y0, frame_tex, angle);
+                // GSQUAD_TRACE_STAMP=dir (testing): the stamp's words turned upright and its frame, as pictures (PAM)
+                if (const char* td = std::getenv("GSQUAD_TRACE_STAMP"); td && *td && frame_tex) {
+                    auto save = [&](const std::string& name, const uint8_t* px) {
+                        std::ofstream o(std::string(td) + "/" + e.key + name + ".pam", std::ios::binary);
+                        o << "P7\nWIDTH " << (x1 - x0) << "\nHEIGHT " << (y1 - y0) << "\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n";
+                        o.write(reinterpret_cast<const char*>(px), std::streamsize(size_t(x1 - x0) * size_t(y1 - y0) * 4));
+                    };
+                    save("_words", pic.data());
+                    save("_frame", reinterpret_cast<const uint8_t*>(frame_tex->px.data()));
+                    std::fprintf(stderr, "[subtitles] stamp %s angle %.1f deg\n", e.key, double(angle) * 57.29578);
+                }
+            }
             Sprite s{e.key, e.style, f32(r + 8), f32(r + 12), f32(r + 16), f32(r + 20), 1.5f / float(t.w), 1.5f / float(t.h),
                      analyse(pic.data(), x1 - x0, y1 - y0)};
+            s.frame = std::move(frame_tex), s.angle = angle;
+            if (e.style == kStamp)  // (its lines are one size and look; the lower ones, shaded darker, measure worse)
+                for (size_t k = 1; k < s.look.rows.size(); ++k) {
+                    const Row& r0 = s.look.rows[0];
+                    Row& r = s.look.rows[k];
+                    r.cap_top = r.y0 + (r0.cap_top - r0.y0), r.base = r.cap_top + (r0.base - r0.cap_top);
+                    r.outline = r0.outline, r.ring = r0.ring, r.outline_w = r0.outline_w, r.lower = r0.lower;
+                    std::memcpy(r.outline_col, r0.outline_col, sizeof r.outline_col), std::memcpy(r.shadow, r0.shadow, sizeof r.shadow);
+                }
+            if (e.style == kStamp && s.look.rows.size() > 1)  // (lines packed tight: a little smaller, for accents between them)
+                for (Row& r : s.look.rows) {
+                    const float mid = (r.cap_top + r.base) / 2, half = (r.base - r.cap_top) / 2 * 0.8f;
+                    r.cap_top = mid - half, r.base = mid + half;
+                }
             if (s.look.rows.empty()) continue;
             if (static const bool tl = std::getenv("GSQUAD_TRACE_WORDS_LAYOUT") != nullptr; tl)
                 for (const Row& rw : s.look.rows)
@@ -1047,11 +1195,11 @@ ImFont* g_font[5] = {};  // regular (subtitles), bold, black, serif bold, serif 
 // lines a heavy condensed one, the mission orders a bold italic serif (upright on the tactic panel), the logos heavy
 // and slanted.
 ImFont* style_font(Style s) {
-    ImFont* f = s == kHeavy || s == kLogo ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint ? g_font[1] : g_font[0];
+    ImFont* f = s == kHeavy || s == kLogo || s == kStamp ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint ? g_font[1] : g_font[0];
     return f ? f : g_font[0];
 }
 // Narrower than Noto (the game's faces are condensed): its letters' width.
-float style_width(Style s) { return s == kHeavy || s == kLogo ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : 1.0f; }
+float style_width(Style s) { return s == kHeavy || s == kLogo || s == kStamp ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : 1.0f; }
 
 // The subtitle line (picture pixels -> the game's 640x480 -> the window).
 void draw_subtitle(ImDrawList* dl, const Cur& cur, const std::string& text, float gx, float gy, float gh) {
@@ -1152,7 +1300,9 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
     const Look& L = a.s->look;
     ImFont* font = style_font(a.s->style);
     const float kx = (a.q.x1 - a.q.x0) / float(L.w), ky = (a.q.y1 - a.q.y0) / float(L.h);  // picture -> game pixels
-    const float K = std::max(0.25f, ky * scale);  // picture -> window pixels (the letters drawn at the window's size)
+    // Picture -> window pixels. The letters are made at no more than 1.5 times the picture's own size and scaled up
+    // with it (the game's pictures are small and drawn enlarged: soft, not sharp at the window's size).
+    const float K = std::max(0.25f, std::min(ky * scale, ky * 1.5f));
     ImFontBaked* baked = font->GetFontBaked(100.0f);
     const ImFontGlyph* H = baked ? baked->FindGlyph('H') : nullptr;
     const float cap_r = H && H->Y1 > H->Y0 ? (H->Y1 - H->Y0) / 100.0f : 0.52f, base_r = H ? H->Y1 / 100.0f : 0.78f;
@@ -1164,6 +1314,10 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
     const float alpha = std::clamp(a.q.alpha, 0.0f, 1.0f);
     const float tint[3] = {std::clamp(a.q.rgb[0], 0.0f, 1.0f), std::clamp(a.q.rgb[1], 0.0f, 1.0f), std::clamp(a.q.rgb[2], 0.0f, 1.0f)};
     const int v_first = dl->VtxBuffer.Size;
+    if (a.s->frame)  // (a stamp: its frame, then our words over it)
+        dl->AddImage(ImTextureRef(ImTextureID(a.s->frame->id)), ImVec2(0, 0), ImVec2(float(L.w), float(L.h)), ImVec2(0, 0), ImVec2(1, 1),
+                     IM_COL32(255, 255, 255, int(std::clamp(a.q.alpha, 0.0f, 1.0f) * 255.0f + 0.5f)));
+    const int v_text = dl->VtxBuffer.Size;
     const std::vector<std::string> trows = split(text, '\n');
     const size_t nt = trows.size(), np = L.rows.size();
     // Where each row goes: its baseline and capital height.
@@ -1218,7 +1372,9 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
         for (size_t k = 0; k < n; ++k) {
             const float lo = k == 0 ? 0.0f : slots[k - 1].second + (inner(k - 1) ? gap_pad : 0.0f);
             const float hi = k + 1 == n ? float(L.w) : slots[k].first - (inner(k) ? gap_pad : 0.0f);
-            if (n == 1) {
+            if (n == 1 && a.s->frame) {  // (a stamp: inside its frame, as wide as the game's words)
+                how[k] = 1, anchor[k] = (pr.x0 + pr.x1) / 2, room[k] = (pr.x1 - pr.x0) * 1.05f;
+            } else if (n == 1) {
                 const float spare = 0.0f;  // (the game fills its pictures to the edge: no more room past them)
                 if (L.align == 1) how[k] = 1, anchor[k] = (pr.x0 + pr.x1) / 2,
                                   room[k] = 2 * std::min(anchor[k], float(L.w) - anchor[k]) + 2 * spare;
@@ -1264,13 +1420,17 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
                     }
                 };
                 if (pr.glow) {
-                    for (int d = 0; d < 16; ++d) {
-                        const float an = float(d) * 0.3927f, rr = (d & 1 ? 3.0f : 1.6f) * ow;
-                        const int v0 = dl->VtxBuffer.Size;
-                        put(std::cos(an) * rr, std::sin(an) * rr, pr.glow_col, pr.glow_col);
-                        for (int v = v0; v < dl->VtxBuffer.Size; ++v) {
-                            ImU32& c = dl->VtxBuffer[v].col;
-                            c = (c & 0x00FFFFFFu) | (ImU32(float(c >> 24) * 0.22f) << 24);
+                    // (rings of faint copies, thicker near the letters: a smooth halo, not separate copies showing)
+                    for (int ring = 0; ring < 5; ++ring) {
+                        const float rr = (0.7f + 0.6f * float(ring)) * ow, fade = 0.17f * (1.0f - 0.16f * float(ring));
+                        for (int d = 0; d < 16; ++d) {
+                            const float an = (float(d) + (ring & 1 ? 0.5f : 0.0f)) * 0.3927f;
+                            const int v0 = dl->VtxBuffer.Size;
+                            put(std::cos(an) * rr, std::sin(an) * rr, pr.glow_col, pr.glow_col);
+                            for (int v = v0; v < dl->VtxBuffer.Size; ++v) {
+                                ImU32& c = dl->VtxBuffer[v].col;
+                                c = (c & 0x00FFFFFFu) | (ImU32(float(c >> 24) * fade) << 24);
+                            }
                         }
                     }
                 }
@@ -1293,6 +1453,14 @@ void draw_word(ImDrawList* dl, const Active& a, const std::string& text, float g
         }
         if (shear != 0.0f)
             for (int v = v_row; v < dl->VtxBuffer.Size; ++v) dl->VtxBuffer[v].pos.x += (base - dl->VtxBuffer[v].pos.y) * shear;
+    }
+    if (a.s->angle != 0.0f) {  // (a stamp's words: tilted as its were, about the middle)
+        const float ca = std::cos(a.s->angle), sa = std::sin(a.s->angle), cx = float(L.w) / 2, cy = float(L.h) / 2;
+        for (int v = v_text; v < dl->VtxBuffer.Size; ++v) {
+            ImVec2& q = dl->VtxBuffer[v].pos;
+            const float dx = q.x - cx, dy = q.y - cy;
+            q = ImVec2(cx + dx * ca - dy * sa, cy + dx * sa + dy * ca);
+        }
     }
     for (int v = v_first; v < dl->VtxBuffer.Size; ++v) {  // (picture pixels -> game pixels -> window)
         ImVec2& q = dl->VtxBuffer[v].pos;
@@ -1436,6 +1604,8 @@ void frame(SDL_Window* win) {
             t->SetStatus(ImTextureStatus_Destroyed);
         }
     }
+    for (const Active& a : act)  // (stamps' frames)
+        if (a.s->frame) g_textures[a.s->frame->id] = a.s->frame;
     const ImDrawData* dd = ImGui::GetDrawData();
     auto d = std::make_shared<gpu::dev::UiDraw>();
     static_assert(sizeof(ImDrawVert) == sizeof(gpu::dev::UiVert) && sizeof(ImDrawIdx) == sizeof(uint16_t));
