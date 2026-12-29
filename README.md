@@ -41,10 +41,10 @@ recompiled from.
   fire, fast-forward.
 - **The cabinet**: free play, coins, the full test menu (settings kept like the cabinet's battery-backed memory),
   difficulty presets.
-- **Languages**: the launcher, the pause menu and the game's subtitles in English, German, French, Spanish, Italian,
-  Korean, Russian or Simplified Chinese (the subtitles through an optional language pack, downloaded from
-  [ghostsquad-recomp-translations](https://github.com/KG2G/ghostsquad-recomp-translations)); Japanese plays the game's
-  own Japanese version.
+- **Languages**: the launcher, the pause menu and the game's subtitles and on-screen text in English, German, French,
+  Spanish, Italian, Korean, Russian or Simplified Chinese (the game's through an optional language pack, downloaded
+  from [ghostsquad-recomp-translations](https://github.com/KG2G/ghostsquad-recomp-translations), drawn in the game's
+  own style); Japanese plays the game's own Japanese version.
 - **Launcher** with game file install, settings and an update check; a pause menu in the game.
 
 ## System requirements
@@ -110,7 +110,7 @@ Optional: the Wii version's extra modes, made from your own copy of **Ghost Squa
   Hard) and life (1-7 blocks, one per normal hit) settings), attract mode sound; they apply while playing and leave the test menu's
   own settings alone. IC cards: on / off and each player's card (a new card, or one made earlier).
 - **Game files**: Language: the launcher's, the pause menu's and the game's (System: the computer's; English, Deutsch,
-  Français, Español, Italiano, 日本語, 한국어, Русский, 简体中文), with its language pack for the subtitles (Download /
+  Français, Español, Italiano, 日本語, 한국어, Русский, 简体中文), with its language pack for the subtitles and on-screen text (Download /
   Update / Remove). Japanese plays the game's Japanese version.
 - **Cheats**: infinite ammo (the earned firing modes' rounds too), infinite life, all mission levels (Lv. 1-16),
   all weapons, all costumes (a card keeps only what its player really earned), turbo fire (hold the trigger, or a
