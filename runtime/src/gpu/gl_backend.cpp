@@ -1683,8 +1683,8 @@ int zone_side(float x0, float y0, float x1, float y1) {
 // Per-vertex sides for the draw being set up (GPU path: from pgraph; CPU path: here),
 // read by the vertex shader from an SSBO at gl_VertexID - uHudBase.
 u64 g_draw_tex0_hash = 0;  // content hash of stage 0's texture for the draw being set up
-bool g_sub_box_on = false;  // the draw is a CPU-path quad: g_sub_box = its x0, y0, x1, y1 and vertex alpha
-float g_sub_box[5] = {};
+bool g_sub_box_on = false;  // the draw is a CPU-path quad: g_sub_quad = its box, texture box, colour
+subtitles::Quad g_sub_quad;
 // alias_texture(): changed texture hash -> the shipped texture's (few; set once from the game thread)
 std::array<std::atomic<u64>, 8> g_alias_from{}, g_alias_to{};
 std::atomic<int> g_aliases{0};
@@ -2306,11 +2306,6 @@ void setup_draw(const DrawState& d, dev::Program prog) {
     const bool full_read = (stretch && (g_cur_wide < 1.0f || copies_wide)) || screen_effect || feedback_sprites;
     u.wide = full_read ? -1.0f : g_cur_wide;
     if (d.surf.width == 640 && d.surf.height == 480) note_game_cursor(d);
-    // A translated subtitle's picture: left out, the translation drawn in its place (subtitles.h).
-    if (g_sub_box_on && g_draw_tex0_hash && d.tex[0].w <= 512 && d.surf.width == 640 &&
-        subtitles::hide(g_draw_tex0_hash, g_sub_box[0], g_sub_box[1], g_sub_box[2], g_sub_box[3], g_sub_box[4]))
-        g_skip_draw = true;
-    g_sub_box_on = false;  // (once: the next draw may not come through the CPU path)
     // Training's Combat Exercise is one player's: the other's status line ("PRESS START BUTTON" in their bottom corner)
     // is left out.
     if (const unsigned hs = g_hide_status.load(std::memory_order_relaxed);
@@ -2339,6 +2334,24 @@ void setup_draw(const DrawState& d, dev::Program prog) {
             if (h == g_draw_tex0_hash || (d.tex_used > 0 && d.tex[0].enabled && h == d.tex[0].base)) g_skip_draw = true;
     }
     const bool hud = g_cur_wide < 1.0f && !stretch && d.surf.width == 640 && d.surf.height == 480 && hud_enabled(d);
+    // A translated subtitle's picture or a picture of words: left out, the translation drawn in its place (subtitles.h).
+    // (A HUD piece moving out in widescreen: the translation moves with it.)
+    if (g_sub_box_on && g_draw_tex0_hash && d.tex[0].w <= 512 && d.surf.width == 640) {
+        g_sub_quad.side = 0;
+        g_sub_quad.add = d.blend && d.dfactor == 1;  // (GL_ONE)
+        if (hud && !g_hud_sides.empty()) {
+            const float s = g_hud_sides[0];
+            g_sub_quad.side = s < -0.5f ? -1 : (s > 0.5f && s < 1.5f) ? 1 : 0;
+        }
+        if (subtitles::hide(g_draw_tex0_hash, g_sub_quad)) g_skip_draw = true;
+    }
+    else if (static const bool tm = std::getenv("GSQUAD_TRACE_WORDS_MISS") != nullptr; tm && g_draw_tex0_hash && subtitles::word_texture(g_draw_tex0_hash)) {
+        static int n = 0;
+        if (n++ < 300)
+            std::fprintf(stderr, "[subtitles] words texture %016llx drawn another way: cpu quad %d box %.0f,%.0f-%.0f,%.0f flat %d verts %u\n",
+                         (unsigned long long)g_draw_tex0_hash, g_sub_box_on, d.bx0, d.by0, d.bx1, d.by1, d.flat2d, unsigned(g_draw_vertices));
+    }
+    g_sub_box_on = false;  // (once: the next draw may not come through the CPU path)
     // HOLD YOUR FIRE (score font, status line) moved out to the edge stays hidden until the cutscene's black bar is
     // behind it: as the bars leave (OPERATION ...) it lingers a moment, over the HUD panels already at the edges.
     if (hud && g_draw_tex0_hash == kScoreFont && status_line_draw(g_draw_tex0_hash, g_draw_tris) && !bar_behind(g_draw_tris))
@@ -3280,13 +3293,18 @@ void draw(const DrawState& d_in, const std::vector<Vertex>& tris) {
     // (a quad: its box and alpha, for a translated subtitle's place -- subtitles::hide in setup_draw)
     g_sub_box_on = false;
     if (tris.size() <= 6 && tris.size() >= 3 && subtitles::enabled()) {
-        float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, a = 0;
+        subtitles::Quad& q = g_sub_quad;
+        q = {};
+        q.x0 = q.y0 = q.u0 = q.v0 = 1e30f;
+        q.x1 = q.y1 = q.u1 = q.v1 = -1e30f;
         for (const Vertex& v : tris) {
-            x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); y0 = std::min(y0, v.y); y1 = std::max(y1, v.y);
-            a = std::max(a, v.d0[3]);
+            q.x0 = std::min(q.x0, v.x); q.x1 = std::max(q.x1, v.x); q.y0 = std::min(q.y0, v.y); q.y1 = std::max(q.y1, v.y);
+            q.u0 = std::min(q.u0, v.t[0][0]); q.u1 = std::max(q.u1, v.t[0][0]);
+            q.v0 = std::min(q.v0, v.t[0][1]); q.v1 = std::max(q.v1, v.t[0][1]);
+            q.alpha = std::max(q.alpha, v.d0[3]);
+            for (int k = 0; k < 3; ++k) q.rgb[k] = std::max(q.rgb[k], v.d0[k]);
         }
         g_sub_box_on = true;
-        g_sub_box[0] = x0, g_sub_box[1] = y0, g_sub_box[2] = x1, g_sub_box[3] = y1, g_sub_box[4] = a;
     }
     g_draw_tris.clear();
     g_draw_corners.clear();
@@ -4629,6 +4647,7 @@ void flush() {
     }
     g_dev->flush();  // end of the guest frame: submit it
     ++g_epoch;
+    subtitles::end_frame();
     // Texture cache: drop textures not used for ~30 s. Each mission loads its art at new addresses, so the
     // cache only grew (one GPU allocation per texture: Windows Vulkan drivers allow ~4096, VRAM runs out).
     // Video memory short (Vulkan: a texture went to system memory, or use is near the budget): drop

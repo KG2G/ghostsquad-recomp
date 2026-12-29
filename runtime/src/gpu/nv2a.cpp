@@ -1912,6 +1912,14 @@ void game_rect_px(float& x, float& y, float& w, float& h) {
     h = ph;
 }
 
+float hud_shift_px() {
+    int ww = 640, wh = 480;
+    if (g_window) SDL_GetWindowSizeInPixels(g_window, &ww, &wh);
+    float x0, y0, pw, ph;
+    picture_rect(float(ww), float(wh), x0, y0, pw, ph);
+    return (pw - std::min(pw, ph * 4.0f / 3.0f)) / 2;
+}
+
 void window_to_game(float nx, float ny, float& gx, float& gy) {
     int w = 640, h = 480;
     if (g_window) SDL_GetWindowSize(g_window, &w, &h);

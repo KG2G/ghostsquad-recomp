@@ -192,7 +192,7 @@ step 2 done).
 * **Claude (Anthropic)**: the recompiler, the runtime and most of the code
 * **Sega**: the original game. Please support official releases.
 * **Libraries**: SDL3, libepoxy, shaderc, Zydis, Dear ImGui, miniz, libchdr, volk, stb_image and SMAA
-* **Fonts**: Noto Sans and Noto Sans CJK JP / KR / SC (Google / Adobe; SIL Open Font License 1.1, [third_party/fonts/OFL.txt](third_party/fonts/OFL.txt)), cut down to the characters the menus and the subtitles use
+* **Fonts**: Noto Sans, Noto Serif and Noto Sans / Serif CJK JP / KR / SC (Google / Adobe; SIL Open Font License 1.1, [third_party/fonts/OFL.txt](third_party/fonts/OFL.txt)), cut down to the characters the menus, the subtitles and the translated words use
 
 ## License
 

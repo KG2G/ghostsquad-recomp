@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes third_party/fonts/NotoSans-subtitles-regular.ttf (Noto Sans Regular: the translated subtitles, as wide as
-the game's own) -- SIL Open Font License 1.1, see third_party/fonts/OFL.txt -- cut down to the letters translations
+the game's own) and the translated words' fonts (Noto Sans Bold / Black, Noto Serif Bold / Bold Italic: NotoS*-words-*.ttf) -- SIL Open Font License 1.1, see third_party/fonts/OFL.txt -- cut down to the letters translations
 use (Latin with its accented letters, Greek, Cyrillic, punctuation, arrows), for runtime/src/subtitles.cpp. Korean and Chinese: the Hangul syllables and the Chinese
 characters the translation files use (translations/*.txt) come from Noto Sans CJK KR / SC in the same weight, merged in.
 
@@ -8,6 +8,7 @@ characters the translation files use (translations/*.txt) come from Noto Sans CJ
 Needs fontTools (pip install fonttools).
 """
 import glob
+import re
 import os
 import sys
 import tempfile
@@ -20,7 +21,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from jp_font_gen import cff_to_glyf  # noqa: E402
 
-OUTS = {'NotoSans-Regular.ttf': ('third_party/fonts/NotoSans-subtitles-regular.ttf', 'NotoSansCJK-Regular.ttc')}
+# (source, output, CJK source, which lines' letters)
+OUTS = [('NotoSans-Regular.ttf', 'third_party/fonts/NotoSans-subtitles-regular.ttf', 'NotoSansCJK-Regular.ttc', 'all'),
+        ('NotoSans-Bold.ttf', 'third_party/fonts/NotoSans-words-bold.ttf', 'NotoSansCJK-Bold.ttc', 'words'),
+        ('NotoSans-Black.ttf', 'third_party/fonts/NotoSans-words-black.ttf', 'NotoSansCJK-Black.ttc', 'words'),
+        ('NotoSerif-Bold.ttf', 'third_party/fonts/NotoSerif-words-bold.ttf', 'NotoSerifCJK-Bold.ttc', 'words'),
+        ('NotoSerif-BoldItalic.ttf', 'third_party/fonts/NotoSerif-words-bolditalic.ttf', 'NotoSerifCJK-Bold.ttc', 'words')]
+WORD_KEY = re.compile(r'^\s*([A-Z][A-Z0-9_]*)\s*=')
+LINE_KEY = re.compile(r'^\s*[A-Z][0-9]{3}_[0-9]{3}[A-Z]\s*=')
 DEFAULT_SRC = '/usr/share/fonts/noto'
 DEFAULT_CJK = '/usr/share/fonts/noto-cjk'
 RANGES = [(0x20, 0x7E), (0xA0, 0x24F), (0x370, 0x3FF), (0x400, 0x4FF), (0x2010, 0x2027), (0x2030, 0x203A),
@@ -39,12 +47,19 @@ def is_kana(c):
     return 0x3040 <= c <= 0x30FF or 0x31F0 <= c <= 0x31FF or 0xFF66 <= c <= 0xFF9F
 
 
-def used(texts, test, langs=None):
+def used(texts, test, langs=None, which='lines'):
+    """The characters passing test in the translation files' subtitle lines ('lines'), word lines ('words') or both ('all': the regular font draws the plain instructions too)."""
     chars = set()
     for f in glob.glob(os.path.join(texts, '*.txt')):
         if langs is not None and os.path.basename(f)[:-4] not in langs:
             continue
-        chars.update(ord(c) for c in open(f, encoding='utf-8').read() if test(ord(c)))
+        for line in open(f, encoding='utf-8'):
+            if line.lstrip().startswith('#'):
+                continue
+            m = WORD_KEY.match(line)
+            if not m or (which != 'all' and bool(LINE_KEY.match(line)) != (which == 'lines')):
+                continue
+            chars.update(ord(c) for c in line[m.end():].split('    #')[0] if test(ord(c)))
     return sorted(chars)
 
 
@@ -105,14 +120,14 @@ def main():
         texts = args[i + 1]
         del args[i:i + 2]
     folder = args[0] if args else DEFAULT_SRC
-    # Chinese characters in their Chinese forms (SC); Japanese: its kana, and the kanji only Japanese uses, from JP.
-    hangul = used(texts, is_hangul)
     others = [os.path.basename(f)[:-4] for f in glob.glob(os.path.join(texts, '*.txt')) if not f.endswith('/ja.txt')]
-    han = used(texts, is_han, others)
-    # Arrows (the code lines' gaps): Noto Sans has none, the CJK font's come along with the Chinese part.
-    han = sorted(set(han) | set(used(texts, lambda c: 0x2190 <= c <= 0x21FF)))
-    jp = sorted(set(used(texts, lambda c: is_han(c) or is_kana(c), ['ja'])) - set(han))
-    for name, (out, cjk) in OUTS.items():
+    for name, out, cjk, which in OUTS:
+        # Chinese characters in their Chinese forms (SC); Japanese: its kana, and the kanji only Japanese uses, from JP.
+        hangul = used(texts, is_hangul, None, which)
+        han = used(texts, is_han, others, which)
+        # Arrows (the code lines' gaps): Noto Sans has none, the CJK font's come along with the Chinese part.
+        han = sorted(set(han) | set(used(texts, lambda c: 0x2190 <= c <= 0x21FF, None, which)))
+        jp = sorted(set(used(texts, lambda c: is_han(c) or is_kana(c), ['ja'], which)) - set(han))
         make(os.path.join(folder, name), os.path.join(ROOT, out), os.path.join(DEFAULT_CJK, cjk), hangul, han, jp)
 
 

@@ -1,9 +1,14 @@
-// Translated subtitles: the game's subtitles are pictures (media/capdat_e.bin: one small picture of white text per
+// Translated subtitles and words: the game's subtitles are pictures (media/capdat_e.bin: one small picture of white text per
 // line, 1 or 2 rows, drawn beside the speaker's portrait). With a translation file for the game-text language
 // (<data folder>/translations/<code>.txt: "V010_000S = text" per line, \n for a new row, # comments), the picture of a
 // translated line is left out where the game draws it and the translation is drawn in its place, as the game's text
 // looks (white, a plain sans), on the window like the pause menu -- the game's own memory is never changed (netplay
 // stays in step whatever language each player reads).
+//
+// Words: the game's other English text is in pictures too (sprite files: the skip prompt, HOLD YOUR FIRE, the IC card
+// messages, the mission instructions). Their lines in the same file are named ("SKIP_PROMPT = text"; \n a new row, \t
+// where the game draws a number, | the next colour of the row): the sprite's picture is left out and the translation
+// drawn in its look -- measured from the picture itself (rows, colours, outline, size, alignment).
 //
 // Packs: downloaded from the translations repository (github.com/KG2G/ghostsquad-recomp-translations,
 // subtitles/<code>.txt) by the launcher's Game files page. Japanese needs none: it is the game's own Japanese version.
@@ -39,11 +44,24 @@ std::string game_text_code();
 void load();
 
 // ---- The renderer (its thread)
-// Translated lines are ready (cheap: checked before anything else per draw).
+// Translated lines or words are ready (cheap: checked before anything else per draw).
 bool enabled();
-// A 2D draw whose first texture has this content hash, its screen box (640x480) and vertex alpha: true when it is a
-// translated line's picture -- then the draw is left out and the translation shown there.
-bool hide(uint64_t hash, float x0, float y0, float x1, float y1, float alpha);
+// A 2D quad as drawn: its screen box (640x480), its first texture's box (texture coordinates), its vertex colour, and
+// the widescreen side it moves out to as a HUD piece (-1 left, 1 right, 0 none).
+struct Quad {
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    float u0 = 0, v0 = 0, u1 = 0, v1 = 0;
+    float alpha = 0, rgb[3] = {};
+    int side = 0;
+    bool add = false;  // drawn adding its light (a flash or glow layer over the word)
+};
+// A quad whose first texture has this content hash: true when it is a translated line's picture or a translated
+// picture of words -- then the draw is left out and the translation shown there.
+bool hide(uint64_t hash, const Quad& q);
+// The game finished a frame (what it no longer draws is gone).
+void end_frame();
+// (testing) a texture holding translated words
+bool word_texture(uint64_t hash);
 
 // ---- The window loop
 void frame(SDL_Window* win);  // after the pause menu's frame

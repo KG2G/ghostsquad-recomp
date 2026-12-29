@@ -40,6 +40,8 @@ void to_screen_coords(SDL_Event& e);
 void window_to_game(float nx, float ny, float& gx, float& gy);
 // The game's 640x480 screen (the 4:3 part of the picture) in window pixels.
 void game_rect_px(float& x, float& y, float& w, float& h);
+// How far a widescreen HUD piece moves out: one side area's width (window pixels; 0 in 4:3).
+float hud_shift_px();
 // Toggle fullscreen; prefers a display mode whose refresh is a multiple of 60 Hz.
 void toggle_fullscreen();
 // Settings changed while playing (the pause menu): fullscreen (including the borderless kind),
