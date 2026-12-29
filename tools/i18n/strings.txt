@@ -3031,15 +3031,15 @@ ko: 아래에서 선택하세요:
 ru: Выберите их ниже:
 zh: 请在下方选择：
 
-= Look again
-de: Erneut suchen
-fr: Rechercher
-es: Buscar de nuevo
-it: Cerca di nuovo
-ja: 再検索
-ko: 다시 찾기
-ru: Искать снова
-zh: 重新查找
+= Refresh
+de: Aktualisieren
+fr: Actualiser
+es: Actualizar
+it: Aggiorna
+ja: 再読み込み
+ko: 새로 고침
+ru: Обновить
+zh: 刷新
 
 = Fill in the files if they are in the program's folder.
 de: Trägt die Dateien ein, wenn sie im Programmordner liegen.
@@ -3460,16 +3460,6 @@ ja: ホスト
 ko: 호스트
 ru: Создать
 zh: 主持
-
-= This PC on your network: %s (for a player on the same network). Over the internet, the other player needs your public IP address, and UDP port %d forwarded to this PC on your router.
-de: Dieser PC in deinem Netzwerk: %s (für einen Spieler im selben Netzwerk). Über das Internet braucht der andere Spieler deine öffentliche IP-Adresse, und UDP-Port %d muss im Router an diesen PC weitergeleitet sein.
-fr: Ce PC sur votre réseau : %s (pour un joueur du même réseau). Par Internet, l'autre joueur a besoin de votre adresse IP publique, et le port UDP %d doit être redirigé vers ce PC sur votre routeur.
-es: Este PC en tu red: %s (para un jugador en la misma red). Por internet, el otro jugador necesita tu IP pública, y el puerto UDP %d redirigido a este PC en tu router.
-it: Questo PC sulla tua rete: %s (per un giocatore sulla stessa rete). Via internet, l'altro giocatore ha bisogno del tuo indirizzo IP pubblico, e della porta UDP %d inoltrata a questo PC sul tuo router.
-ja: ネットワーク上のこのPC: %s (同じネットワークのプレイヤー用)。インターネット経由では、相手のプレイヤーにあなたのグローバルIPアドレスが必要で、ルーターでUDPポート%dをこのPCに転送する必要があります。
-ko: 같은 네트워크에서 이 PC: %s (같은 네트워크의 플레이어용). 인터넷으로 하려면 상대 플레이어가 당신의 공인 IP 주소를 알아야 하고, 공유기에서 UDP 포트 %d를 이 PC로 포워딩해야 합니다.
-ru: Этот ПК в вашей сети: %s (для игрока в той же сети). Через интернет другому игроку нужен ваш внешний IP-адрес, а на роутере UDP-порт %d должен быть перенаправлен на этот ПК.
-zh: 本机在你的网络中的地址：%s（供同一网络中的玩家使用）。通过互联网时，对方玩家需要你的公网 IP 地址，并且需要在路由器上将 UDP 端口 %d 转发到本机。
 
 = Over the internet, the other player needs your public IP address, and UDP port %d forwarded to this PC on your router.
 de: Über das Internet braucht der andere Spieler deine öffentliche IP-Adresse, und UDP-Port %d muss im Router an diesen PC weitergeleitet sein.
@@ -4361,15 +4351,25 @@ ko: 다운로드
 ru: Скачать
 zh: 下载
 
-= %s language pack: not installed. The game runs in English without it.
-de: Sprachpaket %s: nicht installiert. Ohne Sprachpaket läuft das Spiel auf Englisch.
-fr: Pack de langue %s : non installé. Sans lui, le jeu est en anglais.
-es: Paquete de idioma %s: no instalado. Sin él, el juego se muestra en inglés.
-it: Pacchetto lingua %s: non installato. Senza di esso, il gioco è in inglese.
-ja: %s 言語パック: 未インストール。インストールしない場合、ゲームは英語で表示されます。
-ko: %s 언어 팩: 설치되지 않음. 설치하지 않으면 게임은 영어로 표시됩니다.
-ru: Языковой пакет %s: не установлен. Без него игра идёт на английском.
-zh: %s 语言包：未安装。未安装时，游戏以英文显示。
+= %s language pack: not installed
+de: Sprachpaket %s: nicht installiert
+fr: Pack de langue %s : non installé
+es: Paquete de idioma %s: no instalado
+it: Pacchetto lingua %s: non installato
+ja: %s 言語パック: 未インストール
+ko: %s 언어 팩: 설치되지 않음
+ru: Языковой пакет %s: не установлен
+zh: %s 语言包：未安装
+
+= The game runs in English without it.
+de: Ohne Sprachpaket läuft das Spiel auf Englisch.
+fr: Sans lui, le jeu est en anglais.
+es: Sin él, el juego se muestra en inglés.
+it: Senza di esso, il gioco è in inglese.
+ja: インストールしない場合、ゲームは英語で表示されます。
+ko: 설치하지 않으면 게임은 영어로 표시됩니다.
+ru: Без него игра идёт на английском.
+zh: 未安装时，游戏以英文显示。
 
 = The language pack could not be downloaded. Please check your internet connection and try again.
 de: Das Sprachpaket konnte nicht heruntergeladen werden. Bitte prüfe deine Internetverbindung und versuche es erneut.
@@ -4420,3 +4420,213 @@ ja: 北米
 ko: 북미
 ru: для США
 zh: 美国
+
+= The other player left
+de: Der andere Spieler ist gegangen
+fr: L'autre joueur est parti
+es: El otro jugador se ha ido
+it: L'altro giocatore è uscito
+ja: 相手のプレイヤーが退出しました
+ko: 상대 플레이어가 나갔습니다
+ru: Другой игрок вышел
+zh: 另一位玩家已离开
+
+= The host closed the lobby
+de: Der Host hat die Lobby geschlossen
+fr: L'hôte a fermé le salon
+es: El anfitrión ha cerrado la sala
+it: L'host ha chiuso la lobby
+ja: ホストがロビーを閉じました
+ko: 호스트가 로비를 닫았습니다
+ru: Хост закрыл лобби
+zh: 主机关闭了大厅
+
+= Timed out: nothing heard from the other player
+de: Zeitüberschreitung: keine Antwort vom anderen Spieler
+fr: Délai dépassé : aucune réponse de l'autre joueur
+es: Tiempo agotado: no hay respuesta del otro jugador
+it: Tempo scaduto: nessuna risposta dall'altro giocatore
+ja: タイムアウト: 相手のプレイヤーから応答がありません
+ko: 시간 초과: 상대 플레이어로부터 응답이 없습니다
+ru: Время ожидания истекло: от другого игрока ничего не слышно
+zh: 超时：没有收到另一位玩家的消息
+
+= Connection lost
+de: Verbindung verloren
+fr: Connexion perdue
+es: Conexión perdida
+it: Connessione persa
+ja: 接続が切れました
+ko: 연결이 끊겼습니다
+ru: Соединение потеряно
+zh: 连接中断
+
+= The host is running a different version of the game: use the same release
+de: Der Host nutzt eine andere Version des Spiels: Verwendet dasselbe Release
+fr: L'hôte utilise une autre version du jeu : utilisez la même version
+es: El anfitrión usa una versión distinta del juego: usad la misma versión
+it: L'host usa una versione diversa del gioco: usate la stessa release
+ja: ホストはゲームの別のバージョンを使っています。同じリリースを使ってください
+ko: 호스트가 다른 버전의 게임을 실행 중입니다: 같은 릴리스를 사용하세요
+ru: У хоста другая версия игры: используйте одинаковый выпуск
+zh: 主机运行的游戏版本不同：请使用相同的发布版本
+
+= No answer from the host. Check the address and the port; the host's firewall must allow UDP on that port (and over the internet, the host's router must forward it).
+de: Keine Antwort vom Host. Adresse und Port prüfen; die Firewall des Hosts muss UDP auf diesem Port erlauben (und über das Internet muss der Router des Hosts ihn weiterleiten).
+fr: Aucune réponse de l'hôte. Vérifiez l'adresse et le port ; le pare-feu de l'hôte doit autoriser l'UDP sur ce port (et par Internet, le routeur de l'hôte doit le rediriger).
+es: No hay respuesta del anfitrión. Comprueba la dirección y el puerto; el cortafuegos del anfitrión debe permitir UDP en ese puerto (y por internet, el router del anfitrión debe redirigirlo).
+it: Nessuna risposta dall'host. Controlla l'indirizzo e la porta; il firewall dell'host deve consentire UDP su quella porta (e via internet, il router dell'host deve inoltrarla).
+ja: ホストから応答がありません。アドレスとポートを確認してください。ホストのファイアウォールでそのポートの UDP を許可する必要があります (インターネット経由の場合は、ホストのルーターでの転送も必要です)。
+ko: 호스트로부터 응답이 없습니다. 주소와 포트를 확인하세요. 호스트의 방화벽이 해당 포트의 UDP를 허용해야 합니다 (인터넷을 통할 경우 호스트의 라우터가 포트를 포워딩해야 합니다).
+ru: Хост не отвечает. Проверьте адрес и порт; брандмауэр хоста должен разрешать UDP на этом порту (а через интернет роутер хоста должен его пробрасывать).
+zh: 主机没有响应。请检查地址和端口；主机的防火墙必须允许该端口的 UDP（通过互联网时，主机的路由器必须转发该端口）。
+
+= Windows networking didn't start
+de: Das Windows-Netzwerk ist nicht gestartet
+fr: Le réseau Windows n'a pas démarré
+es: La red de Windows no se ha iniciado
+it: La rete di Windows non si è avviata
+ja: Windows のネットワーク機能を開始できませんでした
+ko: Windows 네트워킹이 시작되지 않았습니다
+ru: Сеть Windows не запустилась
+zh: Windows 网络未能启动
+
+= Couldn't open a network socket
+de: Netzwerk-Socket konnte nicht geöffnet werden
+fr: Impossible d'ouvrir un socket réseau
+es: No se pudo abrir un socket de red
+it: Impossibile aprire un socket di rete
+ja: ネットワークソケットを開けませんでした
+ko: 네트워크 소켓을 열 수 없습니다
+ru: Не удалось открыть сетевой сокет
+zh: 无法打开网络套接字
+
+= The port after ':' isn't a number from 1 to 65535
+de: Der Port nach ':' ist keine Zahl von 1 bis 65535
+fr: Le port après ':' n'est pas un nombre de 1 à 65535
+es: El puerto tras ':' no es un número del 1 al 65535
+it: La porta dopo ':' non è un numero da 1 a 65535
+ja: ':' の後のポートが 1 から 65535 の数値ではありません
+ko: ':' 뒤의 포트가 1~65535 사이의 숫자가 아닙니다
+ru: Порт после «:» — не число от 1 до 65535
+zh: “:”后的端口不是 1 到 65535 之间的数字
+
+= Enter the host's IP address
+de: IP-Adresse des Hosts eingeben
+fr: Saisissez l'adresse IP de l'hôte
+es: Introduce la dirección IP del anfitrión
+it: Inserisci l'indirizzo IP dell'host
+ja: ホストの IP アドレスを入力してください
+ko: 호스트의 IP 주소를 입력하세요
+ru: Введите IP-адрес хоста
+zh: 请输入主机的 IP 地址
+
+= The host already has a player
+de: Der Host hat bereits einen Mitspieler
+fr: L'hôte a déjà un joueur
+es: El anfitrión ya tiene un jugador
+it: L'host ha già un giocatore
+ja: ホストにはすでにプレイヤーがいます
+ko: 호스트에 이미 플레이어가 있습니다
+ru: У хоста уже есть игрок
+zh: 主机已经有一位玩家
+
+= The other player went back to the lobby
+de: Der andere Spieler ist zurück in die Lobby gegangen
+fr: L'autre joueur est retourné au salon
+es: El otro jugador ha vuelto a la sala
+it: L'altro giocatore è tornato alla lobby
+ja: 相手のプレイヤーがロビーに戻りました
+ko: 상대 플레이어가 로비로 돌아갔습니다
+ru: Другой игрок вернулся в лобби
+zh: 另一位玩家返回了大厅
+
+= Couldn't host: 
+de: Hosten fehlgeschlagen: 
+fr: Impossible d'héberger : 
+es: No se pudo crear: 
+it: Impossibile ospitare: 
+ja: ホストできませんでした: 
+ko: 호스팅할 수 없음: 
+ru: Не удалось создать: 
+zh: 无法主持： 
+
+= Couldn't join: 
+de: Beitreten fehlgeschlagen: 
+fr: Impossible de rejoindre : 
+es: No se pudo unir: 
+it: Impossibile unirsi: 
+ja: 参加できませんでした: 
+ko: 참가할 수 없음: 
+ru: Не удалось подключиться: 
+zh: 无法加入： 
+
+= Couldn't host again: 
+de: Erneutes Hosten fehlgeschlagen: 
+fr: Impossible d'héberger à nouveau : 
+es: No se pudo volver a crear: 
+it: Impossibile ospitare di nuovo: 
+ja: 再びホストできませんでした: 
+ko: 다시 호스팅할 수 없음: 
+ru: Не удалось снова стать хостом: 
+zh: 无法再次主持： 
+
+= Couldn't join again: 
+de: Erneutes Beitreten fehlgeschlagen: 
+fr: Impossible de rejoindre à nouveau : 
+es: No se pudo volver a unir: 
+it: Impossibile unirsi di nuovo: 
+ja: 再び参加できませんでした: 
+ko: 다시 참가할 수 없음: 
+ru: Не удалось снова подключиться: 
+zh: 无法再次加入： 
+
+= Waiting for the other player on port %s
+de: Warte auf den anderen Spieler an Port %s
+fr: En attente de l'autre joueur sur le port %s
+es: Esperando al otro jugador en el puerto %s
+it: In attesa dell'altro giocatore sulla porta %s
+ja: ポート %s で相手プレイヤーを待っています
+ko: 포트 %s에서 상대 플레이어를 기다리는 중
+ru: Ожидание другого игрока на порту %s
+zh: 正在端口 %s 等待另一位玩家
+
+= Connecting to %s...
+de: Verbinde mit %s...
+fr: Connexion à %s...
+es: Conectando con %s...
+it: Connessione a %s...
+ja: %s に接続中...
+ko: %s에 연결 중...
+ru: Подключение к %s...
+zh: 正在连接 %s...
+
+= %s tried to join with a different version
+de: %s wollte mit einer anderen Version beitreten
+fr: %s a essayé de rejoindre avec une autre version
+es: %s intentó unirse con otra versión
+it: %s ha provato a unirsi con un'altra versione
+ja: %s が異なるバージョンで参加しようとしました
+ko: %s 님이 다른 버전으로 참가하려 했습니다
+ru: %s пытался подключиться с другой версией
+zh: %s 尝试用不同的版本加入
+
+= %s joined
+de: %s ist beigetreten
+fr: %s a rejoint la partie
+es: %s se ha unido
+it: %s si è unito
+ja: %s が参加しました
+ko: %s 님이 참가했습니다
+ru: %s присоединился
+zh: %s 已加入
+
+= Couldn't find the address %s
+de: Adresse %s nicht gefunden
+fr: Adresse %s introuvable
+es: No se encontró la dirección %s
+it: Impossibile trovare l'indirizzo %s
+ja: アドレス %s が見つかりません
+ko: 주소 %s을(를) 찾을 수 없습니다
+ru: Не удалось найти адрес %s
+zh: 找不到地址 %s

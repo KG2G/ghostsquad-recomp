@@ -36,6 +36,40 @@
 namespace gsq::launcher {
 namespace {
 
+// A message netplay.cpp makes (in English) in the menu language: a whole message, or one with a name / address /
+// number in it.
+std::string tr_msg(const std::string& m) {
+    struct Pattern { const char* pre; const char* post; const char* fmt; };
+    static const Pattern kPatterns[] = {
+        {"Waiting for the other player on port ", "", TRN("Waiting for the other player on port %s")},
+        {"Connecting to ", "...", TRN("Connecting to %s...")},
+        {"", " tried to join with a different version", TRN("%s tried to join with a different version")},
+        {"", " joined", TRN("%s joined")},
+        {"Couldn't find the address ", "", TRN("Couldn't find the address %s")},
+    };
+    if (m.empty() || !std::strcmp(i18n::language(), "english")) return m;
+    if (const char* t = TR(m.c_str()); std::strcmp(t, m.c_str()) != 0) return t;
+    for (const Pattern& p : kPatterns) {
+        const size_t a = std::strlen(p.pre), b = std::strlen(p.post);
+        if (m.size() > a + b && !m.compare(0, a, p.pre) && !m.compare(m.size() - b, b, p.post)) {
+            char buf[512];
+            std::snprintf(buf, sizeof buf, TR(p.fmt), m.substr(a, m.size() - a - b).c_str());
+            return buf;
+        }
+    }
+    return m;
+}
+// (The whole messages netplay.cpp makes, listed for tools/i18n_gen.py.)
+[[maybe_unused]] const char* const kMessages[] = {
+    TRN("The other player left"), TRN("The host closed the lobby"), TRN("Timed out: nothing heard from the other player"),
+    TRN("Connection lost"), TRN("The host is running a different version of the game: use the same release"),
+    TRN("No answer from the host. Check the address and the port; the host's firewall must allow UDP on that port "
+        "(and over the internet, the host's router must forward it)."),
+    TRN("Windows networking didn't start"), TRN("Couldn't open a network socket"),
+    TRN("The port after ':' isn't a number from 1 to 65535"), TRN("Enter the host's IP address"),
+    TRN("The host already has a player"), TRN("The other player went back to the lobby"),
+};
+
 // Vulkan is offered only when the build includes it.
 bool vulkan_built() {
 #ifdef GSQUAD_HAVE_VULKAN
@@ -827,18 +861,18 @@ void pack_section(float label_w) {
         if (subtitles::pack_check_state(c) == 3) {  // (found by the check when the launcher opened)
             ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), TR("%s language pack: update available"), name);
             ImGui::SameLine();
-            if (ImGui::SmallButton(TR("Update"))) subtitles::apply_pack_update(c);
+            if (ImGui::Button((std::string(TR("Update")) + "##pack_update").c_str())) subtitles::apply_pack_update(c);
         } else {
             ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), TR("%s language pack: installed"), name);
         }
         ImGui::SameLine();
-        if (ImGui::SmallButton(TR("Remove"))) subtitles::remove_pack(c);
+        if (ImGui::Button((std::string(TR("Remove")) + "##pack_remove").c_str())) subtitles::remove_pack(c);
     } else {
-        if (ImGui::SmallButton(TR("Download"))) subtitles::start_pack_download(c);  // (first: the text after it may wrap)
+        ImGui::AlignTextToFramePadding();  // (status, then its button, as when installed)
+        ImGui::Text(TR("%s language pack: not installed"), name);
         ImGui::SameLine();
-        char text[200];
-        std::snprintf(text, sizeof text, TR("%s language pack: not installed. The game runs in English without it."), name);
-        ImGui::TextWrapped("%s", text);
+        if (ImGui::Button((std::string(TR("Download")) + "##pack_download").c_str())) subtitles::start_pack_download(c);
+        ImGui::TextDisabled("%s", TR("The game runs in English without it."));
     }
     if (st == 3)
         ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s",
@@ -938,7 +972,7 @@ void game_files_page(SDL_Window* win, float label_w) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(TR("Pick them below:"));
     ImGui::SameLine();
-    if (ImGui::SmallButton(TR("Look again"))) {  // (files next to the program are filled in)
+    if (ImGui::Button((std::string(TR("Refresh")) + "##files_refresh").c_str())) {  // (files next to the program are filled in)
         const install::Files f = install::find();
         if (!f.pic.empty()) g_files.pic = f.pic;
         if (!f.chd.empty()) g_files.chd = f.chd;
@@ -1297,7 +1331,7 @@ void netplay_resume() {
         init = true;
         if (const char* e = std::getenv("GSQUAD_NETPLAY_RESUME")) resume = e;
         if (const char* e = std::getenv("GSQUAD_NETPLAY_NAME")) name = e;
-        if (const char* e = std::getenv("GSQUAD_NETPLAY_MESSAGE")) g_np_note = e;
+        if (const char* e = std::getenv("GSQUAD_NETPLAY_MESSAGE")) g_np_note = tr_msg(e);
         for (const char* e : {"GSQUAD_NETPLAY_RESUME", "GSQUAD_NETPLAY_NAME", "GSQUAD_NETPLAY_MESSAGE"}) platform::unset_env(e);
         if (name.empty()) name = settings::get("netplay_name");
     }
@@ -1306,7 +1340,7 @@ void netplay_resume() {
     if (resume.rfind("host:", 0) == 0) {
         if (!netplay::host(name, uint16_t(std::atoi(resume.c_str() + 5)), err)) {
             if (++tries < 10) { next_try = ImGui::GetTime() + 1.0; return; }  // (the port may still be closing)
-            g_np_note = "Couldn't host again: " + err;
+            g_np_note = TR("Couldn't host again: ") + tr_msg(err);
         }
         resume.clear();
     } else if (resume.rfind("join:", 0) == 0) {
@@ -1315,7 +1349,7 @@ void netplay_resume() {
         if (netplay::status().state == netplay::State::Idle && tries > 0 && tries >= 4) { resume.clear(); return; }
         ++tries;
         next_try = ImGui::GetTime() + 2.0;
-        if (!netplay::join(name, resume.substr(5), err)) g_np_note = "Couldn't join again: " + err, resume.clear();
+        if (!netplay::join(name, resume.substr(5), err)) g_np_note = TR("Couldn't join again: ") + tr_msg(err), resume.clear();
     } else {
         resume.clear();
     }
@@ -1476,21 +1510,13 @@ void netplay_page(float label_w) {
         save();
         g_np_save_at = 0, settings::save();  // (now: a session may restart the program)
         err.clear();
-        if (!np::host(name, uint16_t(port), err)) err = "Couldn't host: " + err;
+        if (!np::host(name, uint16_t(port), err)) err = TR("Couldn't host: ") + tr_msg(err);
     }
     ImGui::EndDisabled();
-    {
-        static const std::string mine = np::local_addresses();
-        ImGui::PushTextWrapPos(0.0f);
-        if (!mine.empty())
-            ImGui::TextColored(kNpMuted, TR("This PC on your network: %s (for a player on the same network). Over the internet, the "
-                                         "other player needs your public IP address, and UDP port %d forwarded to this PC on your router."),
-                               mine.c_str(), port);
-        else
-            ImGui::TextColored(kNpMuted, TR("Over the internet, the other player needs your public IP address, and UDP port %d forwarded "
-                                         "to this PC on your router."), port);
-        ImGui::PopTextWrapPos();
-    }
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColored(kNpMuted, TR("Over the internet, the other player needs your public IP address, and UDP port %d forwarded "
+                                 "to this PC on your router."), port);
+    ImGui::PopTextWrapPos();
 
     ImGui::SeparatorText(TR("Join a game"));
     ImGui::BeginDisabled(busy);
@@ -1515,14 +1541,14 @@ void netplay_page(float label_w) {
         save();
         g_np_save_at = 0, settings::save();  // (now: a session may restart the program)
         err.clear();
-        if (!np::join(name, address, err)) err = "Couldn't join: " + err;
+        if (!np::join(name, address, err)) err = TR("Couldn't join: ") + tr_msg(err);
     }
     ImGui::EndDisabled();
 
     ImGui::Dummy(ImVec2(0, 6));
     ImGui::PushTextWrapPos(0.0f);
     if (!err.empty()) ImGui::TextColored(kNpBad, "%s", err.c_str());
-    else if (!st.message.empty()) ImGui::TextColored(busy ? ImVec4(1, 1, 1, 1) : kNpMuted, "%s", st.message.c_str());
+    else if (!st.message.empty()) ImGui::TextColored(busy ? ImVec4(1, 1, 1, 1) : kNpMuted, "%s", tr_msg(st.message).c_str());
     ImGui::PopTextWrapPos();
     if (st.state == np::State::Hosting || st.state == np::State::Joining) {
         if (ImGui::Button(st.state == np::State::Hosting ? TR("Stop hosting") : TR("Cancel"))) g_np_resume.clear(), np::disconnect();
@@ -2088,7 +2114,7 @@ bool run() {
             ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s", TR("Installed. Check the settings, then press PLAY."));
         // The log, for bug reports (it holds no personal information: see log.h).
         if (!log::folder().empty()) {
-            if (ImGui::SmallButton(TR("Open log folder"))) SDL_OpenURL(("file://" + log::folder()).c_str());
+            if (ImGui::Button(TR("Open log folder"))) SDL_OpenURL(("file://" + log::folder()).c_str());
             if (ImGui::IsItemHovered())
                 tooltip("%s", TR("ghostsquad.log describes your system, settings and any problems (no names or folder paths).\n"
                                   "Attach it when reporting a problem."));
