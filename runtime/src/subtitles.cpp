@@ -18,6 +18,8 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <list>
+#include <set>
 #include <tuple>
 #include <unordered_map>
 #include <vector>
@@ -228,7 +230,7 @@ void index_pictures() {
 }
 
 // ---- Words in pictures (sprite files): which sprite says what, in which kind of lettering.
-enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo };
+enum Style : uint8_t { kSans, kHeavy, kCard, kSerif, kSerifUp, kLogo, kPrint };  // (kPrint: the printing font, tall and narrow)
 struct Entry {
     uint8_t file;  // kSpriteFiles
     uint16_t sprite;
@@ -345,6 +347,7 @@ struct Sprite {
     float u0, v0, u1, v1;  // its place in the texture (texture coordinates)
     float tol_u, tol_v;    // (1.5 texels)
     Look look;
+    bool printed = false;  // a phrase the game prints letter by letter (its font's glyphs hidden, not a sprite)
 };
 std::unordered_map<uint64_t, std::vector<Sprite>> g_word_tex;  // by texture content hash (loader thread, then read-only)
 std::atomic<bool> g_words_ready{false};
@@ -355,9 +358,22 @@ struct Active {
     Quad q;
     uint64_t ns;
     uint64_t frame;  // the game's frame it was drawn in
+    std::string suffix;  // (printed phrases) what the game prints after it: CREDIT(S)'s count
 };
 std::atomic<uint64_t> g_frame{0};  // the renderer's frame count
 std::vector<Active> g_active;  // (g_cur_m)
+
+// Phrases the game prints letter by letter with its font (spr_font.xts texture 5: 10 x 16 cells from ' ', 16 a row):
+// CREDIT(S) and its count, FREEPLAY. Each glyph is a quad of its own: a frame's glyphs are read back into lines
+// (end_frame), a line saying one of these is translated, and from the next frame its glyphs are left out.
+struct PrintText { const char* english; const char* key; bool prefix; };  // (prefix: a number follows)
+const PrintText kPrintTexts[] = {{"CREDIT(S)", "CREDITS", true}, {"FREEPLAY", "FREE_PLAY", false}};
+constexpr int kPrintFontTex = 5;
+uint64_t g_print_font = 0;  // its texture's hash (0: none; loader thread, then read-only)
+Row g_print_row;            // the font's look (measured from its letters)
+struct Glyph { Quad q; char a, b; };  // (a / b: the character as the texture's v counts from either edge)
+std::vector<Glyph> g_glyphs;          // this frame's (g_cur_m)
+std::list<Sprite> g_print_sprites;    // a look per phrase and width (g_cur_m; addresses kept)
 
 // DXT1/3/5 blocks -> RGBA (storage order: rows bottom-up as shown).
 void decode_dxt(const uint8_t* p, int w, int h, int kind, std::vector<uint8_t>& out) {
@@ -647,8 +663,57 @@ void index_words() {
             ++found;
         }
     }
+    // The printing font (A8R8G8B8, swizzled): its hash, and its look from the letters of CREDIT.
+    bool printed = false;
+    for (const PrintText& t : kPrintTexts) printed = printed || g_words.count(t.key);
+    if (printed) {
+        std::ifstream in(game_dir() / "media" / "spr_font.xts", std::ios::binary);
+        const std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        auto le32 = [&](size_t o) { return o + 4 <= d.size() ? uint32_t(d[o] | d[o + 1] << 8 | d[o + 2] << 16 | uint32_t(d[o + 3]) << 24) : 0u; };
+        const uint32_t xo = le32(4), ntex = le32(8), hdr = le32(size_t(xo) + 8);
+        if (d.size() > 0x20 && le32(xo) == 0x30525058u && ntex > kPrintFontTex) {
+            const size_t o = size_t(xo) + 12 + kPrintFontTex * 20;
+            const uint32_t fmt = le32(o + 12);
+            const int w = 1 << ((fmt >> 20) & 15), h = 1 << ((fmt >> 24) & 15);
+            const size_t px = size_t(xo) + hdr + le32(o + 4), n = size_t(w) * size_t(h) * 4;
+            if (((fmt >> 8) & 0xFF) == 0x06 && w == 256 && h == 128 && px + n <= d.size()) {
+                // (swizzled: x and y bits interleaved, x first; BGRA; rows bottom-up as shown)
+                auto texel = [&](int x, int y) {
+                    size_t sw = 0;
+                    for (int b = 0, bit = 0; (1 << b) < w || (1 << b) < h; ++b) {
+                        if ((1 << b) < w) sw |= size_t((x >> b) & 1) << bit++;
+                        if ((1 << b) < h) sw |= size_t((y >> b) & 1) << bit++;
+                    }
+                    return &d[px + sw * 4];
+                };
+                const char* word = "CREDIT";
+                const int cw = 10, n_ch = int(std::strlen(word));
+                std::vector<uint8_t> pic(size_t(cw * n_ch) * 16 * 4);
+                for (int k = 0; k < n_ch; ++k) {
+                    const int c = word[k] - 0x20, cx = (c & 15) * cw, cy = (c >> 4) * 16;  // (cell rows as shown)
+                    for (int y = 0; y < 16; ++y)
+                        for (int x = 0; x < cw; ++x) {
+                            const uint8_t* t = texel(cx + x, h - 1 - (cy + y));
+                            uint8_t* q = &pic[(size_t(y) * size_t(cw * n_ch) + size_t(k * cw + x)) * 4];
+                            q[0] = t[2], q[1] = t[1], q[2] = t[0], q[3] = t[3];
+                        }
+                }
+                const Look L = analyse(pic.data(), cw * n_ch, 16);
+                if (!L.rows.empty()) {
+                    g_print_row = L.rows[0];
+                    g_print_row.gaps.clear();
+                    g_print_font = hash_bytes(d.data() + px, n);
+                    if (static const bool tl = std::getenv("GSQUAD_TRACE_WORDS_LAYOUT") != nullptr; tl)
+                        std::fprintf(stderr, "[subtitles] print font %016llx: cap %.0f-%.0f fill %.0f outline %d %.0f w %.2f shadow %.0f,%.0f\n",
+                                     (unsigned long long)g_print_font, g_print_row.cap_top, g_print_row.base, g_print_row.segs[0].top[0],
+                                     g_print_row.outline, g_print_row.outline_col[0], g_print_row.outline_w, g_print_row.shadow[0],
+                                     g_print_row.shadow[1]);
+                }
+            }
+        }
+    }
     std::fprintf(stderr, "[subtitles] %d pictures of words translated (%zu texts)\n", found, g_words.size());
-    if (found) g_words_ready = true;
+    if (found || g_print_font) g_words_ready = true;
 }
 
 }  // namespace
@@ -817,7 +882,80 @@ void load() {
 
 bool enabled() { return g_ready.load(std::memory_order_acquire) || g_words_ready.load(std::memory_order_acquire); }
 
-void end_frame() { g_frame.fetch_add(1, std::memory_order_relaxed); }
+void end_frame() {
+    if (g_print_font && g_words_ready.load(std::memory_order_acquire)) {
+        std::lock_guard lk(g_cur_m);
+        if (!g_glyphs.empty()) {
+            // The frame's printed lines: glyphs in a row, each a little further on (a space: a wider step).
+            const uint64_t f = g_frame.load(std::memory_order_relaxed), now = SDL_GetTicksNS();
+            for (size_t i = 0; i < g_glyphs.size();) {
+                size_t j = i + 1;
+                while (j < g_glyphs.size() && std::fabs(g_glyphs[j].q.y0 - g_glyphs[i].q.y0) < 1.5f && g_glyphs[j].q.x0 > g_glyphs[j - 1].q.x0 &&
+                       g_glyphs[j].q.x0 - g_glyphs[j - 1].q.x1 < 8.0f)
+                    ++j;
+                for (int pass = 0; pass < 2; ++pass) {
+                    std::string text;  // (spaces left out)
+                    for (size_t k = i; k < j; ++k) text += pass ? g_glyphs[k].b : g_glyphs[k].a;
+                    const PrintText* hit = nullptr;
+                    std::string rest;
+                    for (const PrintText& t : kPrintTexts) {
+                        std::string e;
+                        for (const char* c = t.english; *c; ++c)
+                            if (*c != ' ') e += *c;
+                        if (t.prefix ? !text.compare(0, e.size(), e) : text == e) hit = &t, rest = text.substr(std::min(e.size(), text.size()));
+                    }
+                    if (static const bool tp = std::getenv("GSQUAD_TRACE_PRINT") != nullptr; tp) {  // (testing: each line read once)
+                        static std::set<std::string> seen;
+                        if (seen.size() < 200 && seen.insert(text).second)
+                            std::fprintf(stderr, "[subtitles] printed line '%s' at %.0f,%.0f (first uv %.4f,%.4f-%.4f,%.4f)\n", text.c_str(), g_glyphs[i].q.x0,
+                                         g_glyphs[i].q.y0, g_glyphs[i].q.u0, g_glyphs[i].q.v0, g_glyphs[i].q.u1, g_glyphs[i].q.v1);
+                    }
+                    if (!hit || !g_words.count(hit->key)) continue;
+                    Quad q = g_glyphs[i].q;
+                    for (size_t k = i; k < j; ++k) {
+                        const Quad& g = g_glyphs[k].q;
+                        q.x0 = std::min(q.x0, g.x0), q.y0 = std::min(q.y0, g.y0), q.x1 = std::max(q.x1, g.x1), q.y1 = std::max(q.y1, g.y1);
+                        q.alpha = std::max(q.alpha, g.alpha);
+                        for (int c = 0; c < 3; ++c) q.rgb[c] = std::max(q.rgb[c], g.rgb[c]);
+                    }
+                    // Its look: the font's, in a picture as wide as the line and as much again on each side (the room a
+                    // longer translation may take: these lines stand alone).
+                    const float lh = std::max(1.0f, q.y1 - q.y0), lw = (q.x1 - q.x0) * 16.0f / lh;
+                    const int pw = int(std::lround(lw * 3.0f));
+                    Sprite* sp = nullptr;
+                    for (Sprite& o : g_print_sprites)
+                        if (!std::strcmp(o.key, hit->key) && o.look.w == pw) sp = &o;
+                    if (!sp) {
+                        if (g_print_sprites.size() > 64) g_print_sprites.clear(), g_active.clear();
+                        Sprite n{hit->key, kPrint, 0, 0, 0, 0, 0, 0, {}};
+                        n.printed = true;
+                        n.look.w = pw, n.look.h = 16, n.look.align = 1;
+                        Row r = g_print_row;
+                        r.x0 = lw, r.x1 = lw * 2.0f;
+                        n.look.rows.push_back(r);
+                        sp = &g_print_sprites.emplace_back(std::move(n));
+                    }
+                    const float pad = q.x1 - q.x0;
+                    Quad wide = q;
+                    wide.x0 -= pad, wide.x1 += pad;
+                    Active* a = nullptr;
+                    for (Active& o : g_active)
+                        if (o.s->printed && !std::strcmp(o.s->key, hit->key) && std::fabs(o.q.y0 - q.y0) < 2) a = &o;
+                    if (!a) {
+                        if (static const bool trace = std::getenv("GSQUAD_TRACE_SUBTITLES") != nullptr; trace)
+                            std::fprintf(stderr, "[subtitles] printed %s (%s) at %.1f,%.1f-%.1f,%.1f\n", hit->key, text.c_str(), q.x0, q.y0, q.x1, q.y1);
+                        a = &g_active.emplace_back();
+                    }
+                    *a = {sp, wide, now, f, rest};
+                    break;
+                }
+                i = j;
+            }
+            g_glyphs.clear();
+        }
+    }
+    g_frame.fetch_add(1, std::memory_order_relaxed);
+}
 
 bool word_texture(uint64_t hash) { return g_words_ready.load(std::memory_order_acquire) && g_word_tex.count(hash); }
 
@@ -835,6 +973,20 @@ bool hide(uint64_t hash, const Quad& q) {
         }
     }
     if (!g_words_ready.load(std::memory_order_acquire)) return false;
+    if (hash == g_print_font && g_print_font) {
+        const float uc = (q.u0 + q.u1) * 0.5f, vc = (q.v0 + q.v1) * 0.5f;
+        const int col = std::clamp(int(uc * 25.6f), 0, 15), ra = std::clamp(int(vc * 8.0f), 0, 7), rb = std::clamp(int((1.0f - vc) * 8.0f), 0, 7);
+        std::lock_guard lk(g_cur_m);
+        if (g_glyphs.size() < 512) g_glyphs.push_back({q, char(0x20 + ra * 16 + col), char(0x20 + rb * 16 + col)});
+        // Left out where a translated line was printed lately (its box: the middle third of the one kept).
+        const uint64_t f = g_frame.load(std::memory_order_relaxed);
+        for (const Active& o : g_active) {
+            if (!o.s->printed || o.frame + 2 < f) continue;
+            const float w3 = (o.q.x1 - o.q.x0) / 3.0f;
+            if (std::fabs(q.y0 - o.q.y0) < 2.0f && q.x0 >= o.q.x0 + w3 - 3.0f && q.x1 <= o.q.x1 - w3 + 3.0f) return true;
+        }
+        return false;
+    }
     const auto it = g_word_tex.find(hash);
     if (it == g_word_tex.end()) {
         // (testing) another picture where a translated word is: its texture
@@ -893,11 +1045,11 @@ ImFont* g_font[5] = {};  // regular (subtitles), bold, black, serif bold, serif 
 // lines a heavy condensed one, the mission orders a bold italic serif (upright on the tactic panel), the logos heavy
 // and slanted.
 ImFont* style_font(Style s) {
-    ImFont* f = s == kHeavy || s == kLogo ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard ? g_font[1] : g_font[0];
+    ImFont* f = s == kHeavy || s == kLogo ? g_font[2] : s == kSerif ? g_font[4] : s == kSerifUp ? g_font[3] : s == kCard || s == kPrint ? g_font[1] : g_font[0];
     return f ? f : g_font[0];
 }
 // Narrower than Noto (the game's faces are condensed): its letters' width.
-float style_width(Style s) { return s == kHeavy || s == kLogo ? 0.86f : s == kSerif ? 0.9f : 1.0f; }
+float style_width(Style s) { return s == kHeavy || s == kLogo ? 0.86f : s == kSerif ? 0.9f : s == kPrint ? 0.76f : 1.0f; }
 
 // The subtitle line (picture pixels -> the game's 640x480 -> the window).
 void draw_subtitle(ImDrawList* dl, const Cur& cur, const std::string& text, float gx, float gy, float gh) {
@@ -1181,6 +1333,7 @@ void frame(SDL_Window* win) {
         mix(double(reinterpret_cast<uintptr_t>(a.s) & 0xFFFFFFF)), mix(a.q.x0), mix(a.q.y0), mix(a.q.x1), mix(a.q.y1), mix(a.q.side);
         mix(std::lround(a.q.alpha * 255.0f));
         for (float c : a.q.rgb) mix(std::lround(c * 255.0f));
+        for (char c : a.suffix) mix(c);
     }
     if (static const char* t = std::getenv("GSQUAD_TRACE_SUBTITLES"); t && !std::strcmp(t, "shot")) {
         static std::map<std::string, bool> shot;
@@ -1254,7 +1407,7 @@ void frame(SDL_Window* win) {
             draw_word(dl, f, w->second, gx, gy, gh / 480.0f, shift);
             continue;
         }
-        draw_word(dl, a, w->second, gx, gy, gh / 480.0f, shift);
+        draw_word(dl, a, a.suffix.empty() ? w->second : w->second + " " + a.suffix, gx, gy, gh / 480.0f, shift);
     }
     ImGui::Render();
 
