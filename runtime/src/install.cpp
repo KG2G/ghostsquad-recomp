@@ -820,6 +820,7 @@ int prepare(const std::string& chd, const std::string& pic, const std::string& w
     }
     // A first setup: settings.ini with this system's defaults, for the launcher's settings page to read.
     std::error_code ec;
+    if (save_settings) settings::sync_wii_marker();  // (RecompLauncher's page: Game mode only with the Wii files)
     if (save_settings && !fs::exists(u8path(settings::file_path()), ec)) settings::save();
     if (!did) std::printf("progress 1 Already built\n");
     std::fflush(stdout);

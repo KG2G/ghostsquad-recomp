@@ -363,7 +363,8 @@ const std::vector<Option> kOptions = {
     {"pause", nullptr, "Controls", "", "", {}, "key:Escape,pad:guide"},
     {"exit", nullptr, "Controls", "", "", {}, ""},  // quit the program at once (none by default)
     {"fast_forward", nullptr, "Controls", "", "", {}, "key:Tab"},  // held: fast-forward (cheat_fast_forward)
-    {"install_dir", nullptr, "Files", "", "", {}, ""},  // game data folder (empty: per-user data folder)
+    {"install_dir", nullptr, "Files", "", "", {}, ""},
+    {"wii_imported", nullptr, "Files", "", "", {}, "0"},  // (RecompLauncher's page reads it: sync_wii_marker)  // game data folder (empty: per-user data folder)
     {"skip_launcher", nullptr, "Launcher", "Launcher at start",
      "Skip it: the game starts straight away. Turn it back on in the pause menu's Options, or start the program "
      "with --launcher.", {{"0", "Show"}, {"1", "Skip it"}}, "0"},
@@ -623,7 +624,10 @@ bool save() {
     std::ofstream f(u8p(p));
     if (!f) return false;
     f << "# Ghost Squad (recomp) settings - edited by the launcher\n";
-    for (const auto& o : kOptions) f << o.key << " = " << g_values[o.key] << "\n";
+    for (const auto& o : kOptions) {
+        if (!std::strcmp(o.key, "wii_imported") && !platform::under_recomplauncher()) continue;  // (only for its page)
+        f << o.key << " = " << g_values[o.key] << "\n";
+    }
     // The Netplay page's own (no options of their own).
     for (const auto& [k, v] : g_values)
         if (!k.rfind("netplay_", 0) && !find(k.c_str())) f << k << " = " << v << "\n";
@@ -641,6 +645,19 @@ bool game_modes_available() {
 #else
     return false;
 #endif
+}
+
+void sync_wii_marker() {
+    if (!platform::under_recomplauncher()) return;
+#ifdef GSQUAD_WII
+    const std::string v = install::wii::installed() ? "1" : "0";
+#else
+    const std::string v = "0";
+#endif
+    auto it = g_values.find("wii_imported");
+    if (it != g_values.end() && it->second == v) return;
+    g_values["wii_imported"] = v;
+    save();
 }
 
 std::string get(const char* key) {

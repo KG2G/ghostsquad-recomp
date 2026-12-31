@@ -35,6 +35,9 @@ std::string get(const char* key);
 // Game mode's choices other than Arcade (Training, Ninja, Paradise) only once the Wii files are imported (the row
 // is hidden until then and the setting reads as Arcade).
 bool game_modes_available();
+// Under RecompLauncher: wii_imported in settings.ini = 1 once the Wii files are imported, else 0 (its page greys out
+// Game mode until then); saved when it changes. Started any other way: nothing.
+void sync_wii_marker();
 // A difficulty preset's values (difficulty_preset's choices) for difficulty, life, collision and gun_looseness, in that
 // order; nullptr for Custom.
 const char* const* preset_values(const std::string& preset);

@@ -210,6 +210,7 @@ int main(int argc, char** argv) {
             // The launcher may have installed into, or picked, another folder: play from there.
             if (rl_data.empty() && !settings::get("install_dir").empty()) install::use_location(settings::get("install_dir"));
         }
+        settings::sync_wii_marker();  // (RecompLauncher: after an import in the launcher too)
         settings::apply();
         netplay::force_game_settings();  // (a netplay game: the lobby's settings, the same on both PCs)
         // Launcher skipped: still look for an update (the window title tells about one).
