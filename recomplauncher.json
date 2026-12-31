@@ -54,12 +54,11 @@
   "settings": [
     {
       "id": "renderer", "label": "Renderer", "group": "Graphics",
-      "help": "Try the other one if a scene looks wrong or stutters. Without Vulkan the game uses OpenGL.",
+      "help": "Vulkan by default on Windows, OpenGL on Linux. Try the other one if a scene looks wrong or stutters. Without Vulkan the game uses OpenGL.",
       "choices": [
         { "label": "OpenGL", "set": { "renderer": "opengl" } },
         { "label": "Vulkan", "set": { "renderer": "vulkan" } }
-      ],
-      "defaults": { "renderer": "opengl" }
+      ]
     },
     {
       "id": "res_scale", "label": "Resolution", "group": "Graphics",
