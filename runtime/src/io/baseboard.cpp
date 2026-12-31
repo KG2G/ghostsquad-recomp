@@ -157,7 +157,7 @@ private:
                 if (n < 2) return 0;
                 address_ = -1;
                 return 2;
-            case 0x10: r.push_back(1); str("ghostsquad-recomp;JVS I/O board (emulated)"); return 1;
+            case 0x10: r.push_back(1); str("ghostsquad-recomp;JVS I/O board (emulated)"); return 1;  // (the game doesn't check the ID)
             case 0x11: r.push_back(1); r.push_back(0x11); return 1;  // command format version
             case 0x12: r.push_back(1); r.push_back(0x20); return 1;  // JVS version
             case 0x13: r.push_back(1); r.push_back(0x10); return 1;  // communication version
