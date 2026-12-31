@@ -6,15 +6,16 @@
   "inputs": [
     {
       "id": "game",
+      "role": "game",
       "label": "Your Ghost Squad GD-ROM from the MAME set ghostsqu (gdx-0012a.chd)",
       "help": "Checked by its SHA-1 during setup; the game is decrypted and unpacked from it.",
       "formats": [{ "type": "file", "extensions": ["chd"] }]
     },
     {
       "id": "pic",
-      "label": "Your ghostsqu.zip from the same MAME set (it holds the security PIC, 317-0398-com.pic)",
-      "help": "The loose 317-0398-com.pic works too. It holds the key the disc is decrypted with.",
-      "role": "other",
+      "role": "key",
+      "label": "Your ghostsqu.zip from the same MAME set (or its 317-0398-com.pic)",
+      "help": "The security chip data that unlocks the disc.",
       "formats": [{ "type": "file", "extensions": ["zip", "pic"] }]
     },
     {
@@ -28,7 +29,6 @@
   ],
   "start": {
     "program": ["GhostSquad-recomp-windows-x64.exe", "GhostSquad-recomp-x86_64.AppImage"],
-    "args": ["--no-launcher"],
     "opens": "game"
   },
   "prepare": {
@@ -45,6 +45,7 @@
     "cards": [{ "path": "{data}/work/cards" }]
   },
   "actions": [
+    { "id": "logs", "label": "Open Log Folder", "open": "logs" },
     { "id": "cards", "label": "Open IC Cards Folder", "open": "cards" }
   ],
   "config": [
@@ -228,8 +229,55 @@
         { "label": "Turbo button", "set": { "cheat_turbo": "2" } }
       ],
       "defaults": { "cheat_turbo": "0" }
+    },
+    {
+      "id": "language", "label": "Language", "group": "Game",
+      "help": "The language of the launcher, the pause menu and the game. The game's subtitles and on-screen words need that language's pack (download it once in the recomp's own launcher); without it, they remain in English. Japanese uses the original Japanese version of the game.",
+      "choices": [
+        { "label": "System", "set": { "language": "system" } },
+        { "label": "English", "set": { "language": "english" } },
+        { "label": "Deutsch", "set": { "language": "german" } },
+        { "label": "Français", "set": { "language": "french" } },
+        { "label": "Español", "set": { "language": "spanish" } },
+        { "label": "Italiano", "set": { "language": "italian" } },
+        { "label": "日本語", "set": { "language": "japanese" } },
+        { "label": "한국어", "set": { "language": "korean" } },
+        { "label": "Русский", "set": { "language": "russian" } },
+        { "label": "简体中文", "set": { "language": "chinese" } }
+      ],
+      "defaults": { "language": "system" }
+    },
+    {
+      "id": "p1_aim", "label": "Player 1 Aiming Device", "group": "Controls",
+      "help": "On a handheld or with only a gamepad, pick a stick. Light guns and more are in the recomp's own launcher.",
+      "choices": [
+        { "label": "System mouse", "set": { "p1_aim": "mouse" } },
+        { "label": "Gamepad (left stick)", "set": { "p1_aim": "pad_left" } },
+        { "label": "Gamepad (right stick)", "set": { "p1_aim": "pad" } }
+      ],
+      "defaults": { "p1_aim": "mouse" }
+    },
+    {
+      "id": "p2_aim", "label": "Player 2 Aiming Device", "group": "Controls",
+      "help": "A second gamepad, or the mouse while player 1 uses a gamepad.",
+      "choices": [
+        { "label": "System mouse", "set": { "p2_aim": "mouse" } },
+        { "label": "Gamepad (left stick)", "set": { "p2_aim": "pad_left" } },
+        { "label": "Gamepad (right stick)", "set": { "p2_aim": "pad" } },
+        { "label": "None (player off)", "set": { "p2_aim": "none" } }
+      ],
+      "defaults": { "p2_aim": "pad" }
+    },
+    {
+      "id": "start_with", "label": "Start With", "group": "Launcher", "in": "args",
+      "help": "The recomp's own launcher has netplay, light guns, controls, the language packs and every other setting.",
+      "choices": [
+        { "label": "The game", "args": [] },
+        { "label": "The recomp's own launcher", "args": ["--launcher"] }
+      ]
     }
   ],
+  "looks": { "graphics_key": "renderer", "in": "main" },
   "system": {
     "windows": { "version": "10.0.17134", "graphics": { "opengl": "4.5" } },
     "linux": { "glibc": "2.35", "graphics": { "opengl": "4.5" } },
