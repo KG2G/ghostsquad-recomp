@@ -83,7 +83,8 @@ Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.m
 
 **With [RecompLauncher](https://recomplauncher.com)**: its setup asks for the same two files (and, optionally, the
 extracted Wii disc), installs the game and starts it straight away; the main settings are on the game's page there,
-the rest in the pause menu. The launcher keeps the program up to date and keeps everything (game files, settings,
+the rest in the pause menu (or set **Start With** to the recomp's own launcher there, for netplay, light guns and
+every other setting). The launcher keeps the program up to date and keeps everything (game files, settings,
 IC cards, saves, log) in the game's own folder, so the update check and the **Install to** folder are left to it.
 
 ### The Wii version's modes
