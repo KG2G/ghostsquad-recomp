@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/GhostSquad-recomp-windows-x64.exe with MinGW-w64 inside a container
+# Builds dist/GhostSquad-recomp-windows-x64.exe (and the .zip with recomplauncher.json) with MinGW-w64 inside a container
 # (tools/windows/Dockerfile). Needs docker and the generated code (generated/).
 set -e
 # The Wii extras (Wii file import; Training, Ninja, Paradise) are in every build; GSQUAD_WII=0 leaves them out
@@ -17,4 +17,13 @@ docker run --rm -e wii=$wii -e tag=$tag -u "$(id -u):$(id -g)" -e HOME=/tmp -v "
   x86_64-w64-mingw32-strip -o build-windows/ghostsquad-stripped.exe build-windows/runtime/ghostsquad.exe
   mkdir -p dist && cp build-windows/ghostsquad-stripped.exe dist/GhostSquad-recomp${tag}-windows-x64.exe
 '
-echo "built $root/dist/GhostSquad-recomp${tag}-windows-x64.exe"
+# The release zip for RecompLauncher: the same program with recomplauncher.json beside it (a plain .exe can't carry
+# the file; the .exe stays in the release for the program's own updater and for players who want just it).
+python3 - "$root/dist/GhostSquad-recomp${tag}-windows-x64" "$root/recomplauncher.json" <<'EOF'
+import sys, zipfile
+base, manifest = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(base + ".zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    z.write(base + ".exe", base.rsplit("/", 1)[-1] + ".exe")
+    z.write(manifest, "recomplauncher.json")
+EOF
+echo "built $root/dist/GhostSquad-recomp${tag}-windows-x64.exe and .zip"
