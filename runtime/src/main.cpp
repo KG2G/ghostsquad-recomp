@@ -156,7 +156,9 @@ int main(int argc, char** argv) {
     }
     if (no_settings || settings::get("install_dir").empty()) install::set_default_location(std::filesystem::current_path().string());
     // The log: in the data folder, with everything else (a player's own install folder is portable).
-    if (!getenv("GSQUAD_NO_LOG")) log::start(std::filesystem::current_path().string());
+    // (not for --prepare: RecompLauncher reads its progress lines on stdout, which the log would take over on Windows,
+    // and keeps the step's whole output itself)
+    if (!getenv("GSQUAD_NO_LOG") && !prepare) log::start(std::filesystem::current_path().string());
     if (!install_pic.empty()) std::fprintf(stderr, "[main] data folder %s\n", std::filesystem::current_path().string().c_str());
     if (!install_pic.empty()) return install::run({install_pic, install_chd}) ? 0 : 1;
     if (prepare) return install::prepare(prep_chd, prep_pic, prep_wii, !no_settings);
