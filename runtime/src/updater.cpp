@@ -513,6 +513,7 @@ void install() {
 }  // namespace
 
 void start_check() {
+    if (platform::under_recomplauncher()) return;  // (RecompLauncher installs and updates the program itself)
     State idle = State::kIdle;
     if (!g_state.compare_exchange_strong(idle, State::kChecking)) return;
     std::thread(check).detach();
@@ -534,6 +535,7 @@ bool can_install() {
 }
 
 void start_install() {
+    if (platform::under_recomplauncher()) return;
     State s = g_state.load();
     if (s != State::kAvailable && s != State::kInstallFailed) return;
     g_state = State::kDownloading;

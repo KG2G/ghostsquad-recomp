@@ -1,6 +1,8 @@
 // ghostsquad — runs the recompiled Ghost Squad executable.
 //
 //   ghostsquad [path/to/vsg.xbe] [--headless] [--launcher | --no-launcher] [--no-settings]
+//   ghostsquad --install <ghostsqu.zip> <gdx-0012a.chd>
+//   ghostsquad --prepare [--game=<gdx-0012a.chd>] [--pic=<ghostsqu.zip>] [--wii=<folder>]   (RecompLauncher's setup step)
 //
 // The launcher (settings window) shows first unless the settings say to skip it or
 // --no-launcher is given; --launcher shows it regardless. --no-settings ignores the
@@ -100,7 +102,16 @@ int main(int argc, char** argv) {
     std::string xbe_path = "work/fs/vsg.xbe";
     bool headless = false, want_launcher = false, no_launcher = false, no_settings = false;
     std::string install_pic, install_chd;
+    // --prepare (RecompLauncher's setup step, no window): import the game files given by --game=<gdx-0012a.chd> and
+    // --pic=<ghostsqu.zip>, and the Wii files by --wii=<folder>, unless already done; progress lines on stdout.
+    bool prepare = false;
+    std::string prep_chd, prep_pic, prep_wii;
+    const auto arg_u8 = [](const char* a) { const auto u = std::filesystem::absolute(a).u8string(); return std::string(u.begin(), u.end()); };
     for (int i = 1; i < argc; ++i) {
+        if (!std::strcmp(argv[i], "--prepare")) { prepare = true; continue; }
+        if (!std::strncmp(argv[i], "--game=", 7)) { if (argv[i][7]) prep_chd = arg_u8(argv[i] + 7); continue; }
+        if (!std::strncmp(argv[i], "--pic=", 6)) { if (argv[i][6]) prep_pic = arg_u8(argv[i] + 6); continue; }
+        if (!std::strncmp(argv[i], "--wii=", 6)) { if (argv[i][6]) prep_wii = arg_u8(argv[i] + 6); continue; }
         if (!std::strcmp(argv[i], "--headless")) headless = true;
         else if (!std::strcmp(argv[i], "--launcher")) want_launcher = true;
         else if (!std::strcmp(argv[i], "--no-launcher")) no_launcher = true;
@@ -119,7 +130,15 @@ int main(int argc, char** argv) {
     // the per-user data folder (installed builds: ~/.local/share/ghostsquad-recomp/ghostsquad-recomp/).
     if (!no_settings) settings::load();
     pause_menu::set_saving(!no_settings);  // (the pause menu saves its changes to settings.ini)
-    if (!no_settings && !settings::get("install_dir").empty()) {
+    // Started by RecompLauncher: everything in the data folder it gives the game (settings::load read settings.ini there).
+    const std::filesystem::path rl_data = platform::recomplauncher_data();
+    if (!rl_data.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(rl_data, ec);
+        std::filesystem::current_path(rl_data, ec);
+        if (ec) std::fprintf(stderr, "[main] can't use RecompLauncher's data folder: %s\n", ec.message().c_str());
+        else std::printf("[main] using RecompLauncher's data folder\n");
+    } else if (!no_settings && !settings::get("install_dir").empty()) {
         install::use_location(settings::get("install_dir"));  // the player's chosen folder
     } else if (!std::filesystem::exists("work/fs")) {
         std::error_code ec;
@@ -140,6 +159,7 @@ int main(int argc, char** argv) {
     if (!getenv("GSQUAD_NO_LOG")) log::start(std::filesystem::current_path().string());
     if (!install_pic.empty()) std::fprintf(stderr, "[main] data folder %s\n", std::filesystem::current_path().string().c_str());
     if (!install_pic.empty()) return install::run({install_pic, install_chd}) ? 0 : 1;
+    if (prepare) return install::prepare(prep_chd, prep_pic, prep_wii, !no_settings);
 
     if (gsq_func_table_size == 0) {
         std::fprintf(stderr,
@@ -184,7 +204,7 @@ int main(int argc, char** argv) {
                 return 0;
             }
             // The launcher may have installed into, or picked, another folder: play from there.
-            if (!settings::get("install_dir").empty()) install::use_location(settings::get("install_dir"));
+            if (rl_data.empty() && !settings::get("install_dir").empty()) install::use_location(settings::get("install_dir"));
         }
         settings::apply();
         netplay::force_game_settings();  // (a netplay game: the lobby's settings, the same on both PCs)

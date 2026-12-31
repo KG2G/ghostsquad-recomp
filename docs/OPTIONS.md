@@ -9,12 +9,18 @@ ghostsquad [options]
 | Option | Effect |
 |---|---|
 | `--install <ghostsqu.zip> <gdx-0012a.chd>` | Install the game from your own files and exit (no window). The first file can also be the loose `317-0398-com.pic`. Both are checked by SHA-1. |
+| `--prepare [--game=<gdx-0012a.chd>] [--pic=<ghostsqu.zip>] [--wii=<folder>]` | The setup step for [RecompLauncher](https://recomplauncher.com) (no window): installs the game from the two files, and imports the Wii files from an extracted Wii disc folder, unless that's already done. Prints `progress <0..1> <text>` lines; `progress 1 Already built` when there's nothing to do; a wrong file gives `wrong-input <game\|pic\|wii> <reason>` and exit code 1. |
 | `--launcher` | Always open the launcher, even if it was set to be skipped. |
 | `--no-launcher` | Start the game straight away (the launcher still opens if the game isn't installed). |
 | `--no-settings` | Ignore `settings.ini` and use the defaults (environment variables still apply). |
 | `--headless` | Run without a window, audio or input (testing). |
 
 In the game: **F11** or **Alt+Enter** toggles fullscreen.
+
+Started by [RecompLauncher](https://recomplauncher.com) (`RECOMPLAUNCHER=1`): the update check is off (the launcher
+installs and updates the program), and when `RECOMPLAUNCHER_DATA` names a folder, everything the program writes
+(`settings.ini`, `work`, `ghostsquad.log`) goes there instead of the data folder chosen in the launcher. Its setup
+is described in [recomplauncher.json](../recomplauncher.json).
 
 ## Settings as environment variables
 

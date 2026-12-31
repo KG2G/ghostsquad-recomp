@@ -43,6 +43,9 @@ struct Progress {
 Progress& progress();
 void start(const Files& f);  // into location()
 bool run(const Files& f);
+// RecompLauncher's setup step (ghostsquad --prepare): imports the game (and the Wii files, if a folder is given)
+// unless already done, printing progress lines; returns the exit code (0 done or nothing to do).
+int prepare(const std::string& chd, const std::string& pic, const std::string& wii_dir, bool save_settings);
 
 // Optional: content from the player's own Ghost Squad for Wii (the Ninja and Paradise sets), imported from a folder
 // the disc was extracted to with Dolphin (Properties > Filesystem > Extract Entire Disc; no disc image: those are

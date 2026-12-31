@@ -16,6 +16,12 @@ std::filesystem::path program_dir();
 // leave an empty folder behind for installs that live elsewhere): Windows
 // %APPDATA%\ghostsquad-recomp\ghostsquad-recomp, Linux $XDG_DATA_HOME (~/.local/share)/ghostsquad-recomp/ghostsquad-recomp.
 std::filesystem::path user_data_dir();
+// Started by RecompLauncher (or another launcher reading recomplauncher.json): RECOMPLAUNCHER=1. It installs and
+// updates the program itself, so the update check stays off.
+bool under_recomplauncher();
+// The data folder such a launcher gives the game (RECOMPLAUNCHER_DATA; empty when not set): everything the game
+// writes -- settings.ini, the game files and saves in work/, the log -- goes there, over any folder of the settings.
+std::filesystem::path recomplauncher_data();
 #ifdef _WIN32
 // Set an open file's size without writing the new part: marked sparse first (unwritten
 // parts take no space and read as zeros, like Linux), then the end moved.

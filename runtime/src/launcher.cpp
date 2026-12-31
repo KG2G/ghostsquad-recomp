@@ -999,8 +999,10 @@ void game_files_page(SDL_Window* win, float label_w) {
                                    install::program_dir().c_str(), false);
         ImGui::PopID();
     }
-    // Install location
-    {
+    // Install location (RecompLauncher: its own data folder for the game, nothing to choose)
+    if (!platform::recomplauncher_data().empty()) {
+        ImGui::TextDisabled("%s", TR("RecompLauncher keeps this game's files in its own folder."));
+    } else {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(TR("Install to"));
         ImGui::SameLine(label_w);
@@ -1885,6 +1887,15 @@ bool run() {
         for (const char* sec : page.sections) {  // (in the page's order)
         for (const auto& o : settings::options()) {
             if (o.choices.empty() || std::strcmp(o.section, sec) || !on_page(o.section)) continue;
+            if (!std::strcmp(o.key, "check_updates") && platform::under_recomplauncher()) {  // (the launcher updates it)
+                if (std::strcmp(section, o.section)) {
+                    section = o.section;
+                    ImGui::Spacing();
+                    if (page.sections.size() > 1) ImGui::SeparatorText(TR(section));
+                }
+                ImGui::TextDisabled("%s", TR("RecompLauncher keeps this game up to date."));
+                continue;
+            }
             if (settings::crosshair_row_hidden(o.key)) continue;  // (crosshair off; colors only for Standard)
             if (settings::preset_row_hidden(o.key)) continue;  // (the difficulty's four: only for Custom)
             if (!std::strcmp(o.key, "game_mode") && !settings::game_modes_available()) continue;  // (Arcade only)

@@ -401,6 +401,7 @@ const std::vector<Option>& options() { return kOptions; }
 //   2. through location.txt in the per-user folder (one line, the folder's path), for a folder
 //      anywhere else -- the only thing left in the per-user folder then;
 //   3. otherwise the per-user folder.
+// Started by RecompLauncher: its data folder for the game (RECOMPLAUNCHER_DATA), before all of these.
 namespace {
 namespace fs = std::filesystem;
 std::string g_file;  // the settings file in use (set by load())
@@ -437,6 +438,7 @@ bool same_dir(const fs::path& a, const fs::path& b) {
 }
 std::string locate() {
     std::error_code ec;
+    if (const fs::path rl = platform::recomplauncher_data(); !rl.empty()) return u8s(rl / "settings.ini");
     const fs::path beside = platform::program_dir() / "settings.ini";
     if (fs::exists(beside, ec)) return u8s(beside);
     if (std::ifstream pf{pointer_file()}) {
@@ -590,6 +592,7 @@ void tidy_default_folder() {
 }
 
 bool relocate(const std::string& dir_in) {
+    if (!platform::recomplauncher_data().empty()) return false;  // (the launcher's data folder: it stays there)
     std::error_code ec;
     const std::string old_file = file_path();
     const std::string old_dir_setting = g_values["install_dir"];
@@ -681,6 +684,7 @@ bool preset_row_hidden(const char* key) {
 }
 
 bool crosshair_row_hidden(const char* key) {
+    if (!std::strcmp(key, "check_updates")) return platform::under_recomplauncher();  // (RecompLauncher updates it)
     if (!std::strcmp(key, "movie_wide") || !std::strcmp(key, "wide_hud"))
         return get("widescreen") == "0";  // (no side bars in 4:3: nothing to choose)
     if (std::strncmp(key, "crosshair_", 10)) return false;

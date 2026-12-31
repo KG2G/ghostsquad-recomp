@@ -56,6 +56,21 @@ std::filesystem::path user_data_dir() {
     return root / "ghostsquad-recomp" / "ghostsquad-recomp";
 }
 
+bool under_recomplauncher() {
+    const char* v = std::getenv("RECOMPLAUNCHER");
+    return v && !std::strcmp(v, "1");
+}
+
+std::filesystem::path recomplauncher_data() {
+#ifdef _WIN32
+    const wchar_t* w = _wgetenv(L"RECOMPLAUNCHER_DATA");  // (wide: a folder name's other letters kept)
+    return w && *w ? std::filesystem::path(w) : std::filesystem::path();
+#else
+    const char* v = std::getenv("RECOMPLAUNCHER_DATA");
+    return v && *v ? std::filesystem::path(v) : std::filesystem::path();
+#endif
+}
+
 #ifdef _WIN32
 bool set_file_size(int fd, long long size) {
     const HANDLE h = reinterpret_cast<HANDLE>(_get_osfhandle(fd));

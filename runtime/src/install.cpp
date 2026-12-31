@@ -43,12 +43,23 @@ constexpr const char* kChdName = "gdx-0012a.chd";
 constexpr const char* kZipName = "ghostsqu.zip";
 
 Progress g_progress;
+// prepare(): each step also printed as a progress line for RecompLauncher ("progress 0.42 Text"), its fraction mapped
+// into [g_line_from, g_line_from + g_line_span] of the whole setup step.
+bool g_lines = false;
+float g_line_from = 0, g_line_span = 1;
+void progress_line(const std::string& m, float frac) {
+    if (!g_lines || frac < 0) return;
+    std::printf("progress %.3f %s\n", double(g_line_from + g_line_span * std::clamp(frac, 0.0f, 1.0f)), privacy::scrub(m).c_str());
+    std::fflush(stdout);
+}
+int g_bad = 0;  // which of the player's files the last failure was about: 1 the PIC (zip), 2 the CHD (0: neither)
 
 void set_status(const std::string& m, float frac = -1) {
     std::lock_guard lk(g_progress.m);
     g_progress.message = m;
     if (frac >= 0) g_progress.fraction = frac;
     std::fprintf(stderr, "[install] %s\n", privacy::scrub(m).c_str());
+    progress_line(m, frac);
 }
 
 // ---------------------------------------------------------------- SHA-1
@@ -461,6 +472,7 @@ fs::path exe_dir() { return platform::program_dir(); }  // (beside the .AppImage
 Progress& progress() { return g_progress; }
 
 std::string location() {
+    if (const fs::path rl = platform::recomplauncher_data(); !rl.empty()) return u8str(rl);  // (RecompLauncher's data folder)
     const std::string s = settings::get("install_dir");
     return s.empty() ? default_location() : s;
 }
@@ -537,13 +549,17 @@ bool run(const Files& files) {
     set_status(TR("Checking ") + file_name(files.pic), 0.0f);
     std::vector<u8> pic;
     std::string err;
+    g_bad = 1;
     if (!read_pic(files.pic, pic, err)) return fail(err);
     if (const std::string s = sha1_of(pic.data(), pic.size()); s != kPicSha1)
         return fail(std::string(kPicName) + " has SHA-1 " + s + ", expected " + kPicSha1 + " (wrong or bad dump)");
+    g_bad = 0;
     // 2. Disc
     set_status(TR("Checking ") + file_name(files.chd), 0.01f);
     Disc disc;
+    g_bad = 2;
     if (!open_disc(files.chd, disc, err)) return fail(err);
+    g_bad = 0;
     auto iso = iso_root(disc);
     // The PIC program answers queries from retlw tables: "addwf PCL" (0x0782), "retlw '<tag>'", then 7
     // "retlw <byte>". Record '5' names the key file; the DES key = reverse(record '3' + record '4'[0]).
@@ -555,7 +571,7 @@ bool run(const Files& files) {
             for (int i = 0; i < 7; ++i) rec[t][i] = pic[o + 4 + 2 * i];
             have[t] = true;
         }
-    if (!have[3] || !have[4] || !have[5]) return fail(std::string(kPicName) + ": no key records found");
+    if (!have[3] || !have[4] || !have[5]) return g_bad = 1, fail(std::string(kPicName) + ": no key records found");
     const std::string key_file(reinterpret_cast<const char*>(rec[5]), strnlen(reinterpret_cast<const char*>(rec[5]), 7));
     u8 key[8];
     {
@@ -643,6 +659,7 @@ void wstatus(const std::string& m, float frac = -1) {
     std::lock_guard lk(g_wprog.m);
     g_wprog.message = m;
     if (frac >= 0) g_wprog.fraction = frac;
+    progress_line(m, frac);
 }
 bool wfail(const std::string& m) {
     wstatus(m);
@@ -761,5 +778,52 @@ void start(const std::string& folder) {
     std::thread([folder] { run(folder); }).detach();
 }
 }  // namespace wii
+
+// RecompLauncher's setup step (main: --prepare). Prints "progress <0..1> <text>" lines; a wrong file the player picked
+// gives "wrong-input <id> <reason>" (ids as in recomplauncher.json: game = the CHD, pic = the zip, wii = the folder),
+// and the reason is printed last either way.
+int prepare(const std::string& chd, const std::string& pic, const std::string& wii_dir, bool save_settings) {
+    g_lines = true;
+    bool did = false;
+    const bool want_wii = !wii_dir.empty() && !wii::installed();
+    if (!installed()) {
+        if (chd.empty() || pic.empty()) {
+            std::printf("The game files aren't installed: choose your gdx-0012a.chd and ghostsqu.zip, then set up again.\n");
+            return 1;
+        }
+        g_line_from = 0, g_line_span = want_wii ? 0.8f : 1.0f;
+        g_bad = 0;
+        if (!run({pic, chd})) {
+            std::string why;
+            {
+                std::lock_guard lk(g_progress.m);
+                why = privacy::scrub(g_progress.message);
+            }
+            if (g_bad) std::printf("wrong-input %s %s\n", g_bad == 1 ? "pic" : "game", why.c_str());
+            std::printf("%s\n", why.c_str());
+            return 1;
+        }
+        did = true;
+    }
+    if (want_wii) {
+        g_line_from = did ? 0.8f : 0.0f, g_line_span = did ? 0.2f : 1.0f;
+        if (!wii::run(wii_dir)) {
+            std::string why;
+            {
+                std::lock_guard lk(wii::progress().m);
+                why = privacy::scrub(wii::progress().message);
+            }
+            std::printf("wrong-input wii %s\n%s\n", why.c_str(), why.c_str());
+            return 1;
+        }
+        did = true;
+    }
+    // A first setup: settings.ini with this system's defaults, for the launcher's settings page to read.
+    std::error_code ec;
+    if (save_settings && !fs::exists(u8path(settings::file_path()), ec)) settings::save();
+    if (!did) std::printf("progress 1 Already built\n");
+    std::fflush(stdout);
+    return 0;
+}
 
 }  // namespace gsq::install
