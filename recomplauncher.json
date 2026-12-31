@@ -392,7 +392,8 @@
     },
     {
       "id": "game_mode", "label": "Game Mode", "group": "Game",
-      "help": "Training, Ninja and Paradise are the Wii version's modes: they need your Wii files, added on the setup screen.",
+      "help": "Training, Ninja and Paradise are the Wii version's modes: add your Wii files on the setup screen to choose them (until then the game plays Arcade).",
+      "when": { "wii_imported": "1" },
       "choices": [
         { "label": "Arcade", "set": { "game_mode": "arcade" } },
         { "label": "Training", "set": { "game_mode": "training" } },
