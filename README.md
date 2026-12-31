@@ -1,5 +1,7 @@
 # Ghost Squad Recompiled
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A static recompilation of **Ghost Squad** (Sega Chihiro arcade, 2004) to native x86-64 code,
 with a small runtime that stands in for the Chihiro hardware: the Xbox kernel, the NV2A GPU
 (rendered with OpenGL 4.5 or Vulkan 1.3), the APU, the JVS I/O board, the base board (IC card
@@ -78,6 +80,11 @@ caches in `work`, plus `settings.ini` and `ghostsquad.log`): it's portable. Inst
 and that folder can be moved or copied as a whole; for a folder elsewhere, a one-line `location.txt` in the
 per-user folder points the program to it.
 Command-line options and environment variables: [docs/OPTIONS.md](docs/OPTIONS.md).
+
+**With [RecompLauncher](https://recomplauncher.com)**: its setup asks for the same two files (and, optionally, the
+extracted Wii disc), installs the game and starts it straight away; the main settings are on the game's page there,
+the rest in the pause menu. The launcher keeps the program up to date and keeps everything (game files, settings,
+IC cards, saves, log) in the game's own folder, so the update check and the **Install to** folder are left to it.
 
 ### The Wii version's modes
 
