@@ -19,7 +19,7 @@ In the game: **F11** or **Alt+Enter** toggles fullscreen.
 
 Started by [RecompLauncher](https://recomplauncher.com) (`RECOMPLAUNCHER=1`): the update check is off (the launcher
 installs and updates the program), an installed game starts without the launcher (`--launcher` still opens it), and when `RECOMPLAUNCHER_DATA` names a folder, everything the program writes
-(`settings.ini`, `work`, `ghostsquad.log`) goes there instead of the data folder chosen in the launcher. Its setup
+(`settings.ini`, `work`, `ghostsquad.log`, and the shader cache in `cache/shadercache`) goes there instead of the data folder chosen in the launcher. Its setup
 is described in [recomplauncher.json](../recomplauncher.json).
 
 ## Settings as environment variables
