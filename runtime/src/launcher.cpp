@@ -1893,7 +1893,7 @@ bool run() {
                     ImGui::Spacing();
                     if (page.sections.size() > 1) ImGui::SeparatorText(TR(section));
                 }
-                ImGui::TextDisabled("%s", TR("RecompLauncher keeps this game up to date."));
+                ImGui::TextDisabled("%s", TR("RecompLauncher keeps the program up to date."));
                 continue;
             }
             if (settings::crosshair_row_hidden(o.key)) continue;  // (crosshair off; colors only for Standard)

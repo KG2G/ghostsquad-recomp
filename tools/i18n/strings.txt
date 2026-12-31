@@ -3101,15 +3101,15 @@ ko: RecompLauncher가 이 게임의 파일을 자체 폴더에 보관합니다.
 ru: RecompLauncher хранит файлы этой игры в своей папке.
 zh: RecompLauncher 将此游戏的文件保存在它自己的文件夹中。
 
-= RecompLauncher keeps this game up to date.
-de: RecompLauncher hält dieses Spiel aktuell.
-fr: RecompLauncher tient ce jeu à jour.
-es: RecompLauncher mantiene este juego actualizado.
-it: RecompLauncher mantiene aggiornato questo gioco.
-ja: このゲームの更新は RecompLauncher が行います。
-ko: RecompLauncher가 이 게임을 업데이트합니다.
-ru: RecompLauncher сам обновляет эту игру.
-zh: RecompLauncher 会让此游戏保持最新。
+= RecompLauncher keeps the program up to date.
+de: RecompLauncher hält das Programm auf dem neuesten Stand.
+fr: RecompLauncher tient le programme à jour.
+es: RecompLauncher mantiene el programa actualizado.
+it: RecompLauncher mantiene il programma aggiornato.
+ja: プログラムの更新はRecompLauncherが行います。
+ko: RecompLauncher가 프로그램을 업데이트합니다.
+ru: RecompLauncher сам обновляет программу.
+zh: RecompLauncher 会让程序保持最新。
 
 = Reinstall
 de: Neu installieren

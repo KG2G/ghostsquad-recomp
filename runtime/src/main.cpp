@@ -5,7 +5,8 @@
 //   ghostsquad --prepare [--game=<gdx-0012a.chd>] [--pic=<ghostsqu.zip>] [--wii=<folder>]   (RecompLauncher's setup step)
 //
 // The launcher (settings window) shows first unless the settings say to skip it or
-// --no-launcher is given; --launcher shows it regardless. --no-settings ignores the
+// --no-launcher is given (or RecompLauncher started it: RECOMPLAUNCHER=1, once installed);
+// --launcher shows it regardless. --no-settings ignores the
 // settings file (environment variables and built-in defaults only: tests use it).
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>  // (Windows: the WinMain entry point)
@@ -194,7 +195,8 @@ int main(int argc, char** argv) {
     // Settings, and the launcher to change them (before anything reads the options).
     if (!no_settings) {
         const bool show = !headless && !no_launcher &&
-                          (want_launcher || settings::get("skip_launcher") != "1" || !install::installed());
+                          (want_launcher || !install::installed() ||
+                           (settings::get("skip_launcher") != "1" && !platform::under_recomplauncher()));
         if (show) {
             if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
                 std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
