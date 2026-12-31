@@ -79,8 +79,11 @@ private:
     struct Impl;
     Impl* d_ = nullptr;
 };
-Pack& sources();  // the programs' GLSL (work/shadercache/v4/sources.pack)
-Pack& spirv();    // Vulkan's compiled modules (work/shadercache/v4/spirv.pack)
+Pack& sources();  // the programs' GLSL (<cache>/v4/sources.pack)
+Pack& spirv();    // Vulkan's compiled modules (<cache>/v4/spirv.pack)
+// A path in the shader cache: work/shadercache/<sub>, or cache/shadercache/<sub> when RecompLauncher started the
+// program (its data folder's cache folder, which its backups and cloud saves leave out).
+std::string path(const std::string& sub);
 }  // namespace shader_store
 
 }  // namespace gsq::gpu::dev

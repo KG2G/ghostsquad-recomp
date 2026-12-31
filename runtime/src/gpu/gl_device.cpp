@@ -6,6 +6,7 @@
 #include "gpu/pipe_recipe.h"
 #include "gpu/timed_device.h"
 #include "pause.h"
+#include "platform.h"
 
 #ifdef _WIN32
 #include <SDL3/SDL.h>  // WGL contexts through SDL
@@ -471,11 +472,12 @@ void init_program_cache() {
         id += reinterpret_cast<const char*>(glGetString(GL_RENDERER));
         id += '|';
         id += reinterpret_cast<const char*>(glGetString(GL_VERSION));
-        char dir[64];
-        std::snprintf(dir, sizeof dir, "work/shadercache/v4/gl-%016llx",
+        char name[32];
+        std::snprintf(name, sizeof name, "v4/gl-%016llx",
                       (unsigned long long)hash_bytes(reinterpret_cast<const u8*>(id.data()), id.size()));
+        const std::string dir = shader_store::path(name);
         std::error_code ec;
-        std::filesystem::create_directories("work/shadercache/v4", ec);
+        std::filesystem::create_directories(shader_store::path("v4"), ec);
         if (!ec) {
             g_cache_dir = dir;
             const auto t0 = std::chrono::steady_clock::now();
@@ -1395,10 +1397,14 @@ void set(const unsigned char* data, std::size_t size, const char* id) {
 }  // namespace gsq::shader_seed
 namespace gsq::gpu::dev {
 namespace shader_store {
+std::string path(const std::string& sub) {
+    static const std::string base = platform::under_recomplauncher() ? "cache/shadercache" : "work/shadercache";
+    return sub.empty() ? base : base + "/" + sub;
+}
 std::atomic<int> warm_done{0}, warm_total{0};
 std::atomic<u64> compile_ns{0}, compile_n{0};
 namespace {
-const char* const kSourceDir = "work/shadercache/v4/sources";
+const std::string& source_dir() { static const std::string d = path("v4/sources"); return d; }
 std::unordered_set<SrcKey, SrcKeyHash> g_saved;
 bool g_enabled = false;
 }  // namespace
@@ -1444,7 +1450,7 @@ void save(const std::string& vs, const std::string& fs) {
     g_saved.insert(k);
 }
 
-constexpr const char* kRecipeFile = "work/shadercache/v4/vk-recipes.bin";
+const std::string& recipe_file() { static const std::string f = path("v4/vk-recipes.bin"); return f; }
 constexpr size_t kRecipeSize = sizeof(Recipe);
 
 // Keep the cache from growing over time (startup, before anything reads it):
@@ -1456,7 +1462,7 @@ constexpr size_t kRecipeSize = sizeof(Recipe);
 void housekeeping() {
     namespace fs = std::filesystem;
     std::error_code ec;
-    for (const auto& e : fs::directory_iterator("work/shadercache", ec)) {
+    for (const auto& e : fs::directory_iterator(path(""), ec)) {
         const std::string n = e.path().filename().string();
         std::error_code ec2;
         if (n.size() >= 2 && n[0] == 'v' && n.find_first_not_of("0123456789", 1) == std::string::npos && n != "v4" &&
@@ -1467,7 +1473,7 @@ void housekeeping() {
     }
     const auto cutoff = fs::file_time_type::clock::now() - std::chrono::hours(24 * 30);
     const std::string seed_marker = std::string("seeded-") + gsq::shader_seed::g_id;
-    for (const auto& e : fs::directory_iterator("work/shadercache/v4", ec)) {
+    for (const auto& e : fs::directory_iterator(path("v4"), ec)) {
         const std::string n = e.path().filename().string();
         std::error_code ec2;
         if (n.rfind("seeded-", 0) == 0 && n != seed_marker) {
@@ -1483,7 +1489,7 @@ void housekeeping() {
         std::fprintf(stderr, "[shaders] removed %s (a driver's cache unused for 30 days)\n", n.c_str());
     }
     // vk-recipes.bin: the first copy of each recipe, in order.
-    if (std::FILE* f = std::fopen(kRecipeFile, "rb")) {
+    if (std::FILE* f = std::fopen(recipe_file().c_str(), "rb")) {
         std::vector<std::string> all;
         char r[kRecipeSize];
         while (std::fread(r, 1, kRecipeSize, f) == kRecipeSize) all.emplace_back(r, kRecipeSize);
@@ -1492,7 +1498,7 @@ void housekeeping() {
         std::string out;
         for (const std::string& x : all)
             if (seen.insert(x).second) out += x;
-        if (out.size() < all.size() * kRecipeSize && write_file(kRecipeFile, out.data(), out.size()))
+        if (out.size() < all.size() * kRecipeSize && write_file(recipe_file(), out.data(), out.size()))
             std::fprintf(stderr, "[shaders] pipeline list: %zu duplicates removed (%zu kept)\n", all.size() - seen.size(), seen.size());
     }
 }
@@ -1503,7 +1509,7 @@ void housekeeping() {
 void apply_seed() {
     namespace sd = gsq::shader_seed;
     if (!sd::g_data || sd::g_size < 12 || std::memcmp(sd::g_data, "GSQSEED1", 8) != 0) return;
-    const std::string marker = std::string("work/shadercache/v4/seeded-") + sd::g_id;
+    const std::string marker = path("v4/seeded-") + sd::g_id;
     std::error_code ec;
     if (std::filesystem::exists(marker, ec)) return;
     const unsigned char* p = sd::g_data + 8;
@@ -1529,7 +1535,7 @@ void apply_seed() {
                 if (!shader_store::sources().has(key)) shader_store::sources().put(key, p, size), ++sources;
             } else if (kind == 1) {  // the recipes not in the file yet (each new build's seed has them all)
                 std::unordered_set<std::string> have;
-                if (std::FILE* f = std::fopen(kRecipeFile, "rb")) {
+                if (std::FILE* f = std::fopen(recipe_file().c_str(), "rb")) {
                     char r[kRecipeSize];
                     while (std::fread(r, 1, kRecipeSize, f) == kRecipeSize) have.emplace(r, kRecipeSize);
                     std::fclose(f);
@@ -1539,7 +1545,7 @@ void apply_seed() {
                     if (have.emplace(reinterpret_cast<const char*>(p + o), kRecipeSize).second)
                         add.append(reinterpret_cast<const char*>(p + o), kRecipeSize);
                 if (!add.empty())
-                    if (std::FILE* f = std::fopen(kRecipeFile, "ab")) {
+                    if (std::FILE* f = std::fopen(recipe_file().c_str(), "ab")) {
                         std::fwrite(add.data(), 1, add.size(), f);
                         std::fclose(f);
                     }
@@ -1571,7 +1577,7 @@ bool migrate_zclamp(std::string& vs) {
 void for_each(const std::function<void(const std::string&, const std::string&)>& fn) {
     if (!disk()) return;  // shader cache off: nothing stored, nothing saved
     std::error_code ec;
-    std::filesystem::create_directories("work/shadercache/v4", ec);
+    std::filesystem::create_directories(path("v4"), ec);
     if (ec) return;
     housekeeping();
     apply_seed();
@@ -1749,11 +1755,11 @@ void Pack::drop_data() {
     for (auto& [n, v] : d_->items) std::string().swap(v);
 }
 Pack& sources() {
-    static Pack p("work/shadercache/v4/sources.pack", kSourceDir, ".glsl");
+    static Pack p(path("v4/sources.pack"), source_dir(), ".glsl");
     return p;
 }
 Pack& spirv() {
-    static Pack p("work/shadercache/v4/spirv.pack", "work/shadercache/v4/spirv", ".spv");
+    static Pack p(path("v4/spirv.pack"), path("v4/spirv"), ".spv");
     return p;
 }
 
@@ -1761,17 +1767,17 @@ void record_recipe(const void* recipe, size_t size) {
     if (!g_enabled) return;
     static std::unordered_set<u64> known;
     static bool loaded = false;
-    const char* const path = "work/shadercache/v4/vk-recipes.bin";
+    const std::string& file = recipe_file();
     if (!loaded) {  // what earlier runs (and the seed) recorded
         loaded = true;
-        if (std::FILE* f = std::fopen(path, "rb")) {
+        if (std::FILE* f = std::fopen(file.c_str(), "rb")) {
             std::vector<u8> r(size);
             while (std::fread(r.data(), 1, size, f) == size) known.insert(recipe_fnv(r.data(), size));
             std::fclose(f);
         }
     }
     if (!known.insert(recipe_fnv(recipe, size)).second) return;
-    if (std::FILE* f = std::fopen(path, "ab")) {
+    if (std::FILE* f = std::fopen(file.c_str(), "ab")) {
         std::fwrite(recipe, 1, size, f);
         std::fclose(f);
     }

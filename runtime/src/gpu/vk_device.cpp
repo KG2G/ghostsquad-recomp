@@ -1900,7 +1900,7 @@ private:
     // Pipeline recipes (state + program), so later runs can build them all up front.
     void load_recipes() {
         if (!shader_store::disk()) return;
-        recipes_path_ = "work/shadercache/v4/vk-recipes.bin";
+        recipes_path_ = shader_store::path("v4/vk-recipes.bin");
         std::FILE* f = std::fopen(recipes_path_.c_str(), "rb");
         if (!f) return;
         Recipe r;
@@ -1995,8 +1995,8 @@ private:
         char name[160];
         u64 h = fnv(c_.props.pipelineCacheUUID, VK_UUID_SIZE);
         h = fnv(&c_.props.driverVersion, sizeof c_.props.driverVersion, h);
-        std::snprintf(name, sizeof name, "work/shadercache/v4/vk-%016llx.bin", (unsigned long long)h);
-        pcache_path_ = name;
+        std::snprintf(name, sizeof name, "v4/vk-%016llx.bin", (unsigned long long)h);
+        pcache_path_ = shader_store::path(name);
         std::vector<u8> data;
         if (std::FILE* f = shader_store::disk() ? std::fopen(name, "rb") : nullptr) {
             std::fseek(f, 0, SEEK_END);
@@ -2035,7 +2035,7 @@ private:
                 std::vector<u8> data(n);
                 if (vkGetPipelineCacheData(dev_, pcache_, &n, data.data()) == VK_SUCCESS) {
                     std::error_code ec;
-                    std::filesystem::create_directories("work/shadercache/v4", ec);
+                    std::filesystem::create_directories(shader_store::path("v4"), ec);
                     shader_store::write_file(pcache_path_, data.data(), n);
                 }
             }
