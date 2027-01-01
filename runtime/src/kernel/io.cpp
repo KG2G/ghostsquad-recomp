@@ -5,6 +5,7 @@
 // host directories. Lookups are case-insensitive like FATX.
 #include <list>
 #include <chrono>
+#include <thread>
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -585,6 +586,17 @@ KEXPORT(NtReadFile) {
     }
     if (static const bool tr = std::getenv("GSQUAD_TRACE_READS") != nullptr; tr)  // (testing) each read as it happens
         std::fprintf(stderr, "[read] %.2f s: %s @%llx len %x -> %08x\n", rec.t0, rec.name, (unsigned long long)off, a[6], a[5]);
+    // GSQUAD_TEST_IO_STALL=S (testing): after S seconds, every 7 s, a small read takes 2.3 s with the lock held (as
+    // seen in a Windows report: the game's USB transfers time out and get cancelled).
+    if (static const double stall = std::getenv("GSQUAD_TEST_IO_STALL") ? std::atof(std::getenv("GSQUAD_TEST_IO_STALL")) : 0;
+        stall > 0 && rec.t0 > stall && a[6] < 32768) {
+        static double next = stall;
+        if (rec.t0 >= next) {
+            next = rec.t0 + 7;
+            std::fprintf(stderr, "[io] test: a 2.3 s stall in a read of %s at %.2f s\n", rec.name, rec.t0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2300));
+        }
+    }
     if (unlock && a[6] >= 32768) {
         sched::Unlocked unlocked;
         n = do_read();
