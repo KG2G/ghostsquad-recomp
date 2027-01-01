@@ -14,6 +14,8 @@
 0x0002c000  # a player's card record copied: the weapon / costume choices' copies (all weapons / costumes cheats)
 0x0001b850  # a shot takes its rounds from the weapon slot (infinite ammo, every weapon / mode)
 0x002034c4  # the XDK USB driver's TD completion: a broken transfer chain mended (usb_td_walk_guard)
+0x002035b8  # the XDK USB driver's TD clean-up: a cancel of an already finished transfer skipped (usb_cancel_guard)
+0x00201c01  # the XDK USB driver's cancel request: a transfer already finished isn't cancelled (usb_cancel_request)
 0x0009de60
 0x0009ab50  # a player's model from their costume (Ninja mode: the ninja costume, ninja_costume)
 0x0009ab90  # the same for a second model table (Ninja mode)

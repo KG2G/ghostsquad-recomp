@@ -586,15 +586,20 @@ KEXPORT(NtReadFile) {
     }
     if (static const bool tr = std::getenv("GSQUAD_TRACE_READS") != nullptr; tr)  // (testing) each read as it happens
         std::fprintf(stderr, "[read] %.2f s: %s @%llx len %x -> %08x\n", rec.t0, rec.name, (unsigned long long)off, a[6], a[5]);
-    // GSQUAD_TEST_IO_STALL=S (testing): after S seconds, every 7 s, a small read takes 2.3 s with the lock held (as
-    // seen in a Windows report: the game's USB transfers time out and get cancelled).
-    if (static const double stall = std::getenv("GSQUAD_TEST_IO_STALL") ? std::atof(std::getenv("GSQUAD_TEST_IO_STALL")) : 0;
-        stall > 0 && rec.t0 > stall && a[6] < 32768) {
+    // GSQUAD_TEST_IO_STALL=S[:MS[:NAME]] (testing): after S seconds, every 7 s, a small read takes MS ms (default 2300)
+    // with the lock held (as seen in a Windows report: the game's USB transfers time out and get cancelled). With NAME,
+    // every read at offset 0 of a file whose name contains NAME stalls instead (the Linux reports: ~0.12 s model opens).
+    if (static const char* ev = std::getenv("GSQUAD_TEST_IO_STALL"); ev) {
+        static const double stall = std::atof(ev);
+        static const int ms = std::strchr(ev, ':') ? std::atoi(std::strchr(ev, ':') + 1) : 2300;
+        static const char* name = std::strchr(ev, ':') && std::strchr(std::strchr(ev, ':') + 1, ':')
+                                      ? std::strchr(std::strchr(ev, ':') + 1, ':') + 1 : nullptr;
         static double next = stall;
-        if (rec.t0 >= next) {
+        const bool hit = name ? (off == 0 && std::strstr(rec.name, name) != nullptr) : (a[6] < 32768 && rec.t0 >= next);
+        if (stall > 0 && rec.t0 > stall && hit) {
             next = rec.t0 + 7;
-            std::fprintf(stderr, "[io] test: a 2.3 s stall in a read of %s at %.2f s\n", rec.name, rec.t0);
-            std::this_thread::sleep_for(std::chrono::milliseconds(2300));
+            std::fprintf(stderr, "[io] test: a %d ms stall in a read of %s at %.2f s\n", ms, rec.name, rec.t0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(ms));
         }
     }
     if (unlock && a[6] >= 32768) {

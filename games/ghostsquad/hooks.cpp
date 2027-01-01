@@ -1095,35 +1095,121 @@ void usb_td_walk_guard(const Cpu& c) {
             std::fprintf(stderr, "[usb] %.2f s: a cancelled transfer's TD %08x was still its list's head: moved on to %08x (crash avoided)\n",
                          log::uptime(), done_phys, to);
     }
+    // The walk as the routine does it: the finished TD freed first, then from the HeadP each TD freed in turn while the
+    // one before wasn't marked last -- and each step reads the next TD's NextTD, even the step after the last. A link
+    // that would lead out of RAM, back to a TD freed in this walk (a loop; the finished TD included), or to one already
+    // on the free list ends the walk there instead: that TD's NextTD -> the ED's tail, marked last (the ED left empty).
+    uint32_t seen[66];
+    int n_seen = 0;
+    seen[n_seen++] = done_phys;
+    auto freed_before = [&](uint32_t ph) {
+        for (int k = 0; k < n_seen; ++k)
+            if (seen[k] == ph) return true;
+        return false;
+    };
     uint32_t phys = rd<uint32_t>(ed + 8) & ~0xFu;
-    for (int i = 0; i < 64 && phys < mem::kRamSize - 0x40; ++i) {
-        const uint32_t td = base + phys;
+    bool last_before = rd<uint8_t>(c.edx + 0x1C) & 2;  // (the finished TD's mark: the walk stops after it)
+    uint32_t prev = done_phys;                          // (whose link led here)
+    std::string chain;
+    auto note = [&](uint32_t ph) {
+        if (chain.size() < 400) {
+            char t[24];
+            std::snprintf(t, sizeof t, " %08x", ph);
+            chain += t;
+        }
+    };
+    note(done_phys);
+    for (int i = 0; i < 64; ++i) {
         // GSQUAD_TEST_USB_BREAK=S (testing): once, after S seconds, the crash's state made on purpose.
         if (static const double brk = std::getenv("GSQUAD_TEST_USB_BREAK") ? std::atof(std::getenv("GSQUAD_TEST_USB_BREAK")) : 0;
-            brk > 0 && log::uptime() > brk) {
+            brk > 0 && log::uptime() > brk && phys < mem::kRamSize - 0x40) {
             static bool done = false;
             if (!done) {
                 done = true;
-                wr<uint32_t>(td + 8, 0xFFFFFFFFu);
-                wr<uint8_t>(td + 0x1C, uint8_t(rd<uint8_t>(td + 0x1C) | 2));
+                wr<uint32_t>(base + phys + 8, 0xFFFFFFFFu);
+                wr<uint8_t>(base + phys + 0x1C, uint8_t(rd<uint8_t>(base + phys + 0x1C) | 2));
                 std::fprintf(stderr, "[usb] test: TD %08x NextTD broken\n", phys);
             }
         }
-        const bool last = rd<uint8_t>(td + 0x1C) & 2;
-        const uint32_t next = rd<uint32_t>(td + 8);
-        // (a NextTD back to the finished TD: freed before the walk gets there -- treated as broken too)
-        if (((next & ~0xFu) >= mem::kRamSize - 0x40 || (!last && (next & ~0xFu) == done_phys)) && !off) {
-            wr<uint32_t>(td + 8, tail);
-            wr<uint8_t>(td + 0x1C, uint8_t(rd<uint8_t>(td + 0x1C) | 2));
+        const bool out = phys >= mem::kRamSize - 0x40;
+        const bool loop = !out && freed_before(phys) && !last_before;
+        // (this TD is read -- its NextTD -- even when the walk ends with the one before; a bad address crashes there)
+        const uint32_t next = out ? 0xFFFFFFFFu : rd<uint32_t>(base + phys + 8);
+        const bool bad_next = !out && !loop && (next & ~0xFu) >= mem::kRamSize - 0x40 && !last_before;
+        if ((out || loop || bad_next) && !off) {
+            // End the walk at the TD whose link leads on: `prev` for a bad address or a loop, this one for a bad NextTD.
+            // (the first link is the ED's HeadP, read before the walk: mended there, the finished TD marked last)
+            const uint32_t at = bad_next ? phys : prev;
+            if (at == done_phys && !bad_next) wr<uint32_t>(ed + 8, tail | (rd<uint32_t>(ed + 8) & 0xFu));
+            else wr<uint32_t>(base + at + 8, tail);
+            wr<uint8_t>(base + at + 0x1C, uint8_t(rd<uint8_t>(base + at + 0x1C) | 2));
+            note(phys);
             static int logged = 0;
             if (logged++ < 10)
-                std::fprintf(stderr, "[usb] %.2f s: a broken transfer chain mended (TD %08x NextTD %08x -> tail %08x): crash avoided\n",
-                             log::uptime(), phys, next, tail);
+                std::fprintf(stderr, "[usb] %.2f s: a broken transfer chain mended (%s at TD %08x; walk%s): TD %08x -> tail %08x, crash avoided\n",
+                             log::uptime(), out ? "a link out of memory" : loop ? "a loop back to a freed TD" : "a broken NextTD", phys,
+                             chain.c_str(), at, tail);
             return;
         }
-        if (last) return;
+        if (out || last_before) return;
+        note(phys);
+        if (n_seen < 66) seen[n_seen++] = phys;
+        last_before = rd<uint8_t>(base + phys + 0x1C) & 2;
+        prev = phys;
         phys = next & ~0xFu;
     }
+}
+
+// ---- USB transfers cancelled after they finished (Linux reports 2027-01-01: "unmapped guest memory 7ffffff8" in
+// fn_002034c4 from the cancel fn_00203664, at costume select / mission loads, the fast-forward key held). XAPI's
+// synchronous request (the caller at 0x2056eb) waits 100 ms for its transfer; on a timeout it re-initialises its
+// event (KeInitializeEvent, not signalled), asks for a cancel (fn_00201c01(controller, urb)) and waits for the event
+// without a limit. A slow file open with the lock held (~0.1 s; the IC card reader's control requests every few frames)
+// lets the transfer finish just after the wait gave up: its completion's signal is wiped, and the cancel can't find the
+// transfer on its ED's list -- the search stops at the ED's tail, the empty placeholder TD, and cancels that one: HeadP =
+// its NextTD (0xFFFFFFFF), a stale transfer completed, and the next walk of that list crashes. Reproduced with
+// GSQUAD_TEST_IO_STALL=5:150:mdl_chr GSQUAD_FAST_UNTIL=9000 GSQUAD_FAST_FACTOR=8 (20 s in; GSQUAD_USB_GUARD=0 = crash).
+// Here: a cancel request for a transfer already completed (+0x22 bit 0x08) is dropped, and the synchronous request's
+// waiter woken (its completion routine 0x204ee0 = KeSetEvent(context) run again): it returns its timeout error and
+// the game asks again, as after any timeout.
+void guest_call(Cpu& c, uint32_t fn, std::initializer_list<uint32_t> args);
+bool usb_cancel_request(Cpu& c) {
+    static const bool off = std::getenv("GSQUAD_USB_GUARD") && !std::strcmp(std::getenv("GSQUAD_USB_GUARD"), "0");  // (testing)
+    if (off) return false;
+    const uint32_t urb = rd<uint32_t>(c.esp + 8);  // (args: the controller, the URB)
+    if ((urb & 0x7FFFFFFFu) >= mem::kMemSize - 0x40) return false;
+    const uint16_t flags = rd<uint16_t>(urb + 0x22);
+    if (!(flags & 0x08) || (flags & 0x03)) return false;  // (not completed, or queued / already being cancelled: the driver's own way)
+    const uint32_t done_fn = rd<uint32_t>(urb + 8), ctx = rd<uint32_t>(urb + 0xC);
+    static int logged = 0;
+    if (logged++ < 10)
+        std::fprintf(stderr, "[usb] %.2f s: a cancel asked for a transfer that had already finished (status %08x%s): dropped, crash avoided\n",
+                     log::uptime(), rd<uint32_t>(urb + 4), done_fn == 0x00204ee0 ? ", its waiter woken" : "");
+    if (done_fn == 0x00204ee0) guest_call(c, done_fn, {urb, ctx});
+    c.eax = 0;
+    c.esp += 4 + 8;  // (returned; stdcall, 2 arguments)
+    return true;
+}
+
+// The cancel itself (fn_00203664) with a transfer not on its ED's list (finished meanwhile, its TDs in the done queue)
+// calls fn_002035b8 with the ED's tail, as above: skipped, the HeadP put back on the tail (the list as it was); the
+// transfer completes through the done queue.
+bool usb_cancel_guard(Cpu& c) {
+    static const bool off = std::getenv("GSQUAD_USB_GUARD") && !std::strcmp(std::getenv("GSQUAD_USB_GUARD"), "0");  // (testing)
+    if (off || rd<uint32_t>(c.esp) != 0x00203711) return false;  // (only the cancel's call; esi = the ED there)
+    const uint32_t base = rd<uint32_t>(0x005081E0);
+    const uint32_t ed = c.esi;
+    if (!base || ed - base >= mem::kRamSize - 0x40) return false;
+    const uint32_t tail = rd<uint32_t>(ed + 4) & ~0xFu;
+    if (c.edx - base != tail) return false;
+    const uint32_t head = rd<uint32_t>(ed + 8);
+    wr<uint32_t>(ed + 8, tail | (head & 0xFu));
+    static int logged = 0;
+    if (logged++ < 10)
+        std::fprintf(stderr, "[usb] %.2f s: a cancel found its transfer already finished (ED %08x, HeadP was %08x): skipped, crash avoided\n",
+                     log::uptime(), ed - base, head);
+    c.esp += 4;  // (returned)
+    return true;
 }
 
 // A guest function called from a hook (cdecl; arguments left to right), the registers kept as they were.
@@ -1486,6 +1572,8 @@ bool gun_update(Cpu& c) {
 bool guest_hook(Cpu& c, uint32_t entry) {
     switch (entry) {
         case 0x002034c4: usb_td_walk_guard(c); return false;
+        case 0x002035b8: return usb_cancel_guard(c);
+        case 0x00201c01: return usb_cancel_request(c);
         case 0x00049770: case 0x00049bc0: game_print(c); return false;
         case 0x0009c9a0: player_hit(c); return false;
         case 0x0001b850: shot_fired(c); return false;

@@ -262,6 +262,11 @@ struct Controller {
             }
             wr<u32>(hcca + 0x84, done_head);
             note('D', hcca, done_head);
+            if (static const bool tr = std::getenv("GSQUAD_TRACE_USB") != nullptr; tr) {  // (testing)
+                std::fprintf(stderr, "[ohci] %s frame %u: done queue handed over:", name, frame);
+                for (u32 t = done_head, k = 0; t && k < 16; t = rd<u32>(t + 8), ++k) std::fprintf(stderr, " %08x", t);
+                std::fprintf(stderr, "\n");
+            }
             done_head = 0;
             int_status |= INT_WDH;
         }
