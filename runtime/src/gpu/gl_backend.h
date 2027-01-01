@@ -88,6 +88,10 @@ void zpass_report(u32 addr);
 void zpass_finished(std::vector<std::pair<u32, u32>>& out);
 
 void clear(const detail::Surface& s, u32 flags, u32 rect_h, u32 rect_v, u32 color, u32 zeta_stencil);
+// The 2D image blit: true when done here (a render target to another, on the GPU); false: the caller copies RAM.
+// A GPU-only source is written back first, a GPU copy of the destination refreshed after (image_blit_ram_done).
+bool image_blit(u32 src, u32 src_pitch, int sx, int sy, u32 dst, u32 dst_pitch, int dx, int dy, int w, int h, int bpp);
+void image_blit_ram_done(u32 dst, u32 dst_pitch, int h);
 // `tris` holds 3 vertices per triangle, already culled.
 void draw(const detail::DrawState& d, const std::vector<detail::Vertex>& tris);
 // GPU vertex path for fixed-function draws: raw guest vertex arrays, an index list

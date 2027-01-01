@@ -1335,6 +1335,48 @@ void clear(const Surface& s, u32 flags, u32 rect_h, u32 rect_v, u32 color, u32 z
     g_dev->clear(sx, y0 * g_scale, sw, (y1 - y0 + 1) * g_scale, do_color, mask, rgba, do_depth, z, do_stencil, u8(zs & 0xFF));
 }
 
+// ---------------------------------------------------------------- 2D image blit
+// The NV2A's 2D blit (D3D's CopyRects between surfaces): Ghost Squad's card screen copies the player's 3D figure,
+// drawn into a 640x480 target, into the 100x250 picture its profile panel shows (until this was done, an empty slot).
+// Between two render targets it runs on the GPU (scaled, the 4:3 picture's place in a widened one); otherwise the
+// caller copies guest RAM, with GPU-only pixels written back first and the destination's GPU copy refreshed after.
+ColorSurface* blit_surface(u32 base, u32 pitch, int bpp) {
+    for (auto& cs : g_color)
+        if (cs.desc.color_base == base && !cs.desc.swizzled && cs.desc.color_pitch == pitch && cs.desc.color_bpp() == bpp) return &cs;
+    return nullptr;
+}
+bool image_blit(u32 src, u32 src_pitch, int sx, int sy, u32 dst, u32 dst_pitch, int dx, int dy, int w, int h, int bpp) {
+    poll_readbacks();
+    ColorSurface* s = blit_surface(src, src_pitch, bpp);
+    ColorSurface* d = blit_surface(dst, dst_pitch, bpp);
+    const bool fits = s && d && sx >= 0 && sy >= 0 && dx >= 0 && dy >= 0 && sx + w <= s->desc.width && sy + h <= s->desc.height &&
+                      dx + w <= d->desc.width && dy + h <= d->desc.height;
+    if (fits && bpp == 4 && s != d) {
+        // (the source as bind_color keeps it current: CPU writes since the GPU last had it)
+        if (s->gl_dirty) reload_if_cpu_wrote(*s);
+        else if (hash_bytes(ram(s->desc.color_base), s->bytes()) != s->ram_hash) upload_color(*s);
+        auto tx = [](const ColorSurface& c, int x) { return (c.wide ? (c.gw - c.desc.width * g_scale) / 2 : 0) + x * g_scale; };
+        g_dev->blit(s->tex, tx(*s, sx), sy * g_scale, tx(*s, sx + w), (sy + h) * g_scale, d->tex, tx(*d, dx), dy * g_scale, tx(*d, dx + w),
+                    (dy + h) * g_scale, false);
+        d->gl_dirty = true;
+        d->used_epoch = s->used_epoch = g_epoch;
+        return true;
+    }
+    // (RAM copy by the caller: both sides' RAM made current first)
+    sync_range(src & (mem::kRamSize - 1), src_pitch * u32(sy + h));
+    sync_range(src, src_pitch * u32(sy + h));
+    if (d) {
+        finish_readback(*d, true);
+        if (d->gl_dirty) download_color(*d);
+    }
+    return false;
+}
+void image_blit_ram_done(u32 dst, u32 dst_pitch, int h) {
+    (void)h;
+    for (auto& cs : g_color)
+        if (cs.desc.color_base == dst && cs.desc.color_pitch == dst_pitch) upload_color(cs);
+}
+
 // ---------------------------------------------------------------- widescreen HUD
 // HUD panels move out to the edges of a widescreen picture (keeping their shape);
 // everything else -- the crosshair, enemy markers, score popups, shootable menu items --

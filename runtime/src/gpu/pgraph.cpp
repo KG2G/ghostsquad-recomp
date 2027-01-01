@@ -773,6 +773,26 @@ void write_depth(const Surface& s, int x, int y, u32 z) {
     std::memcpy(p, &v, 4);
 }
 
+void image_blit_impl(u32 src, u32 src_pitch, int sx, int sy, u32 dst, u32 dst_pitch, int dx, int dy, int w, int h, int bpp) {
+    if (w <= 0 || h <= 0 || (bpp != 1 && bpp != 2 && bpp != 4)) return;
+    static const bool tr = std::getenv("GSQUAD_TRACE_BLIT") != nullptr;  // (testing)
+    if (tr) {
+        static int n = 0;
+        if (n++ < 40)
+            std::fprintf(stderr, "[blit] %08x pitch %u (%d,%d) -> %08x pitch %u (%d,%d) %dx%d %d bpp\n", src, src_pitch, sx, sy, dst,
+                         dst_pitch, dx, dy, w, h, bpp * 8);
+    }
+    if (glb::active() && glb::image_blit(src, src_pitch, sx, sy, dst, dst_pitch, dx, dy, w, h, bpp)) return;
+    const u64 span = u64(w) * u64(bpp);
+    const u32 rs = src & (mem::kRamSize - 1), rd = dst & (mem::kRamSize - 1);
+    for (int y = 0; y < h; ++y) {
+        const u64 so = u64(rs) + u64(sy + y) * src_pitch + u64(sx) * bpp, d0 = u64(rd) + u64(dy + y) * dst_pitch + u64(dx) * bpp;
+        if (so + span > mem::kRamSize || d0 + span > mem::kRamSize) return;
+        std::memmove(ram(u32(d0)), ram(u32(so)), span);
+    }
+    if (glb::active()) glb::image_blit_ram_done(dst, dst_pitch, dy + h);
+}
+
 void clear_surface(u32 flags) {
     ScopedNs prof{g_ns_clear};
     const Surface s = current_surface();
@@ -2032,6 +2052,10 @@ void method(u32 m, u32 data) {
         case 0x1D94: clear_surface(data); break;                                              // CLEAR_SURFACE
         default: break;
     }
+}
+
+void image_blit(u32 src, u32 src_pitch, int sx, int sy, u32 dst, u32 dst_pitch, int dx, int dy, int w, int h, int bpp) {
+    image_blit_impl(src, src_pitch, sx, sy, dst, dst_pitch, dx, dy, w, h, bpp);
 }
 
 }  // namespace gsq::gpu::pgraph

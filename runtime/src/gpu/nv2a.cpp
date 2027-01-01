@@ -110,6 +110,8 @@ struct State {
 
     // Kelvin (NV097) method state, captured for the renderer
     std::array<u32, 0x2000 / 4> kelvin{};
+    struct { u32 dma_src = 0, dma_dst = 0, fmt = 0, pitch = 0, src = 0, dst = 0; } surf2d;  // NV062
+    struct { u32 op = 3, in = 0, out = 0; } blit;                                            // NV09F
     u32 semaphore_offset = 0, report_value = 0;
     u32 flip_read = 0, flip_write = 0, flip_modulo = 0;
 
@@ -717,6 +719,44 @@ void method(int subch, u32 m, u32 data) {
     // Context DMA handles are resolved to instances when set (methods 0x180-0x1FC).
     if (m >= 0x180 && m < 0x200 && data) data = ramht_lookup(data);
     if (s.cls == 0x97) kelvin_method(m, data);
+    // NV062 (context surfaces 2D) + NV09F (image blit): the 2D copy D3D's CopyRects uses. The surfaces object's
+    // DMA objects, format, pitches and offsets are kept; a blit's size method does the copy.
+    if (s.cls == 0x62) {
+        switch (m) {
+            case 0x184: g.surf2d.dma_src = data; break;
+            case 0x188: g.surf2d.dma_dst = data; break;
+            case 0x300: g.surf2d.fmt = data; break;
+            case 0x304: g.surf2d.pitch = data; break;
+            case 0x308: g.surf2d.src = data; break;
+            case 0x30C: g.surf2d.dst = data; break;
+            default: break;
+        }
+    } else if (s.cls == 0x9F) {
+        switch (m) {
+            case 0x2FC: g.blit.op = data; break;
+            case 0x300: g.blit.in = data; break;
+            case 0x304: g.blit.out = data; break;
+            case 0x308: {
+                const u32 f = g.surf2d.fmt;
+                const int bpp = f == 1 ? 1 : (f >= 2 && f <= 5) ? 2 : (f >= 6 && f <= 0xB) ? 4 : 0;
+                static const bool off = std::getenv("GSQUAD_NO_BLIT") != nullptr;  // (testing) the old way: ignored
+                if (!off && bpp && (g.blit.op == 3 || g.blit.op == 1))  // SRCCOPY (or SRCCOPY_AND)
+                    pgraph::image_blit(dma_base(g.surf2d.dma_src) + g.surf2d.src, g.surf2d.pitch & 0xFFFF, int(g.blit.in & 0xFFFF),
+                                       int(g.blit.in >> 16), dma_base(g.surf2d.dma_dst) + g.surf2d.dst, g.surf2d.pitch >> 16,
+                                       int(g.blit.out & 0xFFFF), int(g.blit.out >> 16), int(data & 0xFFFF), int(data >> 16), bpp);
+                break;
+            }
+            default: break;
+        }
+    }
+    if (static const bool tc = std::getenv("GSQUAD_TRACE_CLASSES") != nullptr; tc && s.cls != 0x97 && s.cls != 0x44) {  // (testing)
+        static std::set<u64> seen;
+        static int n = 0;
+        if (seen.insert(u64(s.cls) << 32 | m).second || n < 4000) {
+            ++n;
+            std::fprintf(stderr, "[nv2a] class %02x method %04x = %08x\n", s.cls, m, data);
+        }
+    }
     // NV04 pattern object, MONOCHROME_COLOR0/1 -> PGRAPH PATT_COLOR0/1 (0x400B10/14). D3D (XDK 5788) puts its
     // push-buffer progress there (address << 5 | 5-bit counter << 2 | wrap) and polls the register to see how far
     // the GPU has got.
