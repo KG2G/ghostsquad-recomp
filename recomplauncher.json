@@ -264,11 +264,10 @@
     },
     {
       "id": "crosshair_style", "label": "Crosshair Style", "group": "Crosshair",
-      "help": "Standard: a crosshair in each player's color. Game cursor: the game's own cursor. Custom: an image of your own for each player, picked in the recomp's own launcher.",
+      "help": "Standard: a crosshair in each player's color. Game cursor: the game's own cursor.",
       "choices": [
         { "label": "Standard", "set": { "crosshair_style": "standard" } },
-        { "label": "Game cursor", "set": { "crosshair_style": "game" } },
-        { "label": "Custom", "set": { "crosshair_style": "custom" } }
+        { "label": "Game cursor", "set": { "crosshair_style": "game" } }
       ],
       "defaults": { "crosshair_style": "standard" }
     },
